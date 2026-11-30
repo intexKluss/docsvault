@@ -3,7 +3,10 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { startMcpStdio } from '../src/mcp-stdio.js';
+import { createTempVaultsRoot } from './helpers/temp-vault.js';
 
 describe('mcp-stdio startup', () => {
   it('connects without touching the vault content first', async () => {
@@ -32,6 +35,35 @@ describe('mcp-stdio startup', () => {
 
     assert.equal(connected, true);
     assert.equal(vaultPathRead, false, 'startup must not build a search index before the handshake');
+  });
+
+  it('answers the handshake and a first search with a cold index', async () => {
+    var vaults = createTempVaultsRoot({
+      'docs': {
+        meta: { name: 'docs', description: 'docs', toolPrefix: 'docs' },
+        files: { 'guide/forms.md': '# Formulare\n\nEin FormGadget zeigt Felder einer Mappe an.' },
+      },
+    });
+    var client = new Client({ name: 'stdio-test', version: '1.0.0' });
+    var transport = new StdioClientTransport({
+      command: process.execPath,
+      args: ['src/mcp-stdio.js'],
+      cwd: process.cwd(),
+      env: { ...process.env, VAULTS_ROOT: vaults.root },
+      stderr: 'ignore',
+    });
+
+    try {
+      await client.connect(transport);
+      var tools = await client.listTools();
+      var result = await client.callTool({ name: 'docs_search', arguments: { query: 'FormGadget' } });
+
+      assert.ok(tools.tools.some(function (tool) { return tool.name === 'docs_search'; }));
+      assert.match(result.content[0].text, /forms/);
+    } finally {
+      await client.close();
+      vaults.cleanup();
+    }
   });
 
   it('starts when invoked with a relative script path', () => {
