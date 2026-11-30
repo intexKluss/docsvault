@@ -150,7 +150,7 @@ export function splitIntoSections(raw) {
   for (var lineIndex = start; lineIndex < lines.length; lineIndex++) {
     var line = lines[lineIndex];
     var fenceMatch = line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
-    var headingMatch;
+    var headingMatch = null;
     if (fenceCharacter) {
       if (
         fenceMatch

@@ -77,6 +77,27 @@ describe('Vault', function () {
       assert.ok(!headings.includes('Backtick Fake'));
       assert.ok(!headings.includes('Tilde Fake'));
     });
+
+    it('keeps a code fence directly after a heading in that section body', function () {
+      var sections = splitIntoSections('# P\n\n## H\n```js\ncode\n```\nafter');
+      assert.equal(sections.length, 2);
+      assert.equal(sections[1].heading, 'H');
+      assert.equal(sections[1].body, '```js\ncode\n```\nafter');
+    });
+
+    it('finds words from a code fence directly after a heading', function (testContext) {
+      var codeVault = createTempVaultsRoot({
+        code: {
+          files: {
+            'guides/Fenced Code.md': '# Fenced Code\n\n## Usage\n```js\nCodeBlockNeedle();\n```\nafter',
+          },
+        },
+      });
+      testContext.after(codeVault.cleanup);
+
+      var results = searchDocs(join(codeVault.root, 'code'), 'CodeBlockNeedle');
+      assert.deepEqual(collectFiles(results), ['guides/Fenced Code']);
+    });
   });
 
   describe('getCachedSections', function () {
