@@ -29,7 +29,7 @@ it('reuses the manifestless change signature during the validation interval', as
 
   try {
     var searchTools = await import('../src/tools/search.js?cache-traversal');
-    var warm = searchTools.handleSearch(VAULT_PATH, { query: 'TraversalNeedle' });
+    var warm = searchTools.handleSearch(VAULT_PATH, { query: 'TraversalNeedle', section: 'nested' });
     assert.equal(warm.length, 1);
 
     rootReads = 0;

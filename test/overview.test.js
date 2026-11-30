@@ -49,9 +49,11 @@ describe('handleOverview', function () {
     assert.match(output, /### beta/);
   });
 
-  it('reports not-found for an empty/unknown section', function () {
+  it('reports an unknown section as an error with the valid sections', function () {
     var output = handleOverview(VAULT_PATH, { section: 'ghost' }, 'Test');
-    assert.match(output, /not found or empty/);
+    assert.deepEqual(output, {
+      error: 'Section "ghost" not found. Valid sections: big, direct, small. Use the overview tool for subfolders.',
+    });
   });
 
   it('returns subfolder counts instead of page titles for large sections', function () {
@@ -93,6 +95,18 @@ describe('handleList', function () {
 
     var files = handleList(join(skipVault.root, 'skip'), { section: 'a' });
     assert.deepEqual(files, [{ name: 'page', path: 'a/page' }]);
+  });
+
+  it('rejects a subfolder outside of the section', function () {
+    var result = handleList(VAULT_PATH, { section: 'small', subfolder: '..' });
+    assert.deepEqual(result, { error: 'Subfolder ".." is outside of section "small".' });
+  });
+
+  it('uses the shared unknown section error', function () {
+    var result = handleList(VAULT_PATH, { section: 'ghost' });
+    assert.deepEqual(result, {
+      error: 'Section "ghost" not found. Valid sections: big, direct, small. Use the overview tool for subfolders.',
+    });
   });
 });
 

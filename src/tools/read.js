@@ -3,6 +3,10 @@ import { readDoc, DEFAULT_READ_LENGTH, MAX_READ_LENGTH } from './vault.js';
 export var MAX_MCP_READ_LENGTH = 25000;
 
 export function handleRead(vaultPath, params, maxReadLength = MAX_READ_LENGTH) {
+  if (!params.path.trim()) {
+    return { error: 'path parameter required' };
+  }
+
   var maxLength = Math.min(params.max_length || DEFAULT_READ_LENGTH, maxReadLength);
   var doc = readDoc(vaultPath, params.path, maxLength, {
     heading: params.heading,

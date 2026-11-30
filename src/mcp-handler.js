@@ -123,7 +123,12 @@ function registerVaultTools(server, vault) {
     },
     READONLY_TOOL,
     async function (params) {
-      return textContent(handleOverview(vault.path, params, vault.name));
+      var overview = handleOverview(vault.path, params, vault.name);
+      if (overview.error) {
+        return errorContent(overview.error);
+      }
+
+      return textContent(overview);
     }
   );
 
@@ -239,6 +244,10 @@ function registerVaultTools(server, vault) {
   );
 }
 
+function errorContent(text) {
+  return { content: [{ type: 'text', text }], isError: true };
+}
+
 function textContent(text) {
   return { content: [{ type: 'text', text }] };
 }
@@ -250,8 +259,4 @@ function searchContent(vaultPath, params) {
   }
 
   return textContent(JSON.stringify(results));
-}
-
-function errorContent(text) {
-  return { content: [{ type: 'text', text }], isError: true };
 }

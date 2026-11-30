@@ -595,6 +595,26 @@ describe('Vault', function () {
       assert.ok(Array.isArray(result));
     });
 
+    it('lists the valid sections for a misspelled section in search', function () {
+      var sections = getCachedSections(VAULT_PATH);
+      var validSections = '';
+      for (var sectionIndex = 0; sectionIndex < sections.length; sectionIndex++) {
+        if (validSections) {
+          validSections += ', ';
+        }
+        validSections += sections[sectionIndex];
+      }
+
+      var misspelledSections = ['api/', 'API', '/api', 'Scripting/teras api'];
+      for (var misspelledIndex = 0; misspelledIndex < misspelledSections.length; misspelledIndex++) {
+        var section = misspelledSections[misspelledIndex];
+        var result = handleSearch(VAULT_PATH, { query: 'function', section });
+        assert.deepEqual(result, {
+          error: `Section "${section}" not found. Valid sections: ${validSections}. Use the overview tool for subfolders.`,
+        });
+      }
+    });
+
     it('accepts a nested technical section in search', function () {
       var result = handleSearch(VAULT_PATH, { query: 'appendHtml', section: 'Scripting/TERAS API' });
       assert.ok(Array.isArray(result));
@@ -642,6 +662,15 @@ describe('Vault', function () {
     it('returns a not-found error for a truly missing doc', function () {
       var result = handleRead(VAULT_PATH, { path: 'no-such-thing-zzz-qqq' });
       assert.ok(result.error);
+    });
+
+    it('rejects an empty path instead of offering arbitrary candidates', function () {
+      assert.deepEqual(handleRead(VAULT_PATH, { path: '' }), { error: 'path parameter required' });
+      assert.deepEqual(handleRead(VAULT_PATH, { path: '  ' }), { error: 'path parameter required' });
+    });
+
+    it('does not heal a path without a page name', function () {
+      assert.equal(readDoc(VAULT_PATH, '/'), null);
     });
   });
 

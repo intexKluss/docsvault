@@ -1,7 +1,7 @@
-import { readFileSync, existsSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync, existsSync, statSync } from 'node:fs';
 import { join, basename, sep, resolve } from 'node:path';
-import { walkMarkdownTree } from '../vault-registry.js';
-import { getCachedTitleIndex, getCachedSearchIndex } from './vault-cache.js';
+import { isSkippedDir, walkMarkdownTree } from '../vault-registry.js';
+import { getCachedSections, getCachedTitleIndex, getCachedSearchIndex } from './vault-cache.js';
 import { foldText, tokenize, queryTerms, splitIntoSections, normalizeSlashes, toDocPath, readFrontmatter } from './search-index.js';
 
 export var DEFAULT_READ_LENGTH = 8000;
@@ -34,7 +34,7 @@ export function listFiles(vaultPath, section, subfolder) {
     searchDirectory = join(vaultPath, section, subfolder);
   }
   if (
-    !isInsideVault(vaultPath, searchDirectory)
+    !isInsideDirectory(vaultPath, searchDirectory)
     || !existsSync(searchDirectory)
     || !statSync(searchDirectory).isDirectory()
   ) {
@@ -59,7 +59,7 @@ export function readDoc(vaultPath, docPath, maxLength, options = {}) {
 
   var resolvedPath = docPath;
   var filePath = join(vaultPath, docPath + '.md');
-  if (!isInsideVault(vaultPath, filePath) || !existsSync(filePath)) {
+  if (!isInsideDirectory(vaultPath, filePath) || !existsSync(filePath)) {
     var healed = healDocPath(vaultPath, docPath);
     if (healed && healed.candidates) {
       return { error: healed.error, candidates: healed.candidates };
@@ -322,15 +322,58 @@ export function clampInt(value, min, max, fallback) {
   return Math.max(min, Math.min(max, Math.trunc(number)));
 }
 
-function isInsideVault(vaultPath, targetPath) {
-  var resolvedVault = resolve(vaultPath);
+export function isKnownSection(vaultPath, section) {
+  var parts = section.split('/');
+  if (!getCachedSections(vaultPath).includes(parts[0])) {
+    return false;
+  }
+
+  var directory = join(vaultPath, parts[0]);
+  for (var partIndex = 1; partIndex < parts.length; partIndex++) {
+    if (isSkippedDir(parts[partIndex]) || !hasSubdirectory(directory, parts[partIndex])) {
+      return false;
+    }
+
+    directory = join(directory, parts[partIndex]);
+  }
+  return true;
+}
+
+export function unknownSectionError(vaultPath, section) {
+  var sections = getCachedSections(vaultPath);
+  var validSections = '';
+  for (var sectionIndex = 0; sectionIndex < sections.length; sectionIndex++) {
+    if (validSections) {
+      validSections += ', ';
+    }
+    validSections += sections[sectionIndex];
+  }
+  return { error: `Section "${section}" not found. Valid sections: ${validSections}. Use the overview tool for subfolders.` };
+}
+
+export function isInsideDirectory(directory, targetPath) {
+  var resolvedDirectory = resolve(directory);
   var resolvedTarget = resolve(targetPath);
-  return resolvedTarget.startsWith(resolvedVault + sep) || resolvedTarget === resolvedVault;
+  return resolvedTarget.startsWith(resolvedDirectory + sep) || resolvedTarget === resolvedDirectory;
+}
+
+function hasSubdirectory(directory, name) {
+  var entries = readdirSync(directory, { withFileTypes: true });
+  for (var entryIndex = 0; entryIndex < entries.length; entryIndex++) {
+    if (entries[entryIndex].name === name && entries[entryIndex].isDirectory()) {
+      return true;
+    }
+  }
+  return false;
 }
 
 function healDocPath(vaultPath, docPath) {
-  var titleIndex = getCachedTitleIndex(vaultPath);
   var wantedName = foldText(basename(docPath));
+  if (!wantedName) {
+    return null;
+  }
+
+  var titleIndex = getCachedTitleIndex(vaultPath);
   var matches = [];
   for (var entryIndex = 0; entryIndex < titleIndex.length; entryIndex++) {
     var entry = titleIndex[entryIndex];

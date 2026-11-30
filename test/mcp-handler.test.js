@@ -149,6 +149,15 @@ describe('MCP Handler', function () {
     assert.ok(schema.safeParse({ path: 'a/b', max_tokens: 500 }).success);
   });
 
+  it('marks an unknown overview section as a tool error', async function () {
+    var vaultPath = `${MCP_VAULT_ROOT}/otris`;
+    var server = createMcpServer([{ name: 'otris', description: 'otris Docs', toolPrefix: 'otris', path: vaultPath }]);
+    var result = await server._registeredTools.otris_overview.handler({ section: 'nope' });
+
+    assert.equal(result.isError, true);
+    assert.equal(result.content[0].text, 'Section "nope" not found. Valid sections: general, long. Use the overview tool for subfolders.');
+  });
+
   it('caps the final read text including title and source at max_tokens', async function () {
     var vaultPath = `${MCP_VAULT_ROOT}/otris`;
     var server = createMcpServer([{ name: 'otris', description: 'otris Docs', toolPrefix: 'otris', path: vaultPath }]);

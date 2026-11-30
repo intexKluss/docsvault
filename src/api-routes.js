@@ -77,6 +77,7 @@ function apiRateLimit(req, res, next) {
 
 function registerVaultRoutes(router, vault, dataDir) {
   var base = `/api/${vault.toolPrefix}`;
+  router.use(base, requireStringParams);
 
   router.get(`${base}/search`, function (req, res) {
     var query = req.query.query;
@@ -106,20 +107,10 @@ function registerVaultRoutes(router, vault, dataDir) {
       return res.status(400).json({ error: 'path parameter required' });
     }
 
-    var heading = req.query.heading;
-    if (heading !== undefined && typeof heading !== 'string') {
-      return res.status(400).json({ error: 'heading parameter must be a string' });
-    }
-
-    var locator = req.query.locator;
-    if (locator !== undefined && typeof locator !== 'string') {
-      return res.status(400).json({ error: 'locator parameter must be a string' });
-    }
-
     var doc = handleRead(vault.path, {
       path: docPath.trim(),
-      heading: heading || undefined,
-      locator: locator || undefined,
+      heading: req.query.heading || undefined,
+      locator: req.query.locator || undefined,
       max_length: parseQueryInt(req.query.max_length, 1, MAX_READ_LENGTH, DEFAULT_READ_LENGTH),
       max_tokens: parseQueryInt(req.query.max_tokens, MIN_TOKEN_BUDGET, MAX_TOKEN_BUDGET, undefined),
     });
@@ -140,7 +131,12 @@ function registerVaultRoutes(router, vault, dataDir) {
   });
 
   router.get(`${base}/overview`, function (req, res) {
-    res.json({ text: handleOverview(vault.path, { section: req.query.section || undefined }, vault.name) });
+    var overview = handleOverview(vault.path, { section: req.query.section || undefined }, vault.name);
+    if (overview.error) {
+      return res.status(400).json(overview);
+    }
+
+    res.json({ text: overview });
   });
 
   router.get(`${base}/status`, function (req, res) {
@@ -167,6 +163,16 @@ function registerVaultRoutes(router, vault, dataDir) {
 
     res.json(entry);
   });
+}
+
+function requireStringParams(req, res, next) {
+  for (var name in req.query) {
+    if (typeof req.query[name] !== 'string') {
+      return res.status(400).json({ error: `${name} parameter must be a string` });
+    }
+  }
+
+  next();
 }
 
 function parseQueryInt(value, min, max, fallback) {
