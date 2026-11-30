@@ -6,27 +6,32 @@ import { join } from 'node:path';
 import { startMcpStdio } from '../src/mcp-stdio.js';
 
 describe('mcp-stdio startup', () => {
-  it('warms every search index before connecting the transport', async () => {
-    var order = [];
+  it('connects without touching the vault content first', async () => {
+    var vaultPathRead = false;
+    var connected = false;
+    var vault = {
+      toolPrefix: 'docs',
+      get path() {
+        vaultPathRead = true;
+        return '/tmp/docs';
+      },
+    };
     await startMcpStdio({
       loadVaultRegistry: function () {
-        return [{ toolPrefix: 'docs', path: '/tmp/docs' }];
-      },
-      warmSearchIndex: function () {
-        order.push('warm');
-        return null;
+        return [vault];
       },
       createMcpServer: function () {
         return {
           async connect() {
-            order.push('connect');
+            connected = true;
           },
         };
       },
       StdioServerTransport: class {},
     });
 
-    assert.deepEqual(order, ['warm', 'connect']);
+    assert.equal(connected, true);
+    assert.equal(vaultPathRead, false, 'startup must not build a search index before the handshake');
   });
 
   it('starts when invoked with a relative script path', () => {
