@@ -12,6 +12,7 @@ export function handleRead(vaultPath, params, maxReadLength = MAX_READ_LENGTH) {
   if (!doc) {
     return { error: `Document not found: ${params.path}` };
   }
+
   if (!doc.error) {
     return doc;
   }
