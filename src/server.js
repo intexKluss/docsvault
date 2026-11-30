@@ -1,28 +1,41 @@
-import { createServer as createHttpServer } from 'node:http';
-import { appendFile } from 'node:fs/promises';
-import { fileURLToPath } from 'node:url';
-import { dirname, join } from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { appendFile } from 'node:fs/promises';
+import { createServer as createHttpServer } from 'node:http';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { WebSocketServer } from 'ws';
-import { SessionManager } from './session-manager.js';
-import { handleSseGet, handleSsePost, handleStreamablePost } from './mcp-handler.js';
-import { createApiRouter } from './api-routes.js';
-import { loadVaultRegistry, getToolSuffixes } from './vault-registry.js';
-import { warmSearchIndex } from './tools/vault-cache.js';
-import { trackVaultChanges } from './change-tracker.js';
 import { requireToken, wsAuthOk } from './auth.js';
-import { installLogCapture, recentLogs } from './log-buffer.js';
-import { readBurnRate } from './codex-usage.js';
+import { createApiRouter } from './api-routes.js';
+import { trackVaultChanges } from './change-tracker.js';
 import { CodexBridge } from './codex-bridge.js';
+import { readBurnRate } from './codex-usage.js';
+import { readIntEnv } from './env.js';
+import { installLogCapture, recentLogs } from './log-buffer.js';
+import { handleSseGet, handleSsePost, handleStreamablePost } from './mcp-handler.js';
+import { SessionManager } from './session-manager.js';
+import { warmSearchIndex } from './tools/vault-cache.js';
+import { loadVaultRegistry, getToolSuffixes } from './vault-registry.js';
 
 var MODULE_PATH = fileURLToPath(import.meta.url);
 var PROJECT_ROOT = join(dirname(MODULE_PATH), '..');
-var MAX_QUEUED_MESSAGES = 20;
-var MAX_CONTEXT_ITEM_LENGTH = 600;
 var CONTENT_SECURITY_POLICY = "default-src 'self'; script-src 'self' cdnjs.cloudflare.com 'unsafe-inline'; style-src 'self' cdnjs.cloudflare.com fonts.googleapis.com 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ws: wss:; font-src 'self' cdnjs.cloudflare.com fonts.gstatic.com data:";
+var TOOL_COUNT_WARNING_VAULTS = 20;
+var MAX_WS_PAYLOAD_BYTES = 16 * 1024;
+var HEARTBEAT_INTERVAL_MS = 30000;
+var BURN_RATE_INTERVAL_MS = 60000;
+var SHUTDOWN_TIMEOUT_MS = 10000;
+var MAX_QUEUED_MESSAGES = 20;
+var MAX_REPORT_DESCRIPTION_LENGTH = 5000;
+var REPORT_SERVER_LOG_LINES = 150;
+var MAX_CONTEXT_ITEMS = 10;
+var MAX_CONTEXT_ROLE_LENGTH = 20;
+var MAX_CONTEXT_TEXT_LENGTH = 600;
+var MAX_CLIENT_LOG_ENTRIES = 200;
+var MAX_CLIENT_LOG_TIMESTAMP_LENGTH = 30;
+var MAX_CLIENT_LOG_MESSAGE_LENGTH = 500;
 
-export async function createServer(opts = {}) {
+export async function createServer(options = {}) {
   installLogCapture();
   var vaultsRoot = process.env.VAULTS_ROOT || join(PROJECT_ROOT, 'vaults');
   if (process.env.VAULT_PATH && !process.env.VAULTS_ROOT) {
@@ -30,12 +43,12 @@ export async function createServer(opts = {}) {
   }
 
   var config = {
-    port: opts.port ?? parseInt(process.env.PORT || '3000', 10),
-    maxSessions: parseInt(process.env.MAX_SESSIONS || '50', 10),
-    rateLimitPerMin: parseInt(process.env.RATE_LIMIT_PER_MIN || '10', 10),
-    maxMessageLength: parseInt(process.env.MAX_MESSAGE_LENGTH || '2000', 10),
+    port: options.port ?? readIntEnv('PORT', 3000),
+    maxSessions: readIntEnv('MAX_SESSIONS', 50),
+    rateLimitPerMin: readIntEnv('RATE_LIMIT_PER_MIN', 10),
+    maxMessageLength: readIntEnv('MAX_MESSAGE_LENGTH', 2000),
   };
-  var dataDir = opts.dataDir ?? process.env.DATA_DIR;
+  var dataDir = options.dataDir ?? process.env.DATA_DIR;
 
   var vaultRegistry = loadVaultRegistry(vaultsRoot);
   if (vaultRegistry.length === 0) {
@@ -51,7 +64,7 @@ export async function createServer(opts = {}) {
       toolCount += getToolSuffixes(vaultRegistry[vaultIndex]).length;
     }
     console.log(`[server] loaded ${vaultRegistry.length} vault(s): ${toolPrefixes}`);
-    if (vaultRegistry.length > 20) {
+    if (vaultRegistry.length > TOOL_COUNT_WARNING_VAULTS) {
       console.warn(`[server] WARNING: ${vaultRegistry.length} vaults = ${toolCount} tools, some agents may hit tool-count limits.`);
     }
   }
@@ -66,7 +79,7 @@ export async function createServer(opts = {}) {
     recordChanges(vault, dataDir);
   }
 
-  var manager = new SessionManager(opts.bridge ?? new CodexBridge(vaultRegistry, config.port), config);
+  var manager = new SessionManager(options.bridge ?? new CodexBridge(vaultRegistry, config.port), config);
 
   var app = express();
   var trustProxy = process.env.TRUST_PROXY;
@@ -77,27 +90,32 @@ export async function createServer(opts = {}) {
     app.set('trust proxy', trustProxy);
   }
 
-  app.use((req, res, next) => {
+  app.use(function (req, res, next) {
     res.setHeader('Content-Security-Policy', CONTENT_SECURITY_POLICY);
     next();
   });
 
-  // der docker HEALTHCHECK schickt kein token
-  app.use(['/api', '/sse', '/messages', '/mcp'], (req, res, next) => {
+  // the docker HEALTHCHECK sends no token
+  app.use(['/api', '/sse', '/messages', '/mcp'], function (req, res, next) {
     if (req.originalUrl.split('?')[0] === '/api/health') {
       return next();
     }
+
     requireToken(req, res, next);
   });
 
   app.use(createApiRouter(vaultRegistry, dataDir));
-  app.get('/sse', catchRouteErrors('/sse', (req, res) => handleSseGet(req, res, vaultRegistry)));
+  app.get('/sse', catchRouteErrors('/sse', function (req, res) {
+    return handleSseGet(req, res, vaultRegistry);
+  }));
   app.post('/messages', catchRouteErrors('/messages', handleSsePost));
-  app.post('/mcp', catchRouteErrors('/mcp', (req, res) => handleStreamablePost(req, res, vaultRegistry)));
-  app.get('/mcp', (req, res) => {
+  app.post('/mcp', catchRouteErrors('/mcp', function (req, res) {
+    return handleStreamablePost(req, res, vaultRegistry);
+  }));
+  app.get('/mcp', function (req, res) {
     res.writeHead(405).end();
   });
-  app.delete('/mcp', (req, res) => {
+  app.delete('/mcp', function (req, res) {
     res.writeHead(405).end();
   });
   app.use(express.static(join(PROJECT_ROOT, 'public')));
@@ -105,23 +123,26 @@ export async function createServer(opts = {}) {
   var server = createHttpServer(app);
   var wss = new WebSocketServer({
     server,
-    maxPayload: 16 * 1024,
-    verifyClient: ({ req }) => isAllowedWsClient(req, config.port),
+    maxPayload: MAX_WS_PAYLOAD_BYTES,
+    verifyClient: function (info) {
+      return isAllowedWsClient(info.req, config.port);
+    },
   });
 
-  var heartbeatInterval = setInterval(() => {
+  var heartbeatInterval = setInterval(function () {
     for (var ws of wss.clients) {
       if (ws.isAlive === false) {
         ws.terminate();
         continue;
       }
+
       ws.isAlive = false;
       ws.ping();
     }
-  }, 30000);
+  }, HEARTBEAT_INTERVAL_MS);
 
-  // das kontingent kann auch durch andere sessions sinken
-  var burnRateInterval = setInterval(async () => {
+  // the quota can also drop through other sessions
+  var burnRateInterval = setInterval(async function () {
     try {
       var burnRate = await readBurnRate();
       if (!burnRate) {
@@ -130,31 +151,31 @@ export async function createServer(opts = {}) {
 
       var payload = JSON.stringify({ type: 'burn_rate', ...burnRate });
       for (var ws of wss.clients) {
-        if (ws.readyState === 1) {
+        if (ws.readyState === ws.OPEN) {
           ws.send(payload);
         }
       }
     } catch (err) {
       console.error(`[server] burn-rate broadcast error: ${err.message}`);
     }
-  }, 60000);
+  }, BURN_RATE_INTERVAL_MS);
   burnRateInterval.unref();
 
-  server.on('close', () => {
+  server.on('close', function () {
     clearInterval(heartbeatInterval);
     clearInterval(burnRateInterval);
     wss.close();
     manager.shutdown();
   });
 
-  wss.on('connection', (ws, req) => {
+  wss.on('connection', function (ws, req) {
     ws.isAlive = true;
     ws.clientId = randomUUID();
     ws.messageQueue = [];
     ws.processing = false;
     ws.messageSent = false;
     ws.warmUp = null;
-    ws.on('pong', () => {
+    ws.on('pong', function () {
       ws.isAlive = true;
     });
 
@@ -164,24 +185,23 @@ export async function createServer(opts = {}) {
       warmUpSession(ws, manager, vaultRegistry[0].toolPrefix);
     }
 
-    ws.on('message', (data) => {
+    ws.on('message', function (rawMessage) {
       if (ws.messageQueue.length >= MAX_QUEUED_MESSAGES) {
         sendJson(ws, { type: 'error', message: 'Zu viele Nachrichten auf einmal. Warte kurz.' });
         return;
       }
-      ws.messageQueue.push(data);
+
+      ws.messageQueue.push(rawMessage);
       processQueue(ws, manager, req, vaultRegistry);
     });
 
-    ws.on('close', () => {
-      manager.removeSession(ws.clientId).catch((err) => {
-        console.error(`[server] session cleanup error: ${err.message}`);
-      });
+    ws.on('close', function () {
+      removeSessionSafely(manager, ws.clientId, 'session cleanup');
     });
   });
 
-  return new Promise((resolve) => {
-    server.listen(config.port, () => {
+  return new Promise(function (resolve) {
+    server.listen(config.port, function () {
       resolve({ server, port: server.address().port });
     });
   });
@@ -197,6 +217,7 @@ function recordChanges(vault, dataDir) {
     if (!changeEntry) {
       return;
     }
+
     console.log(`[server] ${vault.toolPrefix}: ${changeEntry.added.length} added, ${changeEntry.changed.length} changed, ${changeEntry.removed.length} removed pages recorded`);
   } catch (err) {
     console.warn(`[server] ${vault.toolPrefix}: change tracking failed (${err.message})`);
@@ -204,7 +225,7 @@ function recordChanges(vault, dataDir) {
 }
 
 function catchRouteErrors(route, handler) {
-  return async (req, res) => {
+  return async function (req, res) {
     try {
       await handler(req, res);
     } catch (err) {
@@ -226,6 +247,7 @@ function isAllowedWsClient(req, port) {
     if (process.env.ALLOW_NO_ORIGIN) {
       return true;
     }
+
     console.warn('[server] ws rejected: kein Origin-Header (ALLOW_NO_ORIGIN nicht gesetzt)');
     return false;
   }
@@ -237,7 +259,7 @@ function isAllowedWsClient(req, port) {
     return false;
   }
 
-  // das frontend verbindet zu location.host, same origin muss deshalb hinter jeder ip und domain durchgehen
+  // the frontend connects to location.host, so same origin has to pass behind any ip or domain
   var requestHost = (req.headers.host || '').toLowerCase();
   if (requestHost && originHost === requestHost) {
     return true;
@@ -263,7 +285,7 @@ function isAllowedWsClient(req, port) {
 }
 
 function sendJson(ws, payload) {
-  if (ws.readyState !== 1) {
+  if (ws.readyState !== ws.OPEN) {
     return;
   }
 
@@ -271,7 +293,7 @@ function sendJson(ws, payload) {
 }
 
 function warmUpSession(ws, manager, toolPrefix) {
-  var warmUpPromise = manager.createAndWarmUp(ws.clientId, toolPrefix).then(() => {
+  var warmUpPromise = manager.createAndWarmUp(ws.clientId, toolPrefix).then(function () {
     var current = manager.getSessionRaw(ws.clientId);
     if (!current || current.toolPrefix !== toolPrefix) {
       return;
@@ -279,8 +301,7 @@ function warmUpSession(ws, manager, toolPrefix) {
 
     sendJson(ws, { type: 'session_ready', toolPrefix });
     sendBurnRate(ws);
-  }).catch((err) => {
-    // superseded heißt, der user hat inzwischen einen anderen vault gewählt
+  }).catch(function (err) {
     if (err.message === 'Session superseded') {
       return;
     }
@@ -294,7 +315,7 @@ function warmUpSession(ws, manager, toolPrefix) {
     }
     console.error(`[server] warm-up failed for ${ws.clientId}: ${err.message}`);
     sendJson(ws, { type: 'error', message: userMessage });
-  }).finally(() => {
+  }).finally(function () {
     if (ws.warmUp && ws.warmUp.promise === warmUpPromise) {
       ws.warmUp = null;
     }
@@ -303,7 +324,7 @@ function warmUpSession(ws, manager, toolPrefix) {
 }
 
 async function sendBurnRate(ws, force = false) {
-  if (ws.readyState !== 1) {
+  if (ws.readyState !== ws.OPEN) {
     return;
   }
 
@@ -312,6 +333,7 @@ async function sendBurnRate(ws, force = false) {
     if (!burnRate) {
       return;
     }
+
     sendJson(ws, { type: 'burn_rate', ...burnRate });
   } catch (err) {
     console.error(`[server] burn-rate send error: ${err.message}`);
@@ -326,10 +348,11 @@ async function processQueue(ws, manager, req, vaultRegistry) {
   ws.processing = true;
   try {
     while (ws.messageQueue.length > 0) {
-      if (ws.readyState !== 1) {
+      if (ws.readyState !== ws.OPEN) {
         ws.messageQueue.length = 0;
         break;
       }
+
       await handleMessage(ws, manager, req, ws.messageQueue.shift(), vaultRegistry);
     }
   } finally {
@@ -349,7 +372,7 @@ async function handleMessage(ws, manager, req, rawMessage, vaultRegistry) {
     return;
   }
 
-  // validierung vor dem rate-limit, damit abgelehnte nachrichten kein budget verbrauchen
+  // validate before the rate limit so rejected messages cost no budget
   try {
     if (msg.type === 'message') {
       manager.validateMessage(msg.content);
@@ -364,18 +387,19 @@ async function handleMessage(ws, manager, req, rawMessage, vaultRegistry) {
     await handleReport(ws, msg, manager);
     return;
   }
+
   if (msg.type === 'select_vault') {
     await handleSelectVault(ws, manager, msg, vaultRegistry);
     return;
   }
 
   var session = manager.getSession(ws.clientId);
-  if (!session || !session.ready) {
+  if (!session) {
     sendJson(ws, { type: 'error', message: 'Gleich gehts los, wird noch vorbereitet.' });
     return;
   }
 
-  // erst nach allen prüfungen sperren, sonst blockiert eine abgelehnte erste nachricht den vault-selector
+  // lock only after all checks, otherwise a rejected first message blocks the vault selector
   ws.messageSent = true;
 
   var mode = 'thorough';
@@ -385,12 +409,13 @@ async function handleMessage(ws, manager, req, rawMessage, vaultRegistry) {
 
   try {
     for await (var event of session.send(msg.content, mode)) {
-      if (ws.readyState !== 1) {
+      if (ws.readyState !== ws.OPEN) {
         break;
       }
+
       sendJson(ws, event);
     }
-    // der turn hat die quote gerade verändert
+    // the turn just changed the quota
     sendBurnRate(ws, true);
   } catch (err) {
     console.error(`[server] query error: ${err.message}`);
@@ -401,7 +426,7 @@ async function handleMessage(ws, manager, req, rawMessage, vaultRegistry) {
 
 function getClientIp(req) {
   var peerAddress = req.socket.remoteAddress || 'unknown';
-  // x-forwarded-for ist trivial fälschbar und zählt nur hinter einem konfigurierten reverse proxy
+  // x-forwarded-for is trivially spoofable and only counts behind a configured reverse proxy
   if (!process.env.TRUST_PROXY || !req.headers['x-forwarded-for']) {
     return peerAddress;
   }
@@ -418,17 +443,18 @@ function getClientIp(req) {
     return peerAddress;
   }
 
-  // wie der trust-proxy-count von express: die n rechten einträge sind vertraute proxies
+  // like the express trust proxy hop count: the n rightmost entries are trusted proxies
   var trustedHops = parseInt(process.env.TRUST_PROXY, 10);
   if (trustedHops > 0) {
     return forwardedChain[Math.max(forwardedChain.length - 1 - trustedHops, 0)];
   }
+
   return forwardedChain[0];
 }
 
 async function handleReport(ws, msg, manager) {
   var description = typeof msg.description === 'string' ? msg.description.trim() : '';
-  if (!description || description.length > 5000) {
+  if (!description || description.length > MAX_REPORT_DESCRIPTION_LENGTH) {
     sendJson(ws, { type: 'error', message: 'Ungültiger Bug-Report.' });
     return;
   }
@@ -441,7 +467,7 @@ async function handleReport(ws, msg, manager) {
     description,
     chatContext: sanitizeChatContext(msg.chatContext),
     clientLog: sanitizeClientLog(msg.clientLog),
-    serverLog: recentLogs(150, sessionId),
+    serverLog: recentLogs(REPORT_SERVER_LOG_LINES, sessionId),
     sessionId,
     clientId: ws.clientId,
   };
@@ -463,22 +489,17 @@ function sanitizeChatContext(chatContext) {
   }
 
   var items = [];
-  var itemCount = Math.min(chatContext.length, 10);
+  var itemCount = Math.min(chatContext.length, MAX_CONTEXT_ITEMS);
   for (var itemIndex = 0; itemIndex < itemCount; itemIndex++) {
-    var item = chatContext[itemIndex];
-    if (typeof item !== 'object' || item === null) {
+    var contextItem = chatContext[itemIndex];
+    if (typeof contextItem !== 'object' || contextItem === null) {
       continue;
     }
 
-    var role = 'unknown';
-    if (typeof item.role === 'string') {
-      role = item.role.substring(0, 20);
-    }
-    var text = '';
-    if (typeof item.text === 'string') {
-      text = item.text.substring(0, MAX_CONTEXT_ITEM_LENGTH);
-    }
-    items.push({ role, text });
+    items.push({
+      role: clipString(contextItem.role, MAX_CONTEXT_ROLE_LENGTH, 'unknown'),
+      text: clipString(contextItem.text, MAX_CONTEXT_TEXT_LENGTH, ''),
+    });
   }
   return items;
 }
@@ -489,30 +510,35 @@ function sanitizeClientLog(clientLog) {
   }
 
   var entries = [];
-  for (var entryIndex = Math.max(clientLog.length - 200, 0); entryIndex < clientLog.length; entryIndex++) {
+  for (var entryIndex = Math.max(clientLog.length - MAX_CLIENT_LOG_ENTRIES, 0); entryIndex < clientLog.length; entryIndex++) {
     var entry = clientLog[entryIndex];
     if (!entry) {
       continue;
     }
+
     if (typeof entry === 'string') {
-      entries.push(entry.slice(0, 500));
+      entries.push(entry.slice(0, MAX_CLIENT_LOG_MESSAGE_LENGTH));
       continue;
     }
+
     if (typeof entry !== 'object') {
       continue;
     }
 
-    var timestamp = '';
-    if (typeof entry.ts === 'string') {
-      timestamp = entry.ts.slice(0, 30);
-    }
-    var message = '';
-    if (typeof entry.msg === 'string') {
-      message = entry.msg.slice(0, 500);
-    }
-    entries.push({ ts: timestamp, msg: message });
+    entries.push({
+      ts: clipString(entry.ts, MAX_CLIENT_LOG_TIMESTAMP_LENGTH, ''),
+      msg: clipString(entry.msg, MAX_CLIENT_LOG_MESSAGE_LENGTH, ''),
+    });
   }
   return entries;
+}
+
+function clipString(value, maxLength, fallback) {
+  if (typeof value !== 'string') {
+    return fallback;
+  }
+
+  return value.slice(0, maxLength);
 }
 
 async function handleSelectVault(ws, manager, msg, vaultRegistry) {
@@ -527,6 +553,7 @@ async function handleSelectVault(ws, manager, msg, vaultRegistry) {
     sendJson(ws, { type: 'error', message: 'Unbekannter Vault.' });
     return;
   }
+
   if (ws.messageSent) {
     return;
   }
@@ -536,16 +563,10 @@ async function handleSelectVault(ws, manager, msg, vaultRegistry) {
       return;
     }
 
-    // höchstens ein warm-up pro verbindung: den laufenden erst abbrechen und abwarten
+    // at most one warm-up per connection: cancel the running one and wait for it first
     var previousWarmUp = ws.warmUp.promise;
-    try {
-      await manager.removeSession(ws.clientId);
-    } catch (err) {
-      console.error(`[server] session switch cleanup error: ${err.message}`);
-    }
-    try {
-      await previousWarmUp;
-    } catch {}
+    await removeSessionSafely(manager, ws.clientId, 'session switch cleanup');
+    await previousWarmUp;
   }
 
   var existing = manager.getSessionRaw(ws.clientId);
@@ -555,34 +576,43 @@ async function handleSelectVault(ws, manager, msg, vaultRegistry) {
     }
     return;
   }
+
   if (existing) {
-    try {
-      await manager.removeSession(ws.clientId);
-    } catch (err) {
-      console.error(`[server] session switch cleanup error: ${err.message}`);
-    }
+    await removeSessionSafely(manager, ws.clientId, 'session switch cleanup');
   }
 
   warmUpSession(ws, manager, msg.toolPrefix);
 }
 
+async function removeSessionSafely(manager, clientId, action) {
+  try {
+    await manager.removeSession(clientId);
+  } catch (err) {
+    console.error(`[server] ${action} error: ${err.message}`);
+  }
+}
+
 if (process.argv[1] === MODULE_PATH) {
-  createServer().then(({ server, port }) => {
+  createServer().then(function ({ server, port }) {
     console.log(`Server läuft auf http://localhost:${port}`);
 
     function shutdown(signal) {
       console.log(`[server] ${signal} received, shutting down...`);
-      server.close(() => {
+      server.close(function () {
         console.log('[server] closed');
         process.exit(0);
       });
-      setTimeout(() => {
+      setTimeout(function () {
         console.error('[server] forced shutdown after timeout');
         process.exit(1);
-      }, 10000);
+      }, SHUTDOWN_TIMEOUT_MS);
     }
 
-    process.on('SIGTERM', () => shutdown('SIGTERM'));
-    process.on('SIGINT', () => shutdown('SIGINT'));
+    process.on('SIGTERM', function () {
+      shutdown('SIGTERM');
+    });
+    process.on('SIGINT', function () {
+      shutdown('SIGINT');
+    });
   });
 }
