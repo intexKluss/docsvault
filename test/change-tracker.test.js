@@ -8,9 +8,9 @@ import { trackVaultChanges, readChangeHistory, readChangeEntry } from '../src/ch
 import { createApiRouter } from '../src/api-routes.js';
 
 describe('change tracker', () => {
-  let workDir;
-  let vault;
-  let dataDir;
+  var workDir;
+  var vault;
+  var dataDir;
 
   beforeEach(() => {
     workDir = mkdtempSync(join(tmpdir(), 'docsvault-changes-'));
@@ -22,12 +22,6 @@ describe('change tracker', () => {
   });
 
   afterEach(() => rmSync(workDir, { recursive: true, force: true }));
-
-  function writeVaultFile(relativePath, content) {
-    const full = join(vault.path, relativePath);
-    mkdirSync(dirname(full), { recursive: true });
-    writeFileSync(full, content);
-  }
 
   it('creates only a baseline on the first start', () => {
     assert.equal(trackVaultChanges(vault, dataDir), null);
@@ -47,14 +41,14 @@ describe('change tracker', () => {
     writeVaultFile('intro/new.md', '# New');
     rmSync(join(vault.path, 'intro', 'b.md'));
 
-    const entry = trackVaultChanges(vault, dataDir);
+    var entry = trackVaultChanges(vault, dataDir);
     assert.deepEqual(entry.added, ['intro/new.md']);
     assert.deepEqual(entry.removed, ['intro/b.md']);
     assert.deepEqual(entry.changed, [{ path: 'intro/a.md', additions: 1, deletions: 1 }]);
 
-    const full = readChangeEntry(dataDir, 'docs', entry.id);
-    assert.ok(full.diffs['intro/a.md'].lines.includes('-line two'));
-    assert.ok(full.diffs['intro/a.md'].lines.includes('+line TWO'));
+    var fullEntry = readChangeEntry(dataDir, 'docs', entry.id);
+    assert.ok(fullEntry.diffs['intro/a.md'].lines.includes('-line two'));
+    assert.ok(fullEntry.diffs['intro/a.md'].lines.includes('+line TWO'));
   });
 
   it('compares against the last recorded state, not the first baseline', () => {
@@ -64,7 +58,7 @@ describe('change tracker', () => {
     assert.equal(trackVaultChanges(vault, dataDir), null);
 
     writeVaultFile('intro/a.md', 'v3');
-    const entry = trackVaultChanges(vault, dataDir);
+    var entry = trackVaultChanges(vault, dataDir);
     assert.equal(readChangeEntry(dataDir, 'docs', entry.id).diffs['intro/a.md'].lines.includes('-v2'), true);
     assert.equal(readChangeHistory(dataDir, 'docs').length, 2);
   });
@@ -80,10 +74,10 @@ describe('change tracker', () => {
   it('keeps entry ids unique when two runs share a second', () => {
     trackVaultChanges(vault, dataDir);
     writeVaultFile('intro/a.md', 'one');
-    const first = trackVaultChanges(vault, dataDir);
+    var firstEntry = trackVaultChanges(vault, dataDir);
     writeVaultFile('intro/a.md', 'two');
-    const second = trackVaultChanges(vault, dataDir);
-    assert.notEqual(first.id, second.id);
+    var secondEntry = trackVaultChanges(vault, dataDir);
+    assert.notEqual(firstEntry.id, secondEntry.id);
   });
 
   it('serves only ids that exist in the history', () => {
@@ -91,14 +85,20 @@ describe('change tracker', () => {
     assert.equal(readChangeEntry(dataDir, 'docs', '../../history'), null);
     assert.equal(readChangeEntry(dataDir, 'docs', '20260101T000000Z'), null);
   });
+
+  function writeVaultFile(relativePath, content) {
+    var filePath = join(vault.path, relativePath);
+    mkdirSync(dirname(filePath), { recursive: true });
+    writeFileSync(filePath, content);
+  }
 });
 
 describe('changes API', () => {
-  let workDir;
-  let server;
-  let baseUrl;
-  let vault;
-  let dataDir;
+  var workDir;
+  var server;
+  var baseUrl;
+  var vault;
+  var dataDir;
 
   beforeEach(() => {
     workDir = mkdtempSync(join(tmpdir(), 'docsvault-changes-api-'));
@@ -109,21 +109,16 @@ describe('changes API', () => {
   });
 
   afterEach(async () => {
-    if (server) await new Promise(resolve => server.close(resolve));
+    if (server) {
+      await new Promise(resolve => server.close(resolve));
+    }
     server = null;
     rmSync(workDir, { recursive: true, force: true });
   });
 
-  async function startApi(dataDirOption) {
-    const app = express();
-    app.use(createApiRouter([vault], dataDirOption));
-    await new Promise(resolve => { server = app.listen(0, resolve); });
-    baseUrl = `http://localhost:${server.address().port}`;
-  }
-
   it('reports tracking as disabled without a data directory', async () => {
     await startApi(null);
-    const response = await fetch(`${baseUrl}/api/docs/changes`);
+    var response = await fetch(`${baseUrl}/api/docs/changes`);
     assert.deepEqual(await response.json(), { enabled: false, entries: [] });
     assert.equal((await fetch(`${baseUrl}/api/docs/changes/x`)).status, 404);
   });
@@ -131,17 +126,26 @@ describe('changes API', () => {
   it('lists entries and serves one entry with its diffs', async () => {
     trackVaultChanges(vault, dataDir);
     writeFileSync(join(vault.path, 'a.md'), 'two');
-    const entry = trackVaultChanges(vault, dataDir);
+    var entry = trackVaultChanges(vault, dataDir);
     await startApi(dataDir);
 
-    const list = await (await fetch(`${baseUrl}/api/docs/changes`)).json();
+    var list = await (await fetch(`${baseUrl}/api/docs/changes`)).json();
     assert.equal(list.enabled, true);
     assert.equal(list.entries.length, 1);
     assert.equal(list.entries[0].id, entry.id);
 
-    const detail = await (await fetch(`${baseUrl}/api/docs/changes/${entry.id}`)).json();
+    var detail = await (await fetch(`${baseUrl}/api/docs/changes/${entry.id}`)).json();
     assert.ok(detail.diffs['a.md'].lines.includes('+two'));
 
     assert.equal((await fetch(`${baseUrl}/api/docs/changes/unknown`)).status, 404);
   });
+
+  async function startApi(dataDirOption) {
+    var app = express();
+    app.use(createApiRouter([vault], dataDirOption));
+    await new Promise(resolve => {
+      server = app.listen(0, resolve);
+    });
+    baseUrl = `http://localhost:${server.address().port}`;
+  }
 });
