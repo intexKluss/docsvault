@@ -6,6 +6,7 @@ var REGISTRY = [
   { name: 'otris DOCUMENTS API', description: 'otris Doku.', toolPrefix: 'otris', path: '/x' },
   { name: 'Intex Regeln', description: 'Firmenrichtlinien.', toolPrefix: 'intex_regeln', path: '/y' },
 ];
+var GADGET_TEMPLATE_PATTERN = /GADGET_GUIDANCE|GRUNDGERÜST|gadgetAPI|gadgetContext|Konstruktor-Aufruf/;
 
 describe('buildSystemPrompt', function () {
   it('returns non-empty string with safety rules', function () {
@@ -36,36 +37,36 @@ describe('buildSystemPrompt', function () {
     assert.ok(prompt.length > 0);
     assert.ok(!prompt.includes('_search'));
   });
-});
 
-it('does not impose a gadget template on vault answers', function () {
-  var prompt = buildSystemPrompt(REGISTRY);
+  it('does not impose a gadget template on vault answers', function () {
+    var prompt = buildSystemPrompt(REGISTRY);
 
-  assert.doesNotMatch(prompt, /GADGET_GUIDANCE|GRUNDGERÜST|gadgetAPI|gadgetContext|Konstruktor-Aufruf/);
-});
+    assert.doesNotMatch(prompt, GADGET_TEMPLATE_PATTERN);
+  });
 
-it('does not add a gadget template without vaults', function () {
-  var prompt = buildSystemPrompt([]);
+  it('does not add a gadget template without vaults', function () {
+    var prompt = buildSystemPrompt([]);
 
-  assert.doesNotMatch(prompt, /GRUNDGERÜST|gadgetAPI|gadgetContext/);
-});
+    assert.doesNotMatch(prompt, GADGET_TEMPLATE_PATTERN);
+  });
 
-it('uses a question-specific research protocol instead of always requesting code', function () {
-  var prompt = buildSystemPrompt(REGISTRY);
+  it('uses a question-specific research protocol instead of always requesting code', function () {
+    var prompt = buildSystemPrompt(REGISTRY);
 
-  assert.match(prompt, /Definitions- und Übersichtsfragen/);
-  assert.match(prompt, /Handbuch- oder Konzeptseite/);
-  assert.match(prompt, /Code nur, wenn der Nutzer ausdrücklich danach fragt/);
-  assert.match(prompt, /API-Referenz nur bei API- oder Umsetzungsfragen/);
-  assert.doesNotMatch(prompt, /Gib Code-Beispiele wenn möglich/);
-});
+    assert.match(prompt, /Definitions- und Übersichtsfragen/);
+    assert.match(prompt, /Handbuch- oder Konzeptseite/);
+    assert.match(prompt, /Code nur, wenn der Nutzer ausdrücklich danach fragt/);
+    assert.match(prompt, /API-Referenz nur bei API- oder Umsetzungsfragen/);
+    assert.doesNotMatch(prompt, /Gib Code-Beispiele wenn möglich/);
+  });
 
-it('requires a complete, source-backed answer without imposing a response template', function () {
-  var prompt = buildSystemPrompt(REGISTRY);
+  it('requires a complete, source-backed answer without imposing a response template', function () {
+    var prompt = buildSystemPrompt(REGISTRY);
 
-  assert.match(prompt, /ANTWORT-QUALITÄT/);
-  assert.match(prompt, /Beantworte jede ausdrücklich gestellte Teilfrage/);
-  assert.match(prompt, /Trenne zwingende Voraussetzungen klar von optionalen Varianten/);
-  assert.match(prompt, /Formuliere eine zusammenhängende Erklärung/);
-  assert.doesNotMatch(prompt, /GADGET_GUIDANCE|GRUNDGERÜST|gadgetAPI|gadgetContext/);
+    assert.match(prompt, /ANTWORT-QUALITÄT/);
+    assert.match(prompt, /Beantworte jede ausdrücklich gestellte Teilfrage/);
+    assert.match(prompt, /Trenne zwingende Voraussetzungen klar von optionalen Varianten/);
+    assert.match(prompt, /Formuliere eine zusammenhängende Erklärung/);
+    assert.doesNotMatch(prompt, GADGET_TEMPLATE_PATTERN);
+  });
 });
