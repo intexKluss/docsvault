@@ -73,6 +73,18 @@ describe('change tracker', function () {
     assert.equal(trackVaultChanges(vault, dataDir), null);
   });
 
+  it('tracks markdown files with an underscore name like the search does', function () {
+    trackVaultChanges(vault, dataDir);
+    writeVaultFile('intro/_helper.md', '# indexed by the search');
+    assert.deepEqual(trackVaultChanges(vault, dataDir).added, ['intro/_helper.md']);
+  });
+
+  it('ignores markdown files with an upper case extension like the search does', function () {
+    trackVaultChanges(vault, dataDir);
+    writeVaultFile('intro/Upper.MD', '# not searchable');
+    assert.equal(trackVaultChanges(vault, dataDir), null);
+  });
+
   it('keeps entry ids unique when two runs share a second', function () {
     trackVaultChanges(vault, dataDir);
     writeVaultFile('intro/a.md', 'one');

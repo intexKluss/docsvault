@@ -1,7 +1,7 @@
-import { readdirSync, readFileSync } from 'node:fs';
-import { join, relative, basename, sep } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { relative, basename, sep } from 'node:path';
 import MiniSearch from 'minisearch';
-import { isSkippedDir } from '../vault-registry.js';
+import { walkMarkdownTree } from '../vault-registry.js';
 
 var FIELD_BOOSTS = { title: 2, heading: 3, path: 1, body: 1 };
 var INDEX_FIELDS = ['title', 'heading', 'path', 'body'];
@@ -47,8 +47,7 @@ export function toDocPath(vaultPath, fullPath) {
 
 export function buildSearchIndex(vaultPath) {
   var started = Date.now();
-  var files = [];
-  collectMdFilePaths(vaultPath, files);
+  var files = walkMarkdownTree(vaultPath).files;
   files.sort();
 
   var documents = [];
@@ -211,29 +210,6 @@ export function readFrontmatter(lines) {
     }
   }
   return { fields: {}, bodyStart: 0 };
-}
-
-function collectMdFilePaths(directory, results) {
-  try {
-    var entries = readdirSync(directory, { withFileTypes: true });
-  } catch (error) {
-    throw new Error(`Failed to read directory "${directory}": ${error.message}`);
-  }
-
-  for (var entryIndex = 0; entryIndex < entries.length; entryIndex++) {
-    var entry = entries[entryIndex];
-    var fullPath = join(directory, entry.name);
-    if (entry.isDirectory()) {
-      if (!isSkippedDir(entry.name)) {
-        collectMdFilePaths(fullPath, results);
-      }
-      continue;
-    }
-
-    if (entry.isFile() && entry.name.endsWith('.md')) {
-      results.push(fullPath);
-    }
-  }
 }
 
 function processTerm(term) {

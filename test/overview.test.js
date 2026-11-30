@@ -77,6 +77,25 @@ describe('handleOverview', function () {
   });
 });
 
+describe('handleList', function () {
+  it('skips hidden, underscore and crawl folders inside a section', function (testContext) {
+    var skipVault = createTempVaultsRoot({
+      skip: {
+        files: {
+          'a/page.md': '# Page',
+          'a/_draft/Draft.md': '# Draft',
+          'a/.hidden/Hidden.md': '# Hidden',
+          'a/crawl/Raw.md': '# Raw',
+        },
+      },
+    });
+    testContext.after(skipVault.cleanup);
+
+    var files = handleList(join(skipVault.root, 'skip'), { section: 'a' });
+    assert.deepEqual(files, [{ name: 'page', path: 'a/page' }]);
+  });
+});
+
 describe('handleListPaged', function () {
   it('caps the listing and reports how many are left', function () {
     var result = handleListPaged(VAULT_PATH, { section: 'big' });

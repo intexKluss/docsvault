@@ -1,5 +1,6 @@
-import { readdirSync, readFileSync, existsSync, statSync } from 'node:fs';
+import { readFileSync, existsSync, statSync } from 'node:fs';
 import { join, basename, sep, resolve } from 'node:path';
+import { walkMarkdownTree } from '../vault-registry.js';
 import { getCachedTitleIndex, getCachedSearchIndex } from './vault-cache.js';
 import { foldText, tokenize, queryTerms, splitIntoSections, normalizeSlashes, toDocPath, readFrontmatter } from './search-index.js';
 
@@ -40,8 +41,11 @@ export function listFiles(vaultPath, section, subfolder) {
     return [];
   }
 
+  var paths = walkMarkdownTree(searchDirectory).files;
   var files = [];
-  collectMdFiles(searchDirectory, vaultPath, files);
+  for (var pathIndex = 0; pathIndex < paths.length; pathIndex++) {
+    files.push({ name: basename(paths[pathIndex], '.md'), path: toDocPath(vaultPath, paths[pathIndex]) });
+  }
   files.sort(function (first, second) {
     return first.name.localeCompare(second.name);
   });
@@ -322,27 +326,6 @@ function isInsideVault(vaultPath, targetPath) {
   var resolvedVault = resolve(vaultPath);
   var resolvedTarget = resolve(targetPath);
   return resolvedTarget.startsWith(resolvedVault + sep) || resolvedTarget === resolvedVault;
-}
-
-function collectMdFiles(directory, vaultRoot, results) {
-  var entries = readdirSync(directory, { withFileTypes: true });
-  for (var entryIndex = 0; entryIndex < entries.length; entryIndex++) {
-    var entry = entries[entryIndex];
-    var fullPath = join(directory, entry.name);
-    if (entry.isDirectory()) {
-      collectMdFiles(fullPath, vaultRoot, results);
-      continue;
-    }
-
-    if (!entry.isFile() || !entry.name.endsWith('.md')) {
-      continue;
-    }
-
-    results.push({
-      name: basename(entry.name, '.md'),
-      path: toDocPath(vaultRoot, fullPath),
-    });
-  }
 }
 
 function healDocPath(vaultPath, docPath) {

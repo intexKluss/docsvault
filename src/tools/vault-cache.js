@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync, existsSync, statSync } from 'node:fs';
 import { join, basename } from 'node:path';
-import { isSkippedDir } from '../vault-registry.js';
+import { isSkippedDir, walkMarkdownTree } from '../vault-registry.js';
 import { buildSearchIndex, readFrontmatter, toDocPath } from './search-index.js';
 
 var MANIFESTLESS_VALIDATION_INTERVAL_MS = 1000;
@@ -43,8 +43,7 @@ export function getCachedSections(vaultPath) {
 export function getCachedTitleIndex(vaultPath) {
   var entry = getEntry(vaultPath);
   if (entry.titleIndex === undefined) {
-    entry.titleIndex = [];
-    collectTitleEntries(vaultPath, vaultPath, entry.titleIndex);
+    entry.titleIndex = buildTitleIndex(vaultPath);
   }
   return entry.titleIndex;
 }
@@ -110,8 +109,15 @@ function vaultChangeKey(vaultPath, hasManifest) {
     return 'missing';
   }
 
+  var tree = walkMarkdownTree(vaultPath);
   var changes = [];
-  collectVaultChanges(vaultPath, changes);
+  for (var directoryIndex = 0; directoryIndex < tree.directories.length; directoryIndex++) {
+    changes.push(`directory:${tree.directories[directoryIndex]}`);
+  }
+  for (var fileIndex = 0; fileIndex < tree.files.length; fileIndex++) {
+    var stats = statSync(tree.files[fileIndex]);
+    changes.push(`file:${tree.files[fileIndex]}:${stats.mtimeMs}:${stats.size}`);
+  }
   changes.sort();
 
   var changeKey = '';
@@ -121,58 +127,20 @@ function vaultChangeKey(vaultPath, hasManifest) {
   return changeKey;
 }
 
-function collectVaultChanges(directory, changes) {
-  var entries = readdirSync(directory, { withFileTypes: true });
-  for (var entryIndex = 0; entryIndex < entries.length; entryIndex++) {
-    var entry = entries[entryIndex];
-    var fullPath = join(directory, entry.name);
-    if (entry.isDirectory()) {
-      if (!isSkippedDir(entry.name)) {
-        changes.push(`directory:${fullPath}`);
-        collectVaultChanges(fullPath, changes);
-      }
-      continue;
-    }
-
-    if (!entry.isFile() || !entry.name.endsWith('.md')) {
-      continue;
-    }
-
-    var stats = statSync(fullPath);
-    changes.push(`file:${fullPath}:${stats.mtimeMs}:${stats.size}`);
-  }
-}
-
-function collectTitleEntries(vaultPath, directory, titleIndex) {
-  try {
-    var entries = readdirSync(directory, { withFileTypes: true });
-  } catch {
-    return;
+function buildTitleIndex(vaultPath) {
+  if (!existsSync(vaultPath)) {
+    return [];
   }
 
-  for (var entryIndex = 0; entryIndex < entries.length; entryIndex++) {
-    var entry = entries[entryIndex];
-    var fullPath = join(directory, entry.name);
-    if (entry.isDirectory()) {
-      if (!isSkippedDir(entry.name)) {
-        collectTitleEntries(vaultPath, fullPath, titleIndex);
-      }
-      continue;
-    }
-
-    if (!entry.isFile() || !entry.name.endsWith('.md')) {
-      continue;
-    }
-
-    try {
-      var raw = readFileSync(fullPath, 'utf8');
-    } catch {
-      raw = '';
-    }
+  var files = walkMarkdownTree(vaultPath).files;
+  var titleIndex = [];
+  for (var fileIndex = 0; fileIndex < files.length; fileIndex++) {
+    var raw = readFileSync(files[fileIndex], 'utf8');
     titleIndex.push({
-      path: toDocPath(vaultPath, fullPath),
-      name: basename(entry.name, '.md'),
+      path: toDocPath(vaultPath, files[fileIndex]),
+      name: basename(files[fileIndex], '.md'),
       title: readFrontmatter(raw.split(/\r?\n/)).fields.title || '',
     });
   }
+  return titleIndex;
 }

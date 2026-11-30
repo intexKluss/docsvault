@@ -2,7 +2,7 @@ import { describe, it, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { slugify, loadVaultRegistry, getToolSuffixes, describeVaults } from '../src/vault-registry.js';
+import { slugify, loadVaultRegistry, getToolSuffixes, describeVaults, walkMarkdownTree } from '../src/vault-registry.js';
 import { createTempVaultsRoot } from './helpers/temp-vault.js';
 
 describe('slugify', function () {
@@ -274,6 +274,16 @@ describe('loadVaultRegistry: validation', function () {
     assert.deepEqual(listToolPrefixes(loadVaultRegistry(root)), ['real']);
   });
 
+  it('skips a vault whose markdown only has an upper case extension', function () {
+    var { root, cleanup } = createTempVaultsRoot({
+      upper: { meta: { toolPrefix: 'upper' }, files: { 'doc/Page.MD': '# not searchable' } },
+      real: { meta: { toolPrefix: 'real' }, files: { 'doc.md': '# real' } },
+    });
+    after(cleanup);
+
+    assert.deepEqual(listToolPrefixes(loadVaultRegistry(root)), ['real']);
+  });
+
   it('finds nested markdown (recursive check)', function () {
     var { root, cleanup } = createTempVaultsRoot({
       nested: {
@@ -311,6 +321,51 @@ describe('loadVaultRegistry: validation', function () {
     var registry = loadVaultRegistry(root);
     assert.equal(registry.length, 1);
     assert.equal(registry[0].toolPrefix, 'broken');
+  });
+});
+
+describe('walkMarkdownTree', function () {
+  it('lists lower case markdown outside skipped folders and symbolic links', function (testContext) {
+    var { root, cleanup } = createTempVaultsRoot({
+      docs: {
+        files: {
+          'a/page.md': '# Page',
+          'a/Upper.MD': '# Upper',
+          'a/notes.txt': 'notes',
+          'a/_draft/Draft.md': '# Draft',
+          'a/.hidden/Hidden.md': '# Hidden',
+          'a/crawl/Raw.md': '# Raw',
+        },
+      },
+      outside: { files: { 'Linked.md': '# Linked' } },
+    });
+    testContext.after(cleanup);
+
+    var vaultDir = join(root, 'docs');
+    var linkType = 'dir';
+    if (process.platform === 'win32') {
+      linkType = 'junction';
+    }
+    try {
+      symlinkSync(join(root, 'outside'), join(vaultDir, 'a', 'linked'), linkType);
+    } catch (err) {
+      if (err.code !== 'EPERM' && err.code !== 'EACCES') {
+        throw err;
+      }
+
+      testContext.skip(`symbolic links unavailable: ${err.code}`);
+      return;
+    }
+
+    var tree = walkMarkdownTree(vaultDir);
+    assert.deepEqual(tree.files, [join(vaultDir, 'a', 'page.md')]);
+    assert.deepEqual(tree.directories, [join(vaultDir, 'a')]);
+  });
+
+  it('throws read errors with the directory path', function () {
+    assert.throws(function () {
+      walkMarkdownTree('/absolutely/not/a/path');
+    }, /Failed to read directory .*absolutely/);
   });
 });
 

@@ -56,7 +56,7 @@ export function loadVaultRegistry(vaultsRoot) {
       continue;
     }
 
-    if (!hasAnyMarkdown(vaultDir)) {
+    if (!containsMarkdown(vaultDir)) {
       console.warn(`[vault-registry] skip '${folderName}': no .md files found`);
       continue;
     }
@@ -111,6 +111,12 @@ export function slugify(name) {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '_')
     .replace(/^_+|_+$/g, '');
+}
+
+export function walkMarkdownTree(rootDir) {
+  var tree = { directories: [], files: [] };
+  collectMarkdownEntries(rootDir, tree);
+  return tree;
 }
 
 function readMeta(vaultDir) {
@@ -177,27 +183,38 @@ function isOutside(relativePath) {
   return !relativePath || isAbsolute(relativePath) || relativePath === '..' || relativePath.startsWith('..' + sep);
 }
 
-function hasAnyMarkdown(dir) {
+function containsMarkdown(vaultDir) {
   try {
-    var entries = readdirSync(dir, { withFileTypes: true });
+    return walkMarkdownTree(vaultDir).files.length > 0;
   } catch {
     return false;
+  }
+}
+
+function collectMarkdownEntries(directory, tree) {
+  try {
+    var entries = readdirSync(directory, { withFileTypes: true });
+  } catch (error) {
+    throw new Error(`Failed to read directory "${directory}": ${error.message}`);
   }
 
   for (var entryIndex = 0; entryIndex < entries.length; entryIndex++) {
     var entry = entries[entryIndex];
-    if (entry.isSymbolicLink() || isSkippedDir(entry.name)) {
+    if (entry.isSymbolicLink()) {
       continue;
     }
 
-    if (entry.isDirectory() && hasAnyMarkdown(join(dir, entry.name))) {
-      return true;
+    var fullPath = join(directory, entry.name);
+    if (entry.isDirectory()) {
+      if (!isSkippedDir(entry.name)) {
+        tree.directories.push(fullPath);
+        collectMarkdownEntries(fullPath, tree);
+      }
+      continue;
     }
 
-    if (entry.isFile() && entry.name.toLowerCase().endsWith('.md')) {
-      return true;
+    if (entry.isFile() && entry.name.endsWith('.md')) {
+      tree.files.push(fullPath);
     }
   }
-
-  return false;
 }

@@ -1,6 +1,6 @@
-import { readdirSync, readFileSync, writeFileSync, mkdirSync, existsSync, rmSync, renameSync } from 'node:fs';
-import { join, dirname } from 'node:path';
-import { isSkippedDir } from './vault-registry.js';
+import { readFileSync, writeFileSync, mkdirSync, existsSync, rmSync, renameSync } from 'node:fs';
+import { join, dirname, relative, sep } from 'node:path';
+import { walkMarkdownTree } from './vault-registry.js';
 import { diffLines, buildHunks } from './line-diff.js';
 
 var MAX_ENTRIES = 30;
@@ -97,31 +97,13 @@ function getStateDir(dataDir, toolPrefix) {
 }
 
 function listMarkdownFiles(rootDir) {
+  var files = walkMarkdownTree(rootDir).files;
   var paths = [];
-  collectMarkdownFiles(rootDir, '', paths);
+  for (var fileIndex = 0; fileIndex < files.length; fileIndex++) {
+    paths.push(relative(rootDir, files[fileIndex]).replaceAll(sep, '/'));
+  }
   paths.sort();
   return paths;
-}
-
-function collectMarkdownFiles(rootDir, relativeDir, paths) {
-  var entries = readdirSync(join(rootDir, relativeDir), { withFileTypes: true });
-  for (var entryIndex = 0; entryIndex < entries.length; entryIndex++) {
-    var entry = entries[entryIndex];
-    if (entry.isSymbolicLink() || isSkippedDir(entry.name)) {
-      continue;
-    }
-
-    var relativePath = entry.name;
-    if (relativeDir) {
-      relativePath = `${relativeDir}/${entry.name}`;
-    }
-
-    if (entry.isDirectory()) {
-      collectMarkdownFiles(rootDir, relativePath, paths);
-    } else if (entry.isFile() && entry.name.toLowerCase().endsWith('.md')) {
-      paths.push(relativePath);
-    }
-  }
 }
 
 function copyFiles(fromDir, toDir, relativePaths) {
