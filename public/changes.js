@@ -163,6 +163,7 @@ function createVaultSegment(vault) {
 function loadEntries(prefix) {
   currentPrefix = prefix;
   entriesRequestId++;
+  entryRequestId++;
   var requestId = entriesRequestId;
   clear(entryList);
   clear(detail);
@@ -224,11 +225,10 @@ function createChip(kind, icon, count) {
 }
 
 function loadEntry(id) {
-  var prefix = currentPrefix;
   entryRequestId++;
   var requestId = entryRequestId;
-  apiGet('/api/' + prefix + '/changes/' + encodeURIComponent(id)).then(function (entry) {
-    if (!entry || prefix !== currentPrefix || requestId !== entryRequestId) {
+  apiGet('/api/' + currentPrefix + '/changes/' + encodeURIComponent(id)).then(function (entry) {
+    if (!entry || requestId !== entryRequestId) {
       return;
     }
 
