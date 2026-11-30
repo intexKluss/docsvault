@@ -18,63 +18,132 @@
   var vaultSelector = document.getElementById('vault-selector');
   var entryList = document.getElementById('entry-list');
   var detail = document.getElementById('detail');
+  var themeButton = document.getElementById('btn-theme');
   var token = readToken();
   var currentPrefix = '';
   var currentEntry = null;
   var filterText = '';
 
-  setupHeader();
-  loadVaults();
+  var badge = document.getElementById('page-badge');
+  badge.appendChild(createIcon('history'));
+  badge.appendChild(createText('span', 'Änderungen'));
 
-  function setupHeader() {
-    var badge = document.getElementById('page-badge');
-    badge.appendChild(createIcon('history'));
-    badge.appendChild(createText('span', 'Änderungen'));
+  var chatButton = document.getElementById('btn-chat');
+  chatButton.appendChild(createIcon('arrowLeft'));
+  chatButton.appendChild(createText('span', 'Zum Chat'));
 
-    var chatButton = document.getElementById('btn-chat');
-    chatButton.appendChild(createIcon('arrowLeft'));
-    chatButton.appendChild(createText('span', 'Zum Chat'));
+  themeButton.addEventListener('click', function () {
+    var nextTheme = 'light';
+    if (document.documentElement.getAttribute('data-theme') === 'light') {
+      nextTheme = 'dark';
+    }
 
-    var themeButton = document.getElementById('btn-theme');
-    themeButton.addEventListener('click', function () {
-      var isLight = document.documentElement.getAttribute('data-theme') === 'light';
-      var nextTheme = isLight ? 'dark' : 'light';
-      document.documentElement.setAttribute('data-theme', nextTheme);
-      try { localStorage.setItem('theme', nextTheme); } catch (e) {}
-      updateThemeButton(themeButton);
-    });
-    updateThemeButton(themeButton);
+    document.documentElement.setAttribute('data-theme', nextTheme);
+    try {
+      localStorage.setItem('theme', nextTheme);
+    } catch {}
+    updateThemeButton();
+  });
+  updateThemeButton();
+
+  apiGet('/api/vaults').then(function (vaultResponse) {
+    if (!vaultResponse) {
+      return;
+    }
+    if (vaultResponse.vaults.length === 0) {
+      showState(detail, 'alert', 'Keine Vaults', 'Der Server hat keine Vaults geladen.');
+      return;
+    }
+
+    for (var vaultIndex = 0; vaultIndex < vaultResponse.vaults.length; vaultIndex++) {
+      vaultSelector.appendChild(createVaultSegment(vaultResponse.vaults[vaultIndex]));
+    }
+    vaultSelector.classList.remove('hidden');
+    vaultSelector.firstChild.click();
+  });
+
+  function readToken() {
+    try {
+      return sessionStorage.getItem('docsvaultToken');
+    } catch {
+      return null;
+    }
   }
 
-  function updateThemeButton(button) {
-    var isLight = document.documentElement.getAttribute('data-theme') === 'light';
-    clear(button);
-    button.appendChild(createIcon(isLight ? 'moon' : 'sun'));
-    button.title = isLight ? 'Dark Mode' : 'Light Mode';
+  function updateThemeButton() {
+    clear(themeButton);
+    if (document.documentElement.getAttribute('data-theme') === 'light') {
+      themeButton.appendChild(createIcon('moon'));
+      themeButton.title = 'Dark Mode';
+      return;
+    }
+
+    themeButton.appendChild(createIcon('sun'));
+    themeButton.title = 'Light Mode';
   }
 
-  function loadVaults() {
-    apiGet('/api/vaults').then(function (data) {
-      if (!data) return;
-      if (data.vaults.length === 0) {
-        showState(detail, 'alert', 'Keine Vaults', 'Der Server hat keine Vaults geladen.');
-        return;
+  function apiGet(url) {
+    var headers = {};
+    if (token) {
+      headers.Authorization = 'Bearer ' + token;
+    }
+
+    return fetch(url, { headers: headers }).then(function (response) {
+      if (response.status === 401) {
+        askForToken();
+        return null;
       }
-      for (var i = 0; i < data.vaults.length; i++) {
-        vaultSelector.appendChild(createVaultSegment(data.vaults[i]));
+      if (!response.ok) {
+        showState(detail, 'alert', 'Fehler beim Laden', 'Der Server antwortete mit Status ' + response.status + '.');
+        return null;
       }
-      vaultSelector.classList.remove('hidden');
-      vaultSelector.firstChild.click();
+
+      return response.json();
+    }).catch(function () {
+      showState(detail, 'alert', 'Server nicht erreichbar', 'Prüfe die Verbindung und lade die Seite neu.');
+      return null;
     });
+  }
+
+  function askForToken() {
+    clear(entryList);
+    showState(detail, 'lock', 'API Token erforderlich', 'Der Server verlangt einen Token, um den Verlauf anzuzeigen.');
+
+    var box = document.createElement('div');
+    box.className = 'token-box';
+    var input = document.createElement('input');
+    input.type = 'password';
+    input.placeholder = 'API_TOKEN';
+    box.appendChild(input);
+
+    var button = createText('button', 'Weiter');
+    button.addEventListener('click', function () {
+      try {
+        sessionStorage.setItem('docsvaultToken', input.value.trim());
+      } catch {}
+      window.location.reload();
+    });
+    box.appendChild(button);
+    detail.firstChild.appendChild(box);
+  }
+
+  function showState(container, icon, title, message) {
+    clear(container);
+    var state = document.createElement('div');
+    state.className = 'state';
+    state.appendChild(createIcon(icon));
+    state.appendChild(createText('h2', title));
+    state.appendChild(createText('p', message));
+    container.appendChild(state);
   }
 
   function createVaultSegment(vault) {
-    var button = document.createElement('button');
-    button.className = 'vault-segment';
-    button.textContent = vault.name;
+    var button = createText('button', vault.name, 'vault-segment');
     button.addEventListener('click', function () {
       var active = vaultSelector.querySelector('.vault-segment.active');
-      if (active) active.classList.remove('active');
+      if (active) {
+        active.classList.remove('active');
+      }
       button.classList.add('active');
       loadEntries(vault.toolPrefix);
     });
@@ -85,20 +154,26 @@
     currentPrefix = prefix;
     clear(entryList);
     clear(detail);
-    apiGet('/api/' + prefix + '/changes').then(function (data) {
-      if (!data) return;
-      if (!data.enabled) {
-        showSidebarNote('Verlauf deaktiviert.');
+
+    apiGet('/api/' + prefix + '/changes').then(function (historyResponse) {
+      if (!historyResponse) {
+        return;
+      }
+      if (!historyResponse.enabled) {
+        clear(entryList);
+        entryList.appendChild(createText('div', 'Verlauf deaktiviert.', 'sidebar-note'));
         showState(detail, 'alert', 'Änderungsverlauf ist nicht aktiviert', 'Setze auf dem Server die Umgebungsvariable DATA_DIR und mounte dafür ein Volume.');
         return;
       }
-      if (data.entries.length === 0) {
-        showSidebarNote('Noch keine Einträge.');
+      if (historyResponse.entries.length === 0) {
+        clear(entryList);
+        entryList.appendChild(createText('div', 'Noch keine Einträge.', 'sidebar-note'));
         showState(detail, 'history', 'Noch keine Änderungen', 'Der Verlauf beginnt mit dem nächsten Deploy, bei dem sich der Inhalt dieses Vaults ändert.');
         return;
       }
-      for (var i = 0; i < data.entries.length; i++) {
-        entryList.appendChild(createEntryButton(data.entries[i]));
+
+      for (var entryIndex = 0; entryIndex < historyResponse.entries.length; entryIndex++) {
+        entryList.appendChild(createEntryButton(historyResponse.entries[entryIndex]));
       }
       entryList.firstChild.click();
     });
@@ -119,7 +194,9 @@
 
     button.addEventListener('click', function () {
       var active = entryList.querySelector('.entry.active');
-      if (active) active.classList.remove('active');
+      if (active) {
+        active.classList.remove('active');
+      }
       button.classList.add('active');
       loadEntry(entry.id);
     });
@@ -130,14 +207,17 @@
     var chip = document.createElement('span');
     chip.className = 'chip ' + kind;
     chip.appendChild(createIcon(icon));
-    chip.appendChild(document.createTextNode(String(count)));
+    chip.appendChild(document.createTextNode(count));
     return chip;
   }
 
   function loadEntry(id) {
     var prefix = currentPrefix;
     apiGet('/api/' + prefix + '/changes/' + encodeURIComponent(id)).then(function (entry) {
-      if (!entry || prefix !== currentPrefix) return;
+      if (!entry || prefix !== currentPrefix) {
+        return;
+      }
+
       currentEntry = entry;
       filterText = '';
       renderEntry();
@@ -163,7 +243,23 @@
     tiles.appendChild(createTile('removed', 'fileMinus', currentEntry.removed.length, 'Entfernte Seiten'));
     detail.appendChild(tiles);
 
-    detail.appendChild(createToolbar());
+    var toolbar = document.createElement('div');
+    toolbar.className = 'toolbar';
+    var searchBox = document.createElement('label');
+    searchBox.className = 'search-box';
+    searchBox.appendChild(createIcon('search'));
+    var input = document.createElement('input');
+    input.type = 'search';
+    input.placeholder = 'Seiten filtern';
+    input.addEventListener('input', function () {
+      filterText = input.value.trim().toLowerCase();
+      renderGroups();
+    });
+    searchBox.appendChild(input);
+    toolbar.appendChild(searchBox);
+    toolbar.appendChild(createToolbarButton('expand', 'Alle öffnen', true));
+    toolbar.appendChild(createToolbarButton('collapse', 'Alle schließen', false));
+    detail.appendChild(toolbar);
 
     var groups = document.createElement('div');
     groups.id = 'groups';
@@ -177,49 +273,28 @@
     var iconWrap = document.createElement('div');
     iconWrap.className = 'icon-wrap';
     iconWrap.appendChild(createIcon(icon));
-    var text = document.createElement('div');
-    text.appendChild(createText('div', String(count), 'tile-count'));
-    text.appendChild(createText('div', label, 'tile-label'));
     tile.appendChild(iconWrap);
+
+    var text = document.createElement('div');
+    text.appendChild(createText('div', count, 'tile-count'));
+    text.appendChild(createText('div', label, 'tile-label'));
     tile.appendChild(text);
     return tile;
   }
 
-  function createToolbar() {
-    var toolbar = document.createElement('div');
-    toolbar.className = 'toolbar';
-
-    var searchBox = document.createElement('label');
-    searchBox.className = 'search-box';
-    searchBox.appendChild(createIcon('search'));
-    var input = document.createElement('input');
-    input.type = 'search';
-    input.placeholder = 'Seiten filtern';
-    input.addEventListener('input', function () {
-      filterText = input.value.trim().toLowerCase();
-      renderGroups();
-    });
-    searchBox.appendChild(input);
-    toolbar.appendChild(searchBox);
-
-    toolbar.appendChild(createToolbarButton('expand', 'Alle öffnen', function () { setAllOpen(true); }));
-    toolbar.appendChild(createToolbarButton('collapse', 'Alle schließen', function () { setAllOpen(false); }));
-    return toolbar;
-  }
-
-  function createToolbarButton(icon, label, onClick) {
+  function createToolbarButton(icon, label, open) {
     var button = document.createElement('button');
     button.className = 'header-btn';
     button.title = label;
     button.appendChild(createIcon(icon));
     button.appendChild(createText('span', label));
-    button.addEventListener('click', onClick);
+    button.addEventListener('click', function () {
+      var files = document.querySelectorAll('details.file');
+      for (var fileIndex = 0; fileIndex < files.length; fileIndex++) {
+        files[fileIndex].open = open;
+      }
+    });
     return button;
-  }
-
-  function setAllOpen(open) {
-    var files = document.querySelectorAll('details.file');
-    for (var i = 0; i < files.length; i++) files[i].open = open;
   }
 
   function renderGroups() {
@@ -229,8 +304,11 @@
     var added = filterPaths(currentEntry.added);
     var removed = filterPaths(currentEntry.removed);
     var changed = [];
-    for (var i = 0; i < currentEntry.changed.length; i++) {
-      if (matchesFilter(currentEntry.changed[i].path)) changed.push(currentEntry.changed[i]);
+    for (var changedIndex = 0; changedIndex < currentEntry.changed.length; changedIndex++) {
+      var changedFile = currentEntry.changed[changedIndex];
+      if (matchesFilter(changedFile.path)) {
+        changed.push(changedFile);
+      }
     }
 
     if (added.length + removed.length + changed.length === 0) {
@@ -238,27 +316,43 @@
       return;
     }
 
-    if (added.length > 0) groups.appendChild(createPathGroup('added', 'filePlus', 'Neue Seiten', added));
-    if (changed.length > 0) groups.appendChild(createChangedGroup(changed));
-    if (removed.length > 0) groups.appendChild(createPathGroup('removed', 'fileMinus', 'Entfernte Seiten', removed));
+    if (added.length > 0) {
+      groups.appendChild(createPathGroup('added', 'filePlus', 'Neue Seiten', added));
+    }
+    if (changed.length > 0) {
+      var changedGroup = createGroup('changed', 'pencil', 'Geänderte Seiten', changed.length);
+      for (var fileIndex = 0; fileIndex < changed.length; fileIndex++) {
+        changedGroup.appendChild(createFileBlock(changed[fileIndex], currentEntry.diffs[changed[fileIndex].path]));
+      }
+      groups.appendChild(changedGroup);
+    }
+    if (removed.length > 0) {
+      groups.appendChild(createPathGroup('removed', 'fileMinus', 'Entfernte Seiten', removed));
+    }
+  }
+
+  function filterPaths(paths) {
+    var matchingPaths = [];
+    for (var pathIndex = 0; pathIndex < paths.length; pathIndex++) {
+      if (matchesFilter(paths[pathIndex])) {
+        matchingPaths.push(paths[pathIndex]);
+      }
+    }
+    return matchingPaths;
+  }
+
+  function matchesFilter(path) {
+    return !filterText || path.toLowerCase().indexOf(filterText) !== -1;
   }
 
   function createPathGroup(kind, icon, title, paths) {
     var group = createGroup(kind, icon, title, paths.length);
-    for (var i = 0; i < paths.length; i++) {
+    for (var pathIndex = 0; pathIndex < paths.length; pathIndex++) {
       var row = document.createElement('div');
       row.className = 'path-row ' + kind;
       row.appendChild(createIcon(icon));
-      row.appendChild(createText('span', paths[i]));
+      row.appendChild(createText('span', paths[pathIndex]));
       group.appendChild(row);
-    }
-    return group;
-  }
-
-  function createChangedGroup(files) {
-    var group = createGroup('changed', 'pencil', 'Geänderte Seiten', files.length);
-    for (var i = 0; i < files.length; i++) {
-      group.appendChild(createFileBlock(files[i], currentEntry.diffs[files[i].path]));
     }
     return group;
   }
@@ -287,10 +381,12 @@
     summary.appendChild(createText('span', '-' + file.deletions, 'stat minus'));
     block.appendChild(summary);
 
-    // diff lines are only built when the block is opened for the first time
     var built = false;
     block.addEventListener('toggle', function () {
-      if (!block.open || built) return;
+      if (!block.open || built) {
+        return;
+      }
+
       built = true;
       block.appendChild(createDiffBody(diff));
     });
@@ -300,94 +396,26 @@
   function createDiffBody(diff) {
     var body = document.createElement('div');
     body.className = 'diff';
-    var lines = diff ? diff.lines : [];
-    for (var i = 0; i < lines.length; i++) {
-      body.appendChild(createDiffLine(lines[i]));
+    if (!diff) {
+      return body;
     }
-    if (diff && diff.truncated) {
+
+    for (var lineIndex = 0; lineIndex < diff.lines.length; lineIndex++) {
+      var line = diff.lines[lineIndex];
+      var lineElement = createText('div', line);
+      if (line.indexOf('@@') === 0) {
+        lineElement.className = 'line-hunk';
+      } else if (line.charAt(0) === '+') {
+        lineElement.className = 'line-add';
+      } else if (line.charAt(0) === '-') {
+        lineElement.className = 'line-del';
+      }
+      body.appendChild(lineElement);
+    }
+    if (diff.truncated) {
       body.appendChild(createText('div', 'Diff gekürzt, weitere Änderungen werden nicht angezeigt.', 'line-note'));
     }
     return body;
-  }
-
-  function createDiffLine(line) {
-    var element = document.createElement('div');
-    element.textContent = line;
-    if (line.indexOf('@@') === 0) element.className = 'line-hunk';
-    else if (line.charAt(0) === '+') element.className = 'line-add';
-    else if (line.charAt(0) === '-') element.className = 'line-del';
-    return element;
-  }
-
-  function filterPaths(paths) {
-    var result = [];
-    for (var i = 0; i < paths.length; i++) {
-      if (matchesFilter(paths[i])) result.push(paths[i]);
-    }
-    return result;
-  }
-
-  function matchesFilter(path) {
-    return !filterText || path.toLowerCase().indexOf(filterText) !== -1;
-  }
-
-  function apiGet(url) {
-    var headers = {};
-    if (token) headers.Authorization = 'Bearer ' + token;
-    return fetch(url, { headers: headers }).then(function (response) {
-      if (response.status === 401) {
-        askForToken();
-        return null;
-      }
-      if (!response.ok) {
-        showState(detail, 'alert', 'Fehler beim Laden', 'Der Server antwortete mit Status ' + response.status + '.');
-        return null;
-      }
-      return response.json();
-    }).catch(function () {
-      showState(detail, 'alert', 'Server nicht erreichbar', 'Prüfe die Verbindung und lade die Seite neu.');
-      return null;
-    });
-  }
-
-  function askForToken() {
-    clear(entryList);
-    showState(detail, 'lock', 'API Token erforderlich', 'Der Server verlangt einen Token, um den Verlauf anzuzeigen.');
-    var box = document.createElement('div');
-    box.className = 'token-box';
-    var input = document.createElement('input');
-    input.type = 'password';
-    input.placeholder = 'API_TOKEN';
-    var button = document.createElement('button');
-    button.textContent = 'Weiter';
-    button.addEventListener('click', function () {
-      token = input.value.trim();
-      try { sessionStorage.setItem('docsvaultToken', token); } catch (e) {}
-      window.location.reload();
-    });
-    box.appendChild(input);
-    box.appendChild(button);
-    detail.firstChild.appendChild(box);
-  }
-
-  function readToken() {
-    try { return sessionStorage.getItem('docsvaultToken') || ''; } catch (e) { return ''; }
-  }
-
-  function showState(container, icon, title, message) {
-    clear(container);
-    var state = document.createElement('div');
-    state.className = 'state';
-    var big = createIcon(icon);
-    state.appendChild(big);
-    state.appendChild(createText('h2', title));
-    state.appendChild(createText('p', message));
-    container.appendChild(state);
-  }
-
-  function showSidebarNote(message) {
-    clear(entryList);
-    entryList.appendChild(createText('div', message, 'sidebar-note'));
   }
 
   // icon markup comes from the constant table above, never from server data
@@ -400,12 +428,16 @@
   function createText(tag, text, className) {
     var element = document.createElement(tag);
     element.textContent = text;
-    if (className) element.className = className;
+    if (className) {
+      element.className = className;
+    }
     return element;
   }
 
   function clear(element) {
-    while (element.firstChild) element.removeChild(element.firstChild);
+    while (element.firstChild) {
+      element.removeChild(element.firstChild);
+    }
   }
 
   function formatDate(iso) {
@@ -415,9 +447,12 @@
   function formatRelative(iso) {
     var seconds = Math.round((new Date(iso).getTime() - Date.now()) / 1000);
     var formatter = new Intl.RelativeTimeFormat('de', { numeric: 'auto' });
-    var units = [['day', 86400], ['hour', 3600], ['minute', 60]];
-    for (var i = 0; i < units.length; i++) {
-      if (Math.abs(seconds) >= units[i][1]) return formatter.format(Math.round(seconds / units[i][1]), units[i][0]);
+    var units = [{ name: 'day', seconds: 86400 }, { name: 'hour', seconds: 3600 }, { name: 'minute', seconds: 60 }];
+    for (var unitIndex = 0; unitIndex < units.length; unitIndex++) {
+      var unit = units[unitIndex];
+      if (Math.abs(seconds) >= unit.seconds) {
+        return formatter.format(Math.round(seconds / unit.seconds), unit.name);
+      }
     }
     return formatter.format(seconds, 'second');
   }
