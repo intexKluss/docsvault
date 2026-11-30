@@ -1,45 +1,64 @@
-// Ring-Buffer der letzten Server-Log-Zeilen. Faengt console.* ab, damit ein
-// Bug-Report die Server-Logs rund um den Fehler mitliefern kann, ohne dass man
-// sich erst per docker logs durch die Container wuehlen muss.
+var MAX_ENTRIES = 500;
 
-const MAX_ENTRIES = 500;
-const buffer = [];
+var logEntries = [];
 
-function safeStr(v) {
-  if (typeof v === 'string') return v;
-  try {
-    return JSON.stringify(v);
-  } catch {
-    return String(v);
-  }
-}
-
-function record(level, args) {
-  const msg = args.map(safeStr).join(' ').slice(0, 2000);
-  buffer.push({ ts: new Date().toISOString(), level, msg });
-  if (buffer.length > MAX_ENTRIES) buffer.shift();
-}
-
-// console.* einmalig umleiten: Ausgabe geht weiter nach stdout/stderr (docker
-// logs bleibt unverändert) UND zusätzlich in den Ring-Buffer.
 export function installLogCapture() {
-  if (console.__captured) return;
-  const orig = {
-    log: console.log.bind(console),
-    error: console.error.bind(console),
-    warn: console.warn.bind(console),
-  };
-  console.log = (...a) => { record('log', a); orig.log(...a); };
-  console.error = (...a) => { record('error', a); orig.error(...a); };
-  console.warn = (...a) => { record('warn', a); orig.warn(...a); };
+  if (console.__captured) {
+    return;
+  }
+
+  captureConsoleLevel('log');
+  captureConsoleLevel('error');
+  captureConsoleLevel('warn');
   console.__captured = true;
 }
 
-// Die letzten n Eintraege. Mit sessionId werden die Zeilen auf diese Session
-// gefiltert (plus die allgemeinen [server]-Zeilen), sonst kommt alles.
-export function recentLogs(n = 150, sessionId = null) {
-  const src = sessionId
-    ? buffer.filter((e) => e.msg.includes(sessionId) || e.msg.startsWith('[server]'))
-    : buffer;
-  return src.slice(-n);
+export function recentLogs(count = 150, sessionId = null) {
+  if (!sessionId) {
+    return logEntries.slice(-count);
+  }
+
+  var sessionEntries = [];
+  for (var entryIndex = 0; entryIndex < logEntries.length; entryIndex++) {
+    var entry = logEntries[entryIndex];
+    if (entry.msg.includes(sessionId) || entry.msg.startsWith('[server]')) {
+      sessionEntries.push(entry);
+    }
+  }
+  return sessionEntries.slice(-count);
+}
+
+function captureConsoleLevel(level) {
+  var originalWrite = console[level].bind(console);
+  console[level] = (...args) => {
+    record(level, args);
+    originalWrite(...args);
+  };
+}
+
+function record(level, args) {
+  var message = '';
+  for (var argIndex = 0; argIndex < args.length; argIndex++) {
+    if (argIndex > 0) {
+      message += ' ';
+    }
+    message += formatLogArg(args[argIndex]);
+  }
+
+  logEntries.push({ ts: new Date().toISOString(), level, msg: message.slice(0, 2000) });
+  if (logEntries.length > MAX_ENTRIES) {
+    logEntries.shift();
+  }
+}
+
+function formatLogArg(value) {
+  if (typeof value === 'string') {
+    return value;
+  }
+
+  try {
+    return JSON.stringify(value) ?? '';
+  } catch {
+    return String(value);
+  }
 }
