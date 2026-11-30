@@ -1121,18 +1121,18 @@ function showCopyResult(copyButton, copied) {
 
 // navigator.clipboard is missing outside a secure context, such as http on an ip address
 function fallbackCopy(text) {
+  var textarea = document.createElement('textarea');
+  textarea.value = text;
+  textarea.style.position = 'fixed';
+  textarea.style.opacity = '0';
+  document.body.appendChild(textarea);
   try {
-    var textarea = document.createElement('textarea');
-    textarea.value = text;
-    textarea.style.position = 'fixed';
-    textarea.style.opacity = '0';
-    document.body.appendChild(textarea);
     textarea.select();
-    var copied = document.execCommand('copy');
-    document.body.removeChild(textarea);
-    return copied;
+    return document.execCommand('copy');
   } catch {
     return false;
+  } finally {
+    document.body.removeChild(textarea);
   }
 }
 
