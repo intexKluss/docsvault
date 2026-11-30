@@ -28,8 +28,7 @@ describe('MCP Handler', () => {
 
   it('registers the separate technical search only for configured vaults', () => {
     var server = createMcpServer(REGISTRY);
-    var tools = server._registeredTools || {};
-    var names = Object.keys(tools);
+    var names = Object.keys(server._registeredTools);
     var prefixes = ['otris', 'intex_regeln'];
     var suffixes = ['search', 'read', 'list', 'overview', 'status'];
 
@@ -50,7 +49,7 @@ describe('MCP Handler', () => {
       { name: 'otris', description: 'otris Docs', toolPrefix: 'otris', path: '/tmp/otris' },
     ];
     var server = createMcpServer(registry);
-    var tools = server._registeredTools || {};
+    var tools = server._registeredTools;
 
     assert.ok(tools.api_reference_technical_search);
     assert.ok(!tools.otris_technical_search);
@@ -71,7 +70,7 @@ describe('MCP Handler', () => {
 
   it('includes vault description in tool description', () => {
     var server = createMcpServer(REGISTRY);
-    var tools = server._registeredTools || {};
+    var tools = server._registeredTools;
     assert.ok(tools.otris_search.description.includes('otris Docs'));
     assert.ok(tools.intex_regeln_search.description.includes('Firmenregeln'));
   });
@@ -79,12 +78,12 @@ describe('MCP Handler', () => {
   it('handles empty registry', () => {
     var server = createMcpServer([]);
     assert.ok(server);
-    assert.equal(Object.keys(server._registeredTools || {}).length, 0);
+    assert.equal(Object.keys(server._registeredTools).length, 0);
   });
 
   it('search description documents the file -> read chaining contract', () => {
     var server = createMcpServer(REGISTRY);
-    var description = server._registeredTools.otris_search.description || '';
+    var description = server._registeredTools.otris_search.description;
     assert.match(description, /file/);
     assert.match(description, /headings/);
     assert.match(description, /otris_read/);
@@ -92,16 +91,17 @@ describe('MCP Handler', () => {
 
   it('keeps all tool descriptions of one vault under 300 tokens', () => {
     var server = createMcpServer(REGISTRY);
-    var tools = server._registeredTools || {};
+    var tools = server._registeredTools;
     var names = Object.keys(tools);
     var chars = 0;
     for (var nameIndex = 0; nameIndex < names.length; nameIndex++) {
-      var name = names[nameIndex];
-      if (!name.startsWith('otris_')) continue;
-      var tool = tools[name];
-      chars += (tool.description || '').length;
-      var shape = tool.inputSchema && tool.inputSchema.shape;
-      if (!shape) continue;
+      if (!names[nameIndex].startsWith('otris_')) {
+        continue;
+      }
+
+      var tool = tools[names[nameIndex]];
+      chars += tool.description.length;
+      var shape = tool.inputSchema.shape;
       var fields = Object.keys(shape);
       for (var fieldIndex = 0; fieldIndex < fields.length; fieldIndex++) {
         chars += (shape[fields[fieldIndex]].description || '').length;
@@ -112,7 +112,7 @@ describe('MCP Handler', () => {
 
   it('overview description explains the overview -> search -> read flow', () => {
     var server = createMcpServer(REGISTRY);
-    var description = server._registeredTools.otris_overview.description || '';
+    var description = server._registeredTools.otris_overview.description;
     assert.match(description, /otris_search/);
     assert.match(description, /otris_read/);
   });
@@ -209,7 +209,7 @@ describe('MCP Handler', () => {
 
     it('is reachable through the server options', () => {
       var server = createMcpServer(REGISTRY);
-      assert.ok(server.server.instructions || server.server._instructions);
+      assert.ok(server.server._instructions);
     });
   });
 });

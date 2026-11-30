@@ -7,26 +7,11 @@ import { handleRead, MAX_MCP_READ_LENGTH } from './tools/read.js';
 import { handleListPaged } from './tools/list.js';
 import { handleStatus } from './tools/status.js';
 
-const sseSessions = new Map();
+var MAX_SSE_SESSIONS = parseInt(process.env.MAX_SSE_SESSIONS || '100', 10);
+// Ohne readOnlyHint schiebt die Codex CLI die Calls unter read-only Sandbox in einen Approval-Flow und bricht sie headless ab.
+var READONLY_TOOL = { readOnlyHint: true, openWorldHint: false };
 
-// Obergrenze gleichzeitiger SSE-Verbindungen. Verhindert dass die sseSessions-Map
-// unbegrenzt wächst (eine hängende/nie geschlossene Verbindung = ein Server + Transport).
-const MAX_SSE_SESSIONS = parseInt(process.env.MAX_SSE_SESSIONS || '100', 10);
-
-// Unterscheidet den "unbekannte Section"-Fehler ({ error }) vom normalen
-// Treffer-Array (auch leer = kein Match). Nur ein Nicht-Array-Objekt mit
-// String-error gilt als Fehler; ein leeres Array bleibt ein gültiges Ergebnis.
-function isErrorResult(value) {
-  return value != null
-    && !Array.isArray(value)
-    && typeof value === 'object'
-    && typeof value.error === 'string';
-}
-
-// alle docsvault-tools lesen nur, nie schreiben. die annotation sagt codex das,
-// sonst schiebt die cli sie unter read-only-sandbox in einen approval-flow und
-// cancelt den call headless ("user cancelled MCP tool call").
-const READONLY_TOOL = { readOnlyHint: true, openWorldHint: false };
+var sseSessions = new Map();
 
 export function createMcpServer(vaultRegistry) {
   var server = new McpServer(
@@ -65,21 +50,71 @@ export function buildInstructions(vaultRegistry) {
     for (var vaultIndex = 0; vaultIndex < vaultRegistry.length; vaultIndex++) {
       var vault = vaultRegistry[vaultIndex];
       instructions += `\n- ${vault.toolPrefix}_*: ${vault.description}`;
-      if (vault.searchHint) instructions += `\n  ${vault.searchHint}`;
+      if (vault.searchHint) {
+        instructions += `\n  ${vault.searchHint}`;
+      }
     }
   }
 
   return instructions;
 }
 
-function registerVaultTools(server, vault) {
-  const { toolPrefix, description } = vault;
-  const vaultPath = vault.path;
-  var hintRef = '';
-  if (vault.searchHint) hintRef = ` See this server's instructions for what lives where.`;
+export async function handleSseGet(req, res, vaultRegistry) {
+  if (sseSessions.size >= MAX_SSE_SESSIONS) {
+    res.status(503).json({ error: 'Too many active SSE sessions. Try again later.' });
+    return;
+  }
 
-  // Jedes neue Tool hier muss auch in TOOL_SUFFIXES in vault-registry.js ergänzt werden,
-  // sonst wird es nicht in describeVaults()/System-Prompt auftauchen.
+  var transport = new SSEServerTransport('/messages', res);
+  var server = createMcpServer(vaultRegistry);
+  sseSessions.set(transport.sessionId, transport);
+  res.on('close', function () {
+    sseSessions.delete(transport.sessionId);
+    transport.close().catch(function () {});
+    server.close().catch(function () {});
+  });
+
+  await server.connect(transport);
+}
+
+export async function handleSsePost(req, res) {
+  var sessionId = req.query.sessionId;
+  if (!sessionId || typeof sessionId !== 'string') {
+    res.status(400).json({ error: 'Missing sessionId parameter' });
+    return;
+  }
+
+  var transport = sseSessions.get(sessionId);
+  if (!transport) {
+    res.status(400).json({ error: 'No active SSE session' });
+    return;
+  }
+
+  await transport.handlePostMessage(req, res);
+}
+
+export async function handleStreamablePost(req, res, vaultRegistry) {
+  try {
+    var { StreamableHTTPServerTransport } = await import('@modelcontextprotocol/sdk/server/streamableHttp.js');
+  } catch {
+    res.status(500).json({ error: 'StreamableHTTPServerTransport not available in this SDK version' });
+    return;
+  }
+
+  var transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
+  var server = createMcpServer(vaultRegistry);
+  await server.connect(transport);
+  await transport.handleRequest(req, res);
+}
+
+function registerVaultTools(server, vault) {
+  var toolPrefix = vault.toolPrefix;
+  var description = vault.description;
+  var vaultPath = vault.path;
+  var hintReference = '';
+  if (vault.searchHint) {
+    hintReference = ` See this server's instructions for what lives where.`;
+  }
 
   server.tool(
     `${toolPrefix}_overview`,
@@ -88,15 +123,14 @@ function registerVaultTools(server, vault) {
       section: z.string().optional().describe('Section name, exactly as listed without this parameter.'),
     },
     READONLY_TOOL,
-    async (params) => {
-      const result = handleOverview(vaultPath, params, vault.name);
-      return { content: [{ type: 'text', text: result }] };
+    async function (params) {
+      return textContent(handleOverview(vaultPath, params, vault.name));
     }
   );
 
   server.tool(
     `${toolPrefix}_search`,
-    `Full-text search in: ${description}\nReturns hits as { file, title, headings, locator, snippet, score }, best first. Pass "file" and "locator" verbatim to ${toolPrefix}_read.${hintRef}`,
+    `Full-text search in: ${description}\nReturns hits as { file, title, headings, locator, snippet, score }, best first. Pass "file" and "locator" verbatim to ${toolPrefix}_read.${hintReference}`,
     {
       query: z.string().describe('Search terms.'),
       section: z.string().optional().describe('Limit to one section.'),
@@ -106,12 +140,8 @@ function registerVaultTools(server, vault) {
       max_tokens: z.number().int().min(50).max(50000).optional().describe('Hard response budget.'),
     },
     READONLY_TOOL,
-    async (params) => {
-      const results = handleSearch(vaultPath, params);
-      if (isErrorResult(results)) {
-        return { content: [{ type: 'text', text: results.error }], isError: true };
-      }
-      return { content: [{ type: 'text', text: JSON.stringify(results) }] };
+    async function (params) {
+      return searchContent(vaultPath, params);
     }
   );
 
@@ -127,12 +157,8 @@ function registerVaultTools(server, vault) {
         max_tokens: z.number().int().min(50).max(50000).optional(),
       },
       READONLY_TOOL,
-      async (params) => {
-        var results = handleSearch(vaultPath, { ...params, section: vault.technicalSection });
-        if (isErrorResult(results)) {
-          return { content: [{ type: 'text', text: results.error }], isError: true };
-        }
-        return { content: [{ type: 'text', text: JSON.stringify(results) }] };
+      async function (params) {
+        return searchContent(vaultPath, { ...params, section: vault.technicalSection });
       }
     );
   }
@@ -148,28 +174,35 @@ function registerVaultTools(server, vault) {
       max_tokens: z.number().int().min(50).max(50000).optional().describe('Hard response budget.'),
     },
     READONLY_TOOL,
-    async (params) => {
+    async function (params) {
       var result = handleRead(vaultPath, params, MAX_MCP_READ_LENGTH);
       if (result.error) {
-        return { content: [{ type: 'text', text: result.error }], isError: true };
+        return errorContent(result.error);
       }
-      let text = '';
-      if (result.title) text += `# ${result.title}\n\n`;
-      if (result.source) text += `Source: ${result.source}\n\n`;
+
+      var text = '';
+      if (result.title) {
+        text += `# ${result.title}\n\n`;
+      }
+      if (result.source) {
+        text += `Source: ${result.source}\n\n`;
+      }
       text += result.content;
-      // 'toc', 'truncated' und 'heading-not-found' tragen ihren Hinweis schon
-      // im Text; nur der abgeschnittene Einzelabschnitt braucht noch einen.
+      // Die übrigen gekürzten Modi tragen ihren Weiter-Hinweis schon im Text.
       if (result.truncated && result.mode === 'heading') {
-        text += `\n\n[section truncated, raise max_length]`;
+        text += '\n\n[section truncated, raise max_length]';
       }
+
       if (Number.isFinite(Number(params.max_tokens))) {
         var maxChars = Number(params.max_tokens) * 4;
         if (text.length > maxChars && result.content.includes('heading="')) {
           text = result.content;
         }
-        if (text.length > maxChars) text = text.slice(0, maxChars);
+        if (text.length > maxChars) {
+          text = text.slice(0, maxChars);
+        }
       }
-      return { content: [{ type: 'text', text }] };
+      return textContent(text);
     }
   );
 
@@ -182,14 +215,17 @@ function registerVaultTools(server, vault) {
       max_results: z.number().int().min(1).max(500).optional().describe('Default 50.'),
     },
     READONLY_TOOL,
-    async (params) => {
+    async function (params) {
       var result = handleListPaged(vaultPath, params);
-      if (isErrorResult(result)) {
-        return { content: [{ type: 'text', text: result.error }], isError: true };
+      if (result.error) {
+        return errorContent(result.error);
       }
+
       var text = JSON.stringify(result.files);
-      if (result.truncated) text += `\n${result.note}`;
-      return { content: [{ type: 'text', text }] };
+      if (result.truncated) {
+        text += `\n${result.note}`;
+      }
+      return textContent(text);
     }
   );
 
@@ -198,61 +234,24 @@ function registerVaultTools(server, vault) {
     `Freshness of: ${description}\nPage count, PDF count, vault age.`,
     {},
     READONLY_TOOL,
-    async () => {
-      const result = handleStatus(vaultPath);
-      return { content: [{ type: 'text', text: JSON.stringify(result) }] };
+    async function () {
+      return textContent(JSON.stringify(handleStatus(vaultPath)));
     }
   );
 }
 
-export async function handleSseGet(req, res, vaultRegistry) {
-  // Cap erreicht: neue Verbindung ablehnen statt die Map weiter wachsen zu lassen.
-  if (sseSessions.size >= MAX_SSE_SESSIONS) {
-    res.status(503).json({ error: 'Too many active SSE sessions. Try again later.' });
-    return;
+function searchContent(vaultPath, params) {
+  var results = handleSearch(vaultPath, params);
+  if (results.error) {
+    return errorContent(results.error);
   }
-
-  const transport = new SSEServerTransport('/messages', res);
-  const server = createMcpServer(vaultRegistry);
-
-  sseSessions.set(transport.sessionId, transport);
-  res.on('close', () => {
-    sseSessions.delete(transport.sessionId);
-    // Transport und Server beim Verbindungsabbruch aufräumen, sonst bleiben
-    // sie samt Listenern hängen (Leak über viele Verbindungen).
-    Promise.resolve(transport.close?.()).catch(() => {});
-    Promise.resolve(server.close?.()).catch(() => {});
-  });
-
-  await server.connect(transport);
+  return textContent(JSON.stringify(results));
 }
 
-export async function handleSsePost(req, res) {
-  const sessionId = req.query.sessionId;
-  if (!sessionId || typeof sessionId !== 'string') {
-    res.status(400).json({ error: 'Missing sessionId parameter' });
-    return;
-  }
-  const transport = sseSessions.get(sessionId);
-  if (!transport) {
-    res.status(400).json({ error: 'No active SSE session' });
-    return;
-  }
-  await transport.handlePostMessage(req, res);
+function textContent(text) {
+  return { content: [{ type: 'text', text }] };
 }
 
-export async function handleStreamablePost(req, res, vaultRegistry) {
-  let StreamableHTTPServerTransport;
-  try {
-    const mod = await import('@modelcontextprotocol/sdk/server/streamableHttp.js');
-    StreamableHTTPServerTransport = mod.StreamableHTTPServerTransport;
-  } catch {
-    res.status(500).json({ error: 'StreamableHTTPServerTransport not available in this SDK version' });
-    return;
-  }
-
-  const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
-  const server = createMcpServer(vaultRegistry);
-  await server.connect(transport);
-  await transport.handleRequest(req, res);
+function errorContent(text) {
+  return { content: [{ type: 'text', text }], isError: true };
 }
