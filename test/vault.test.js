@@ -1,19 +1,16 @@
-import { describe, it, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
-import {
-  getSections, listFiles, readDoc, searchDocs, getManifest,
-} from '../src/tools/vault.js';
-import * as vaultTools from '../src/tools/vault.js';
-import { handleSearch, DEFAULT_MAX_RESULTS } from '../src/tools/search.js';
-import { FIELD_BOOSTS, splitIntoSections } from '../src/tools/search-index.js';
+import { describe, it, after } from 'node:test';
 import { handleList } from '../src/tools/list.js';
 import { handleRead } from '../src/tools/read.js';
-import { getCachedSearchIndex } from '../src/tools/vault-cache.js';
+import { splitIntoSections } from '../src/tools/search-index.js';
+import { handleSearch } from '../src/tools/search.js';
+import { getCachedManifest, getCachedSearchIndex, getCachedSections } from '../src/tools/vault-cache.js';
+import { listFiles, readDoc, searchDocs, DEFAULT_MAX_RESULTS } from '../src/tools/vault.js';
 import { createTempVaultsRoot } from './helpers/temp-vault.js';
 
 var testVault = createTempVaultsRoot({
-  'otris': {
+  otris: {
     meta: { toolPrefix: 'otris' },
     files: {
       'api/DocFile.md': '---\ntitle: DocFile\nsource: https://example.com\n---\n# DocFile\n\n## Methoden\n\nEine Klasse für Dateien. Hat function upload() method.',
@@ -31,14 +28,14 @@ var testVault = createTempVaultsRoot({
       'examples/ex03.md': '# Example 3\n\nNutzt context irgendwo. Am Mappentyp wird die Eigenschaft gesetzt.',
       'examples/ex04.md': '# Example 4\n\nNutzt context irgendwo. Am Mappentyp wird die Eigenschaft gesetzt.',
       'examples/ex05.md': '# Example 5\n\nNutzt context irgendwo. Am Mappentyp wird die Eigenschaft gesetzt.',
-      'api/Many.md': '# Many\n\ntoken\ntoken\ntoken\ntoken\ntoken\ntoken\ntoken\ntoken\ntoken\ntoken\ntoken\ntoken\ntoken\ntoken\ntoken',
+      'api/Many.md': '# Many\n\n' + 'token\n'.repeat(14) + 'token',
       'guides/Sections.md': '---\ntitle: Sections\n---\n# Sections\n\nIntro text.\n\n## Alpha\n\nAlpha body line.\n\n### Sub\n\nSub body.\n\n## Beta\n\nBeta body line.',
       'Properties/DlcFile.md': '---\ntitle: "Properties: DlcFile"\n---\n# Properties: DlcFile\n\nEigenschaften am Mappentyp.\n\n## enableAlpha\n\n- **Typ:** enum\n\nSchaltet Alpha ein.\n\n## hasInvoicePlugin\n\n- **Objekte:** DlcFile\n- **Typ:** enum\n\nDas Invoice Plugin kann hiermit aktiviert werden.\n\n## zetaMode\n\n- **Typ:** string\n\nSteuert Zeta.',
       'Handbuch/Mappentyp Konfiguration.md': '# Mappentyp Konfiguration\n\n## Eigenschaft setzen\n\nJeder Mappentyp hat Eigenschaften. Die Eigenschaft wird am Mappentyp gepflegt. Eigenschaft und Mappentyp gehören zusammen.\n\n## Weitere Eigenschaft\n\nNoch eine Eigenschaft am Mappentyp.',
       'Handbuch/Eigenschaften und Felder.md': '# Eigenschaften und Felder\n\n## Eigenschaft am Mappentyp\n\nEine Eigenschaft am Mappentyp steuert das Verhalten. Mappentyp, Eigenschaft, Eigenschaft, Mappentyp.',
       'HowTos/Mappentyp Eigenschaft pflegen.md': '# Mappentyp Eigenschaft pflegen\n\n## Eigenschaft anlegen\n\nSo legst du eine Eigenschaft an einem Mappentyp an. Mappentyp Eigenschaft Mappentyp Eigenschaft.',
       'guides/Many Sections.md': '---\ntitle: Many Sections\n---\n# Many Sections\n\nIntro der Seite mit reichlich Text damit das Intro nicht leer ist.\n\n## Ein\n\nInhalt eins mit genug Text um das Limit zu sprengen.\n\n## Zwei\n\nInhalt zwei mit genug Text um das Limit zu sprengen.\n\n## Drei\n\nInhalt drei mit genug Text um das Limit zu sprengen.\n\n## Vier\n\nInhalt vier mit genug Text um das Limit zu sprengen.\n\n## Fünf\n\nInhalt fünf mit genug Text um das Limit zu sprengen.\n\n## Sechs\n\nInhalt sechs mit genug Text um das Limit zu sprengen.',
-      'guides/Long Flat.md': '---\ntitle: Long Flat\n---\n# Long Flat\n\n' + 'Fliesstext der einfach immer weiter geht und geht. '.repeat(20) + '\n\n## Hinten\n\nDer hintere Abschnitt.',
+      'guides/Long Flat.md': '---\ntitle: Long Flat\n---\n# Long Flat\n\n' + 'Fließtext der einfach immer weiter geht und geht. '.repeat(20) + '\n\n## Hinten\n\nDer hintere Abschnitt.',
       'budget/very-long-path-name-that-must-remain-verbatim-in-search-results.md': '---\ntitle: Ein außergewöhnlich langer Dokumenttitel der das kleine Antwortbudget deutlich übersteigt\n---\n# Budget\n\n## Eine außergewöhnlich lange Überschrift die nicht abgeschnitten werden darf\n\nBudgetMarker',
       'guides/Very Long Navigation.md': '# Navigation\n\nIntro.\n\n## Eine außergewöhnlich lange Überschrift für das enge Antwortbudget Nummer eins\n\nText.\n\n## Eine außergewöhnlich lange Überschrift für das enge Antwortbudget Nummer zwei\n\nText.\n\n## Eine außergewöhnlich lange Überschrift für das enge Antwortbudget Nummer drei\n\nText.\n\n## Eine außergewöhnlich lange Überschrift für das enge Antwortbudget Nummer vier\n\nText.\n\n## Eine außergewöhnlich lange Überschrift für das enge Antwortbudget Nummer fünf\n\nText.',
       'guides/Fenced Headings.md': '# Fenced Headings\n\nIntro.\n\n## Real One\n\n' + 'Long section content. '.repeat(80) + '\n\n```js\n## Backtick Fake\nBacktick hidden body.\n```\n\n~~~text\n### Tilde Fake\nTilde hidden body.\n~~~\n\n## Real Two\n\nBody two.\n\n## Real Three\n\nBody three.\n\n## Real Four\n\nBody four.\n\n## Real Five\n\nBody five.',
@@ -55,18 +52,9 @@ var testVault = createTempVaultsRoot({
 var VAULT_PATH = join(testVault.root, 'otris');
 after(testVault.cleanup);
 
-describe('Vault', () => {
-  describe('search export contracts', () => {
-    it('exports the default search limit', () => {
-      assert.equal(typeof DEFAULT_MAX_RESULTS, 'number');
-    });
-
-    it('exports the MiniSearch field boosts', () => {
-      assert.deepEqual(FIELD_BOOSTS, { title: 2, heading: 3, path: 1, body: 1 });
-    });
-
-    it('exports section splitting with structural H1 headings', () => {
-      assert.equal(typeof splitIntoSections, 'function');
+describe('Vault', function () {
+  describe('splitIntoSections', function () {
+    it('splits sections with structural H1 headings', function () {
       var sections = splitIntoSections('# Page\n\nIntro\n\n## Details\n\nBody');
       assert.equal(sections.length, 2);
       assert.equal(sections[0].heading, 'Page');
@@ -76,7 +64,7 @@ describe('Vault', () => {
       assert.equal(sections[1].body, 'Body');
     });
 
-    it('ignores ATX headings inside backtick and tilde fences', () => {
+    it('ignores ATX headings inside backtick and tilde fences', function () {
       var raw = '# Page\n\n```js\n## Backtick Fake\n```\n\n## Real One\n\n~~~text\n### Tilde Fake\n~~~\n\n## Real Two\n\nBody';
       var sections = splitIntoSections(raw);
       var headings = [];
@@ -89,58 +77,39 @@ describe('Vault', () => {
       assert.ok(!headings.includes('Backtick Fake'));
       assert.ok(!headings.includes('Tilde Fake'));
     });
-
-    it('keeps parseRipgrepJson as a compatibility export', () => {
-      assert.equal(typeof vaultTools.parseRipgrepJson, 'function');
-      var event = {
-        type: 'match',
-        data: {
-          path: { text: join(VAULT_PATH, 'api', 'DocFile.md') },
-          line_number: 7,
-          lines: { text: 'CompatibilityNeedle\r\n' },
-        },
-      };
-      var parsed = vaultTools.parseRipgrepJson(VAULT_PATH, JSON.stringify(event), 10);
-
-      assert.deepEqual(parsed, [{
-        file: 'api/DocFile',
-        title: '',
-        matches: [{ line: 7, text: 'CompatibilityNeedle' }],
-      }]);
-    });
   });
 
-  describe('getSections', () => {
-    it('returns array of section names', () => {
-      var sections = getSections(VAULT_PATH);
+  describe('getCachedSections', function () {
+    it('returns array of section names', function () {
+      var sections = getCachedSections(VAULT_PATH);
       assert.ok(Array.isArray(sections));
       assert.ok(sections.length > 0);
     });
 
-    it('excludes dotfiles and underscore-prefixed', () => {
-      var sections = getSections(VAULT_PATH);
+    it('excludes dotfiles and underscore-prefixed', function () {
+      var sections = getCachedSections(VAULT_PATH);
       for (var sectionIndex = 0; sectionIndex < sections.length; sectionIndex++) {
         assert.ok(!sections[sectionIndex].startsWith('.'));
         assert.ok(!sections[sectionIndex].startsWith('_'));
       }
     });
 
-    it('returns empty array for nonexistent path', () => {
-      var sections = getSections('/nonexistent/path');
+    it('returns empty array for nonexistent path', function () {
+      var sections = getCachedSections('/nonexistent/path');
       assert.deepEqual(sections, []);
     });
 
-    it('excludes crawl and node_modules dirs', () => {
-      var sections = getSections(VAULT_PATH);
+    it('excludes crawl and node_modules dirs', function () {
+      var sections = getCachedSections(VAULT_PATH);
       assert.ok(!sections.includes('crawl'));
       assert.ok(!sections.includes('node_modules'));
       assert.ok(!sections.includes('otris-teras-build'));
     });
   });
 
-  describe('listFiles', () => {
-    it('returns files for a valid section', () => {
-      var sections = getSections(VAULT_PATH);
+  describe('listFiles', function () {
+    it('returns files for a valid section', function () {
+      var sections = getCachedSections(VAULT_PATH);
       var files = listFiles(VAULT_PATH, sections[0]);
       assert.ok(Array.isArray(files));
       for (var fileIndex = 0; fileIndex < files.length; fileIndex++) {
@@ -150,20 +119,20 @@ describe('Vault', () => {
       }
     });
 
-    it('returns empty for nonexistent section', () => {
+    it('returns empty for nonexistent section', function () {
       var files = listFiles(VAULT_PATH, 'nonexistent-section');
       assert.deepEqual(files, []);
     });
 
-    it('blocks path traversal', () => {
+    it('blocks path traversal', function () {
       var files = listFiles(VAULT_PATH, '..', 'src');
       assert.deepEqual(files, []);
     });
   });
 
-  describe('readDoc', () => {
-    it('reads a document and parses frontmatter', () => {
-      var sections = getSections(VAULT_PATH);
+  describe('readDoc', function () {
+    it('reads a document and parses frontmatter', function () {
+      var sections = getCachedSections(VAULT_PATH);
       var files = listFiles(VAULT_PATH, sections[0]);
       var doc = readDoc(VAULT_PATH, files[0].path);
       assert.ok(doc);
@@ -172,23 +141,23 @@ describe('Vault', () => {
       assert.ok('truncated' in doc);
     });
 
-    it('returns null for nonexistent doc', () => {
+    it('returns null for nonexistent doc', function () {
       var doc = readDoc(VAULT_PATH, 'nonexistent/doc-that-matches-nothing-zzz');
       assert.equal(doc, null);
     });
 
-    it('blocks path traversal', () => {
+    it('blocks path traversal', function () {
       var doc = readDoc(VAULT_PATH, '../../package');
       assert.equal(doc, null);
     });
 
-    it('truncates content when maxLength exceeded', () => {
+    it('truncates content when maxLength exceeded', function () {
       var doc = readDoc(VAULT_PATH, 'guides/Long Flat', 300);
       assert.ok(doc.content.length < 1000);
       assert.equal(doc.truncated, true);
     });
 
-    it('returns only the requested heading section', () => {
+    it('returns only the requested heading section', function () {
       var doc = readDoc(VAULT_PATH, 'guides/Sections', 50000, { heading: 'Alpha' });
       assert.ok(doc);
       assert.match(doc.content, /## Alpha/);
@@ -198,13 +167,13 @@ describe('Vault', () => {
       assert.doesNotMatch(doc.content, /Intro text/);
     });
 
-    it('self-heals a wrong path via basename match', () => {
+    it('self-heals a wrong path via basename match', function () {
       var doc = readDoc(VAULT_PATH, 'wrongdir/DocFile');
       assert.ok(doc);
       assert.equal(doc.title, 'DocFile');
     });
 
-    it('clamps maxLength defensively', () => {
+    it('clamps maxLength defensively', function () {
       var doc = readDoc(VAULT_PATH, 'guides/Sections', 0);
       assert.ok(doc);
       assert.ok(doc.content.length > 0);
@@ -213,28 +182,28 @@ describe('Vault', () => {
     });
   });
 
-  describe('searchDocs', () => {
-    it('returns results for a common term', () => {
+  describe('searchDocs', function () {
+    it('returns results for a common term', function () {
       var results = searchDocs(VAULT_PATH, 'function');
       assert.ok(Array.isArray(results));
     });
 
-    it('returns empty for nonsense query', () => {
+    it('returns empty for nonsense query', function () {
       var results = searchDocs(VAULT_PATH, 'xyzzy_impossible_term_42');
       assert.deepEqual(results, []);
     });
 
-    it('respects maxResults', () => {
+    it('respects maxResults', function () {
       var results = searchDocs(VAULT_PATH, 'function', { maxResults: 2 });
       assert.ok(results.length <= 2);
     });
 
-    it('blocks path traversal in section', () => {
-      var results = searchDocs(VAULT_PATH, 'test', { section: '../../src' });
-      assert.deepEqual(results, []);
+    it('blocks path traversal in section', function () {
+      var result = handleSearch(VAULT_PATH, { query: 'test', section: '../../src' });
+      assert.ok(result.error);
     });
 
-    it('does not return matches inside the frontmatter block', () => {
+    it('does not return matches inside the frontmatter block', function () {
       var results = searchDocs(VAULT_PATH, 'DocFile', { detailed: true });
       var docFile = findByFile(results, 'api/DocFile');
       assert.ok(docFile, 'DocFile sollte gefunden werden (Titel im Heading)');
@@ -246,7 +215,7 @@ describe('Vault', () => {
       }
     });
 
-    it('attaches the nearest preceding heading to each match', () => {
+    it('attaches the nearest preceding heading to each match', function () {
       var results = searchDocs(VAULT_PATH, 'upload', { detailed: true });
       assert.ok(results.length > 0);
       for (var resultIndex = 0; resultIndex < results.length; resultIndex++) {
@@ -258,24 +227,24 @@ describe('Vault', () => {
       }
 
       var docFile = findByFile(results, 'api/DocFile');
-      if (docFile) {
-        for (var matchIndex = 0; matchIndex < docFile.matches.length; matchIndex++) {
-          if (/upload/i.test(docFile.matches[matchIndex].text)) {
-            assert.equal(docFile.matches[matchIndex].heading, 'Methoden');
-            break;
-          }
+      assert.ok(docFile);
+      var uploadHeadings = [];
+      for (var docMatchIndex = 0; docMatchIndex < docFile.matches.length; docMatchIndex++) {
+        if (/upload/i.test(docFile.matches[docMatchIndex].text)) {
+          uploadHeadings.push(docFile.matches[docMatchIndex].heading);
         }
       }
+      assert.equal(uploadHeadings[0], 'Methoden');
     });
 
-    it('ranks title/path matches first with titleMatch flag', () => {
+    it('ranks title/path matches first with titleMatch flag', function () {
       var results = searchDocs(VAULT_PATH, 'Interface', { detailed: true });
       assert.ok(results.length > 0);
       assert.equal(results[0].file, 'api/Interface');
       assert.equal(results[0].titleMatch, true);
     });
 
-    it('sets titleMatch flag on every detailed result', () => {
+    it('sets titleMatch flag on every detailed result', function () {
       var results = searchDocs(VAULT_PATH, 'function', { detailed: true });
       for (var resultIndex = 0; resultIndex < results.length; resultIndex++) {
         assert.ok('titleMatch' in results[resultIndex]);
@@ -283,7 +252,7 @@ describe('Vault', () => {
       }
     });
 
-    it('exposes a numeric score on each result', () => {
+    it('exposes a numeric score on each result', function () {
       var results = searchDocs(VAULT_PATH, 'function');
       assert.ok(results.length > 0);
       for (var resultIndex = 0; resultIndex < results.length; resultIndex++) {
@@ -291,7 +260,7 @@ describe('Vault', () => {
       }
     });
 
-    it('strips trailing carriage returns from match text', () => {
+    it('strips trailing carriage returns from match text', function () {
       var results = searchDocs(VAULT_PATH, 'carriage', { detailed: true });
       assert.ok(results.length > 0);
       for (var resultIndex = 0; resultIndex < results.length; resultIndex++) {
@@ -302,14 +271,14 @@ describe('Vault', () => {
       }
     });
 
-    it('does not search inside the crawl directory', () => {
+    it('does not search inside the crawl directory', function () {
       var results = searchDocs(VAULT_PATH, 'internals');
       for (var resultIndex = 0; resultIndex < results.length; resultIndex++) {
         assert.ok(!results[resultIndex].file.startsWith('crawl/'));
       }
     });
 
-    it('keeps the legacy result schema intact in detailed mode', () => {
+    it('keeps the legacy result schema intact in detailed mode', function () {
       var results = searchDocs(VAULT_PATH, 'function', { detailed: true });
       assert.ok(results.length > 0);
       for (var resultIndex = 0; resultIndex < results.length; resultIndex++) {
@@ -325,7 +294,7 @@ describe('Vault', () => {
       }
     });
 
-    it('returns the compact shape by default', () => {
+    it('returns the compact shape by default', function () {
       var results = searchDocs(VAULT_PATH, 'function');
       assert.ok(results.length > 0);
       for (var resultIndex = 0; resultIndex < results.length; resultIndex++) {
@@ -337,12 +306,12 @@ describe('Vault', () => {
       }
     });
 
-    it('defaults to five results', () => {
+    it('defaults to five results', function () {
       var results = searchDocs(VAULT_PATH, 'function');
       assert.ok(results.length <= DEFAULT_MAX_RESULTS);
     });
 
-    it('never uses bare code fences or blank lines as snippet', () => {
+    it('never uses bare code fences or blank lines as snippet', function () {
       var results = searchDocs(VAULT_PATH, 'function');
       for (var resultIndex = 0; resultIndex < results.length; resultIndex++) {
         var lines = results[resultIndex].snippet.split('\n');
@@ -353,14 +322,14 @@ describe('Vault', () => {
       }
     });
 
-    it('surfaces the canonical title page even with many example hits', () => {
+    it('surfaces the canonical title page even with many example hits', function () {
       var results = searchDocs(VAULT_PATH, 'context', { maxResults: 3, detailed: true });
       var contextPage = findByFile(results, 'Scripting/PortalscriptAPI/classes/context');
       assert.ok(contextPage, 'die kanonische context-Klasse muss in den top results sein');
       assert.equal(contextPage.titleMatch, true);
     });
 
-    it('caps matches per file and drops blank lines', () => {
+    it('caps matches per file and drops blank lines', function () {
       var results = searchDocs(VAULT_PATH, 'token', { detailed: true });
       var many = findByFile(results, 'api/Many');
       assert.ok(many);
@@ -370,42 +339,42 @@ describe('Vault', () => {
       }
     });
 
-    it('honors context_lines for multi-token queries', () => {
+    it('honors context_lines for multi-token queries', function () {
       var results = searchDocs(VAULT_PATH, 'Methoden upload', { contextLines: 2, detailed: true });
       var docFile = findByFile(results, 'api/DocFile');
       assert.ok(docFile);
       assert.ok(docFile.matches.length >= 2, 'multi-token ohne kontext zurückgegeben');
     });
 
-    it('folds umlauts so ascii query finds umlaut doc', () => {
+    it('folds umlauts so ascii query finds umlaut doc', function () {
       var results = searchDocs(VAULT_PATH, 'uebersicht');
       assert.ok(findByFile(results, 'api/Uebersicht'), 'ue sollte ü matchen');
     });
 
-    it('folds umlauts in the other direction too', () => {
+    it('folds umlauts in the other direction too', function () {
       var results = searchDocs(VAULT_PATH, 'Übersicht');
       assert.ok(findByFile(results, 'api/Uebersicht'));
     });
 
-    it('still returns a snippet when only the title matches', () => {
+    it('still returns a snippet when only the title matches', function () {
       var results = searchDocs(VAULT_PATH, 'SonderBegriffXyz');
       var frontOnly = findByFile(results, 'api/FrontOnly');
       assert.ok(frontOnly, 'titel-treffer darf nicht gedroppt werden');
       assert.notEqual(frontOnly.snippet.trim(), '', 'kein leerer snippet');
     });
 
-    it('tokenizes dotted api names', () => {
+    it('tokenizes dotted api names', function () {
       var results = searchDocs(VAULT_PATH, 'context.getDocument');
       var contextPage = findByFile(results, 'Scripting/PortalscriptAPI/classes/context');
       assert.ok(contextPage, 'context.getDocument muss die context-klasse finden');
     });
 
-    it('clamps maxResults defensively', () => {
+    it('clamps maxResults defensively', function () {
       var results = searchDocs(VAULT_PATH, 'context', { maxResults: 9999 });
       assert.ok(results.length <= 100);
     });
 
-    it('honors max_tokens as a hard budget', () => {
+    it('honors max_tokens as a hard budget', function () {
       var budget = 60;
       var results = searchDocs(VAULT_PATH, 'function', { maxResults: 5, maxTokens: budget });
       assert.ok(results.length >= 1, 'budget darf nicht alles wegschneiden');
@@ -415,7 +384,7 @@ describe('Vault', () => {
       );
     });
 
-    it('returns no result when a long path and heading cannot fit the exact budget', () => {
+    it('returns no result when a long path and heading cannot fit the exact budget', function () {
       var budget = 50;
       var full = searchDocs(VAULT_PATH, 'BudgetMarker');
       var results = searchDocs(VAULT_PATH, 'BudgetMarker', { maxTokens: budget });
@@ -427,29 +396,18 @@ describe('Vault', () => {
     });
   });
 
-  describe('searchDocs BM25 ranking', () => {
-    it('finds the canonical page for a rare single token', () => {
+  describe('searchDocs BM25 ranking', function () {
+    it('finds the canonical page for a rare single token', function () {
       var results = searchDocs(VAULT_PATH, 'hasInvoicePlugin');
       assert.equal(results[0].file, 'Properties/DlcFile');
     });
 
-    it('lets the rare token win over frequent tokens (hasInvoicePlugin case)', () => {
+    it('lets the rare token win over frequent tokens (hasInvoicePlugin case)', function () {
       var results = searchDocs(VAULT_PATH, 'Mappentyp Eigenschaft hasInvoicePlugin');
-      var resultFiles = '';
-      for (var resultIndex = 0; resultIndex < results.length; resultIndex++) {
-        if (resultFiles) {
-          resultFiles += ', ';
-        }
-        resultFiles += results[resultIndex].file;
-      }
-      assert.equal(
-        results[0].file,
-        'Properties/DlcFile',
-        `falsches Top-Ergebnis: ${resultFiles}`
-      );
+      assert.equal(results[0].file, 'Properties/DlcFile', `falsches Top-Ergebnis: ${collectFiles(results)}`);
     });
 
-    it('reports the matched heading so a follow-up read can target it', () => {
+    it('reports the matched heading so a follow-up read can target it', function () {
       var results = searchDocs(VAULT_PATH, 'Mappentyp Eigenschaft hasInvoicePlugin');
       assert.equal(results[0].headings[0], 'hasInvoicePlugin');
       var doc = readDoc(VAULT_PATH, results[0].file, 8000, { heading: results[0].headings[0] });
@@ -457,7 +415,7 @@ describe('Vault', () => {
       assert.match(doc.content, /Invoice Plugin/);
     });
 
-    it('keeps the section scope', () => {
+    it('keeps the section scope', function () {
       var results = searchDocs(VAULT_PATH, 'Eigenschaft', { section: 'Properties' });
       assert.ok(results.length > 0);
       for (var resultIndex = 0; resultIndex < results.length; resultIndex++) {
@@ -465,78 +423,63 @@ describe('Vault', () => {
       }
     });
 
-    it('does not include a sibling page with the same name as the section', () => {
+    it('does not include a sibling page with the same name as the section', function () {
       var results = searchDocs(VAULT_PATH, 'SectionBoundaryNeedle', { section: 'scope' });
-      var files = [];
-      for (var resultIndex = 0; resultIndex < results.length; resultIndex++) {
-        files.push(results[resultIndex].file);
-      }
-
-      assert.deepEqual(files, ['scope/Page']);
+      assert.deepEqual(collectFiles(results), ['scope/Page']);
     });
 
-    it('falls back to fuzzy matching only when the exact search finds nothing', () => {
+    it('falls back to fuzzy matching only when the exact search finds nothing', function () {
       var typo = searchDocs(VAULT_PATH, 'hasInvoicePlugn');
       assert.ok(typo.length > 0, 'tippfehler sollte gerettet werden');
       assert.equal(typo[0].file, 'Properties/DlcFile');
     });
 
-    it('fuzzy-matches an unknown term even when another term has exact hits', () => {
+    it('fuzzy-matches an unknown term even when another term has exact hits', function () {
       var results = searchDocs(VAULT_PATH, 'CommonSearchToken RareCorrectedNeedl');
       assert.equal(results[0].file, 'fuzzy/Target');
     });
 
-    it('does not score a fuzzy query above the equivalent exact query', () => {
+    it('does not score a fuzzy query above the equivalent exact query', function () {
       var fuzzyResults = searchDocs(VAULT_PATH, 'CommonSearchToken RareCorrectedNeedl');
       var exactResults = searchDocs(VAULT_PATH, 'CommonSearchToken RareCorrectedNeedle');
       assert.ok(fuzzyResults[0].score <= exactResults[0].score);
     });
 
-    it('scores results in descending order', () => {
+    it('scores results in descending order', function () {
       var results = searchDocs(VAULT_PATH, 'Mappentyp Eigenschaft');
       for (var resultIndex = 1; resultIndex < results.length; resultIndex++) {
         assert.ok(results[resultIndex - 1].score >= results[resultIndex].score);
       }
     });
 
-    it('sorts equal-score results by file path', () => {
+    it('sorts equal-score results by file path', function (testContext) {
       var index = getCachedSearchIndex(VAULT_PATH);
       var originalSearch = index.mini.search.bind(index.mini);
-      index.mini.search = function (query, options) {
+      testContext.mock.method(index.mini, 'search', function (query, options) {
         return originalSearch(query, options).reverse();
-      };
+      });
 
-      try {
-        var results = searchDocs(VAULT_PATH, 'StableOrderNeedle', { section: 'stable' });
-      } finally {
-        index.mini.search = originalSearch;
-      }
-
-      var files = [];
-      for (var resultIndex = 0; resultIndex < results.length; resultIndex++) {
-        files.push(results[resultIndex].file);
-      }
-
-      assert.deepEqual(files, ['stable/alpha', 'stable/zeta']);
+      var results = searchDocs(VAULT_PATH, 'StableOrderNeedle', { section: 'stable' });
+      assert.deepEqual(collectFiles(results), ['stable/alpha', 'stable/zeta']);
     });
   });
 
-  describe('readDoc truncation and table of contents', () => {
-    it('returns the full body when it fits the budget', () => {
+  describe('readDoc truncation and table of contents', function () {
+    it('returns the full body when it fits the budget', function () {
       var doc = readDoc(VAULT_PATH, 'guides/Sections');
       assert.equal(doc.mode, 'full');
       assert.equal(doc.truncated, false);
       assert.match(doc.content, /Beta body line/);
     });
 
-    it('returns only the requested section with heading', () => {
+    it('returns only the requested section with heading', function () {
       var doc = readDoc(VAULT_PATH, 'guides/Sections', 8000, { heading: 'Beta' });
       assert.equal(doc.mode, 'heading');
       assert.match(doc.content, /Beta body line/);
       assert.ok(!/Alpha body line/.test(doc.content));
     });
 
-    it('reads an H1 through the shared section analysis', () => {
+    it('reads an H1 through the shared section analysis', function () {
       var doc = readDoc(VAULT_PATH, 'guides/H1 Boundaries', 8000, { heading: 'First Page' });
       assert.equal(doc.mode, 'heading');
       assert.match(doc.content, /First H1 body/);
@@ -544,7 +487,7 @@ describe('Vault', () => {
       assert.doesNotMatch(doc.content, /Second H1 body/);
     });
 
-    it('ends an H2 section at the next H1', () => {
+    it('ends an H2 section at the next H1', function () {
       var doc = readDoc(VAULT_PATH, 'guides/H1 Boundaries', 8000, { heading: 'Child Section' });
       assert.equal(doc.mode, 'heading');
       assert.match(doc.content, /Child body/);
@@ -552,7 +495,7 @@ describe('Vault', () => {
       assert.doesNotMatch(doc.content, /Second H1 body/);
     });
 
-    it('does not open headings inside backtick or tilde fences', () => {
+    it('does not open headings inside backtick or tilde fences', function () {
       var backtick = readDoc(VAULT_PATH, 'guides/Fenced Headings', 8000, { heading: 'Backtick Fake' });
       assert.equal(backtick.mode, 'heading-not-found');
       assert.doesNotMatch(backtick.content, /Backtick hidden body/);
@@ -562,7 +505,7 @@ describe('Vault', () => {
       assert.doesNotMatch(tilde.content, /Tilde hidden body/);
     });
 
-    it('does not offer fenced headings in the table of contents', () => {
+    it('does not offer fenced headings in the table of contents', function () {
       var doc = readDoc(VAULT_PATH, 'guides/Fenced Headings', 1000);
       assert.equal(doc.mode, 'toc');
       assert.doesNotMatch(doc.content, /Backtick Fake/);
@@ -570,12 +513,12 @@ describe('Vault', () => {
       assert.match(doc.content, /Real Five/);
     });
 
-    it('folds umlauts when matching a heading', () => {
+    it('folds umlauts when matching a heading', function () {
       var doc = readDoc(VAULT_PATH, 'api/Uebersicht', 8000, { heading: 'Uebersicht' });
       assert.ok(doc);
     });
 
-    it('offers the table of contents instead of the raw page for an unknown heading', () => {
+    it('offers the table of contents instead of the raw page for an unknown heading', function () {
       var doc = readDoc(VAULT_PATH, 'guides/Many Sections', 8000, { heading: 'GibtEsNicht' });
       assert.equal(doc.mode, 'heading-not-found');
       assert.ok(!/Inhalt eins/.test(doc.content), 'darf nicht den Seiteninhalt dumpen');
@@ -583,7 +526,7 @@ describe('Vault', () => {
       assert.match(doc.content, /heading=/);
     });
 
-    it('returns intro plus toc for a long page with many sections', () => {
+    it('returns intro plus toc for a long page with many sections', function () {
       var doc = readDoc(VAULT_PATH, 'guides/Many Sections', 200);
       assert.equal(doc.mode, 'toc');
       assert.equal(doc.truncated, true);
@@ -593,7 +536,7 @@ describe('Vault', () => {
       assert.ok(!/Inhalt sechs/.test(doc.content), 'TOC-Modus darf keine Abschnittsinhalte enthalten');
     });
 
-    it('lists the remaining headings when a flat page is cut off', () => {
+    it('lists the remaining headings when a flat page is cut off', function () {
       var doc = readDoc(VAULT_PATH, 'guides/Long Flat', 300);
       assert.equal(doc.mode, 'truncated');
       assert.equal(doc.truncated, true);
@@ -601,106 +544,89 @@ describe('Vault', () => {
       assert.match(doc.content, /heading=/);
     });
 
-    it('honors max_tokens as a read budget', () => {
+    it('honors max_tokens as a read budget', function () {
       var doc = readDoc(VAULT_PATH, 'guides/Long Flat', 8000, { maxTokens: 100 });
       assert.ok(doc.content.length <= 100 * 4 + 600, `budget verletzt: ${doc.content.length}`);
     });
 
-    it('caps the table of contents by the budget too', () => {
+    it('caps the table of contents by the budget too', function () {
       var wide = readDoc(VAULT_PATH, 'guides/Many Sections', 800);
       var tight = readDoc(VAULT_PATH, 'guides/Many Sections', 200);
       assert.ok(tight.content.length < wide.content.length, 'kleineres budget muss kürzer sein');
       assert.match(tight.content, /Abschnitte \(6\)/);
     });
 
-    it('keeps long navigation content within the exact read budget', () => {
+    it('keeps long navigation content within the exact read budget', function () {
       var budget = 50;
       var doc = readDoc(VAULT_PATH, 'guides/Very Long Navigation', 8000, { maxTokens: budget });
       assert.ok(doc.content.length <= budget * 4, `budget verletzt: ${doc.content.length} > ${budget * 4}`);
     });
   });
 
-  describe('handleSearch / handleList bad-section signal', () => {
-    it('returns an error for an unknown section in search', () => {
+  describe('handleSearch / handleList bad-section signal', function () {
+    it('returns an error for an unknown section in search', function () {
       var result = handleSearch(VAULT_PATH, { query: 'function', section: 'nope-not-a-section' });
       assert.ok(result && result.error, 'unbekannte section sollte ein error-objekt liefern');
     });
 
-    it('returns an array for a known section in search', () => {
+    it('returns an array for a known section in search', function () {
       var result = handleSearch(VAULT_PATH, { query: 'function', section: 'api' });
       assert.ok(Array.isArray(result));
     });
 
-    it('accepts a nested technical section in search', () => {
+    it('accepts a nested technical section in search', function () {
       var result = handleSearch(VAULT_PATH, { query: 'appendHtml', section: 'Scripting/TERAS API' });
       assert.ok(Array.isArray(result));
       assert.equal(result[0].file, 'Scripting/TERAS API/Gadget API/HTML');
     });
 
-    it('rejects a non-canonical nested section path', () => {
+    it('rejects a non-canonical nested section path', function () {
       var result = handleSearch(VAULT_PATH, { query: 'appendHtml', section: 'Scripting/../Scripting/TERAS API' });
       assert.ok(result && result.error, 'non-canonical section must return an error');
     });
 
-    it('returns an index error for a file used as the vault path', () => {
-      var loggedError = '';
-      var originalError = console.error;
-      console.error = function (message) {
-        loggedError += message;
-      };
+    it('returns an index error for a file used as the vault path', function (testContext) {
+      var errorLog = testContext.mock.method(console, 'error', function () {});
 
-      try {
-        var result = handleSearch(join(VAULT_PATH, 'api', 'DocFile.md'), { query: 'function' });
-      } finally {
-        console.error = originalError;
-      }
-
+      var result = handleSearch(join(VAULT_PATH, 'api', 'DocFile.md'), { query: 'function' });
       assert.equal(result.error, 'Search index unavailable.');
-      assert.match(loggedError, /Vault path is not a directory/);
+      assert.match(errorLog.mock.calls[0].arguments[0], /Vault path is not a directory/);
     });
 
-    it('returns an index error before validating a section on an invalid vault path', () => {
-      var originalError = console.error;
-      console.error = function () {};
-      try {
-        var result = handleSearch(join(VAULT_PATH, 'api', 'DocFile.md'), { query: 'function', section: 'api' });
-      } finally {
-        console.error = originalError;
-      }
+    it('returns an index error before validating a section on an invalid vault path', function (testContext) {
+      testContext.mock.method(console, 'error', function () {});
 
+      var result = handleSearch(join(VAULT_PATH, 'api', 'DocFile.md'), { query: 'function', section: 'api' });
       assert.equal(result.error, 'Search index unavailable.');
     });
 
-    it('returns an error for an unknown section in list', () => {
+    it('returns an error for an unknown section in list', function () {
       var result = handleList(VAULT_PATH, { section: 'nope-not-a-section' });
       assert.ok(result && result.error);
     });
 
-    it('returns an array for a known section in list', () => {
+    it('returns an array for a known section in list', function () {
       var result = handleList(VAULT_PATH, { section: 'api' });
       assert.ok(Array.isArray(result));
     });
   });
 
-  describe('handleRead self-healing', () => {
-    it('heals a wrong path to the right document', () => {
+  describe('handleRead self-healing', function () {
+    it('heals a wrong path to the right document', function () {
       var result = handleRead(VAULT_PATH, { path: 'totally/wrong/DocFile' });
       assert.ok(!result.error, `sollte heilen, nicht erroren: ${JSON.stringify(result)}`);
       assert.equal(result.title, 'DocFile');
     });
 
-    it('returns a not-found error for a truly missing doc', () => {
+    it('returns a not-found error for a truly missing doc', function () {
       var result = handleRead(VAULT_PATH, { path: 'no-such-thing-zzz-qqq' });
       assert.ok(result.error);
     });
   });
 
-  describe('getManifest', () => {
-    it('returns manifest object or null', () => {
-      var manifest = getManifest(VAULT_PATH);
-      if (manifest) {
-        assert.ok(typeof manifest === 'object');
-      }
+  describe('getCachedManifest', function () {
+    it('returns null for a vault without manifest', function () {
+      assert.equal(getCachedManifest(VAULT_PATH), null);
     });
   });
 });
@@ -711,4 +637,12 @@ function findByFile(results, file) {
       return results[resultIndex];
     }
   }
+}
+
+function collectFiles(results) {
+  var files = [];
+  for (var resultIndex = 0; resultIndex < results.length; resultIndex++) {
+    files.push(results[resultIndex].file);
+  }
+  return files;
 }

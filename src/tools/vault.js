@@ -1,12 +1,19 @@
-import { readdirSync, readFileSync, existsSync, statSync } from 'fs';
-import { join, relative, basename, sep, resolve } from 'path';
-import { getCachedManifest, getCachedSections, getCachedTitleIndex, getCachedSearchIndex } from './vault-cache.js';
-import { foldText, tokenize, queryTerms, splitIntoSections, normalizeSlashes } from './search-index.js';
-
-export { foldText, getCachedSections as getSections, getCachedManifest as getManifest };
+import { readdirSync, readFileSync, existsSync, statSync } from 'node:fs';
+import { join, basename, sep, resolve } from 'node:path';
+import { getCachedTitleIndex, getCachedSearchIndex } from './vault-cache.js';
+import { foldText, tokenize, queryTerms, splitIntoSections, normalizeSlashes, toDocPath, readFrontmatter } from './search-index.js';
 
 export var DEFAULT_READ_LENGTH = 8000;
 export var MAX_READ_LENGTH = 200000;
+export var DEFAULT_MAX_RESULTS = 5;
+export var MAX_RESULTS = 100;
+export var DEFAULT_CONTEXT_LINES = 3;
+export var MAX_CONTEXT_LINES = 20;
+export var MIN_TOKEN_BUDGET = 50;
+export var MAX_TOKEN_BUDGET = 50000;
+export var CHARS_PER_TOKEN = 4;
+var MIN_READ_LENGTH = 200;
+var MAX_MATCH_SEGMENTS = 3;
 var MAX_MATCHES_PER_FILE = 10;
 var MAX_HEADINGS_PER_RESULT = 3;
 var MAX_SNIPPET_CHARS = 300;
@@ -42,10 +49,9 @@ export function listFiles(vaultPath, section, subfolder) {
 }
 
 export function readDoc(vaultPath, docPath, maxLength, options = {}) {
-  maxLength = clampInt(maxLength, 200, MAX_READ_LENGTH, DEFAULT_READ_LENGTH);
-  if (Number.isFinite(Number(options.maxTokens))) {
-    maxLength = Math.min(maxLength, clampInt(options.maxTokens, 50, 50000, maxLength / 4) * 4);
-  }
+  maxLength = clampInt(maxLength, MIN_READ_LENGTH, MAX_READ_LENGTH, DEFAULT_READ_LENGTH);
+  var tokenBudget = clampInt(options.maxTokens, MIN_TOKEN_BUDGET, MAX_TOKEN_BUDGET, maxLength / CHARS_PER_TOKEN);
+  maxLength = Math.min(maxLength, tokenBudget * CHARS_PER_TOKEN);
 
   var resolvedPath = docPath;
   var filePath = join(vaultPath, docPath + '.md');
@@ -54,6 +60,7 @@ export function readDoc(vaultPath, docPath, maxLength, options = {}) {
     if (healed && healed.candidates) {
       return { error: healed.error, candidates: healed.candidates };
     }
+
     if (!healed || !healed.path) {
       return null;
     }
@@ -65,12 +72,17 @@ export function readDoc(vaultPath, docPath, maxLength, options = {}) {
     }
   }
 
-  var raw = readFileSync(filePath, 'utf-8');
-  var parsed = parseFrontmatter(raw);
-  var body = parsed.body;
+  var raw = readFileSync(filePath, 'utf8');
+  var rawLines = raw.split('\n');
+  var frontmatter = readFrontmatter(rawLines);
+  var bodyOffset = 0;
+  for (var lineIndex = 0; lineIndex < frontmatter.bodyStart; lineIndex++) {
+    bodyOffset += rawLines[lineIndex].length + 1;
+  }
+  var body = raw.slice(bodyOffset);
   var meta = {
-    title: parsed.frontmatter.title || '',
-    source: parsed.frontmatter.source || '',
+    title: frontmatter.fields.title || '',
+    source: frontmatter.fields.source || '',
     path: resolvedPath,
   };
 
@@ -81,35 +93,20 @@ export function readDoc(vaultPath, docPath, maxLength, options = {}) {
     if (bodySection.level < 2) {
       continue;
     }
+
     subHeadings.push({ text: bodySection.heading, line: bodySection.startLine - 1 });
   }
 
-  var locator = options.locator;
-  var heading = options.heading;
-  if (locator || heading) {
-    if (locator) {
-      var section = extractLocatorSection(raw, locator);
-      var missingText = `Abschnitt mit Locator "${locator}" existiert auf dieser Seite nicht.`;
-    } else {
-      var section = extractHeadingSection(body, heading, bodySections);
-      var missingText = `Abschnitt "${heading}" existiert auf dieser Seite nicht.`;
-    }
+  if (options.locator) {
+    var locatorSection = extractLocatorSection(raw, rawLines, options.locator);
+    var missingLocator = `Abschnitt mit Locator "${options.locator}" existiert auf dieser Seite nicht.`;
+    return buildSectionResult(meta, locatorSection, missingLocator, subHeadings, maxLength);
+  }
 
-    if (section) {
-      var cutSection = cutAtLineBoundary(section, maxLength);
-      return {
-        ...meta,
-        content: cutSection,
-        truncated: cutSection.length < section.length,
-        mode: 'heading',
-      };
-    }
-
-    var content = missingText + renderToc(subHeadings, `Seite: ${resolvedPath}`, maxLength - missingText.length);
-    if (content.length > maxLength) {
-      content = renderToc(subHeadings, `Seite: ${resolvedPath}`, maxLength);
-    }
-    return { ...meta, content, truncated: true, mode: 'heading-not-found' };
+  if (options.heading) {
+    var headingSection = extractHeadingSection(body, options.heading, bodySections);
+    var missingHeading = `Abschnitt "${options.heading}" existiert auf dieser Seite nicht.`;
+    return buildSectionResult(meta, headingSection, missingHeading, subHeadings, maxLength);
   }
 
   if (body.length <= maxLength) {
@@ -117,16 +114,7 @@ export function readDoc(vaultPath, docPath, maxLength, options = {}) {
   }
 
   if (subHeadings.length >= TOC_MIN_HEADINGS) {
-    var bodyLines = body.split('\n');
-    var introText = '';
-    for (var lineIndex = 0; lineIndex < subHeadings[0].line; lineIndex++) {
-      if (lineIndex > 0) {
-        introText += '\n';
-      }
-      introText += bodyLines[lineIndex];
-    }
-
-    var intro = cutAtLineBoundary(introText.trimEnd(), Math.floor(maxLength / 3));
+    var intro = cutAtLineBoundary(joinLines(body.split('\n'), 0, subHeadings[0].line), Math.floor(maxLength / 3));
     if (!intro) {
       intro = `# ${meta.title || resolvedPath}`;
     }
@@ -160,18 +148,8 @@ export function readDoc(vaultPath, docPath, maxLength, options = {}) {
 export function searchDocs(vaultPath, query, options = {}) {
   var section = options.section;
   var detailed = options.detailed === true;
-  var contextLines = clampInt(options.contextLines, 0, 20, 3);
-  var maxResults = clampInt(options.maxResults, 1, 100, 5);
-  if (section) {
-    var sectionPath = join(vaultPath, section);
-    if (!isInsideVault(vaultPath, sectionPath) || !existsSync(sectionPath)) {
-      return [];
-    }
-  }
-  if (!existsSync(vaultPath)) {
-    return [];
-  }
-
+  var contextLines = clampInt(options.contextLines, 0, MAX_CONTEXT_LINES, DEFAULT_CONTEXT_LINES);
+  var maxResults = clampInt(options.maxResults, 1, MAX_RESULTS, DEFAULT_MAX_RESULTS);
   var terms = queryTerms(query);
   if (terms.length === 0) {
     return [];
@@ -185,8 +163,8 @@ export function searchDocs(vaultPath, query, options = {}) {
   var filter;
   if (section) {
     var sectionPrefix = normalizeSlashes(section) + '/';
-    filter = function (result) {
-      return index.segments.get(result.id).file.startsWith(sectionPrefix);
+    filter = function (hit) {
+      return index.segments.get(hit.id).file.startsWith(sectionPrefix);
     };
   }
 
@@ -196,6 +174,7 @@ export function searchDocs(vaultPath, query, options = {}) {
     if (index.hasTerm(terms[termIndex])) {
       continue;
     }
+
     if (fuzzyQuery) {
       fuzzyQuery += ' ';
     }
@@ -227,9 +206,9 @@ export function searchDocs(vaultPath, query, options = {}) {
           existingHit.terms.push(fuzzyHit.terms[fuzzyTermIndex]);
         }
       }
-      for (var queryTermIndex = 0; queryTermIndex < fuzzyHit.queryTerms.length; queryTermIndex++) {
-        if (!existingHit.queryTerms.includes(fuzzyHit.queryTerms[queryTermIndex])) {
-          existingHit.queryTerms.push(fuzzyHit.queryTerms[queryTermIndex]);
+      for (var fuzzyQueryTermIndex = 0; fuzzyQueryTermIndex < fuzzyHit.queryTerms.length; fuzzyQueryTermIndex++) {
+        if (!existingHit.queryTerms.includes(fuzzyHit.queryTerms[fuzzyQueryTermIndex])) {
+          existingHit.queryTerms.push(fuzzyHit.queryTerms[fuzzyQueryTermIndex]);
         }
       }
     }
@@ -250,7 +229,7 @@ export function searchDocs(vaultPath, query, options = {}) {
     var group = ranked[resultIndex].group;
     var filePath = join(vaultPath, group.file + '.md');
     try {
-      var lines = readFileSync(filePath, 'utf-8').split('\n');
+      var lines = readFileSync(filePath, 'utf8').split(/\r?\n/);
     } catch (error) {
       throw new Error(`Failed to read Markdown file "${filePath}": ${error.message}`);
     }
@@ -282,16 +261,16 @@ export function searchDocs(vaultPath, query, options = {}) {
       var exactTitleMatch = foldText(group.title) === queryFold;
       var titleTermMatch = false;
       var pathTermMatch = false;
-      for (var termIndex = 0; termIndex < terms.length; termIndex++) {
-        if (titleTerms.has(terms[termIndex])) {
+      for (var matchTermIndex = 0; matchTermIndex < terms.length; matchTermIndex++) {
+        if (titleTerms.has(terms[matchTermIndex])) {
           titleTermMatch = true;
         }
-        if (pathTerms.has(terms[termIndex])) {
+        if (pathTerms.has(terms[matchTermIndex])) {
           pathTermMatch = true;
         }
       }
       result.titleMatch = exactTitleMatch || titleTermMatch || pathTermMatch;
-      result.matches = buildMatches(lines, group.segments.slice(0, 3), terms, index.idf, contextLines);
+      result.matches = buildMatches(lines, group.segments.slice(0, MAX_MATCH_SEGMENTS), terms, index.idf, contextLines);
 
       if (result.matches.length === 0) {
         var headingTerms = new Set(queryTerms(topSegment.heading));
@@ -330,45 +309,13 @@ export function searchDocs(vaultPath, query, options = {}) {
   return applyTokenBudget(results, options.maxTokens);
 }
 
-export function parseRipgrepJson(vaultPath, output, maxResults) {
-  var fileGroups = new Map();
-  var lines = output.split(/\r?\n/);
-  for (var lineIndex = 0; lineIndex < lines.length; lineIndex++) {
-    if (!lines[lineIndex].trim()) {
-      continue;
-    }
-    try {
-      var event = JSON.parse(lines[lineIndex]);
-    } catch {
-      continue;
-    }
-    if (event.type !== 'match' && event.type !== 'context') {
-      continue;
-    }
-
-    var data = event.data;
-    if (!data || !data.path || typeof data.path.text !== 'string') {
-      continue;
-    }
-    var relativePath = normalizeSlashes(relative(vaultPath, data.path.text).replace(/\.md$/, ''));
-    if (!fileGroups.has(relativePath)) {
-      if (fileGroups.size >= maxResults) {
-        continue;
-      }
-      fileGroups.set(relativePath, { file: relativePath, title: '', matches: [] });
-    }
-    if (typeof data.line_number !== 'number') {
-      continue;
-    }
-
-    var text = '';
-    if (data.lines && typeof data.lines.text === 'string') {
-      text = data.lines.text.replace(/\r?\n$/, '');
-    }
-    fileGroups.get(relativePath).matches.push({ line: data.line_number, text });
+export function clampInt(value, min, max, fallback) {
+  var number = Number(value);
+  if (!Number.isFinite(number)) {
+    return fallback;
   }
 
-  return Array.from(fileGroups.values());
+  return Math.max(min, Math.min(max, Math.trunc(number)));
 }
 
 function isInsideVault(vaultPath, targetPath) {
@@ -386,23 +333,16 @@ function collectMdFiles(directory, vaultRoot, results) {
       collectMdFiles(fullPath, vaultRoot, results);
       continue;
     }
+
     if (!entry.isFile() || !entry.name.endsWith('.md')) {
       continue;
     }
 
     results.push({
       name: basename(entry.name, '.md'),
-      path: normalizeSlashes(relative(vaultRoot, fullPath).replace(/\.md$/, '')),
+      path: toDocPath(vaultRoot, fullPath),
     });
   }
-}
-
-function clampInt(value, min, max, fallback) {
-  var number = Number(value);
-  if (!Number.isFinite(number)) {
-    return fallback;
-  }
-  return Math.max(min, Math.min(max, Math.trunc(number)));
 }
 
 function healDocPath(vaultPath, docPath) {
@@ -421,14 +361,14 @@ function healDocPath(vaultPath, docPath) {
 
   if (matches.length === 0) {
     var wantedPath = foldText(normalizeSlashes(docPath));
-    for (var entryIndex = 0; entryIndex < titleIndex.length; entryIndex++) {
-      var entry = titleIndex[entryIndex];
+    for (var nearIndex = 0; nearIndex < titleIndex.length; nearIndex++) {
+      var nearEntry = titleIndex[nearIndex];
       if (
-        foldText(entry.name).includes(wantedName)
-        || foldText(entry.title).includes(wantedName)
-        || foldText(entry.path).includes(wantedPath)
+        foldText(nearEntry.name).includes(wantedName)
+        || foldText(nearEntry.title).includes(wantedName)
+        || foldText(nearEntry.path).includes(wantedPath)
       ) {
-        matches.push(entry);
+        matches.push(nearEntry);
       }
     }
   }
@@ -446,25 +386,8 @@ function healDocPath(vaultPath, docPath) {
   };
 }
 
-function parseFrontmatter(raw) {
-  var match = raw.match(/^﻿?---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/);
-  if (!match) {
-    return { frontmatter: {}, body: raw };
-  }
-
-  var frontmatter = {};
-  var lines = match[1].split('\n');
-  for (var lineIndex = 0; lineIndex < lines.length; lineIndex++) {
-    var entry = lines[lineIndex].match(/^(\w+)\s*:\s*"?(.+?)"?\s*$/);
-    if (entry) {
-      frontmatter[entry[1]] = entry[2];
-    }
-  }
-  return { frontmatter, body: match[2] };
-}
-
-function extractLocatorSection(raw, locator) {
-  var locatorMatch = String(locator).match(/^L([1-9]\d*)$/);
+function extractLocatorSection(raw, rawLines, locator) {
+  var locatorMatch = locator.match(/^L([1-9]\d*)$/);
   if (!locatorMatch) {
     return '';
   }
@@ -472,53 +395,41 @@ function extractLocatorSection(raw, locator) {
   var startLine = Number(locatorMatch[1]);
   var sections = splitIntoSections(raw);
   for (var sectionIndex = 0; sectionIndex < sections.length; sectionIndex++) {
-    if (sections[sectionIndex].startLine !== startLine) {
-      continue;
+    if (sections[sectionIndex].startLine === startLine) {
+      return joinLines(rawLines, startLine - 1, sections[sectionIndex].endLine).replace(/^\n+/, '');
     }
-
-    var lines = raw.split('\n');
-    var section = '';
-    for (var lineIndex = startLine - 1; lineIndex < sections[sectionIndex].endLine; lineIndex++) {
-      if (section) {
-        section += '\n';
-      }
-      section += lines[lineIndex];
-    }
-    return section.trimEnd();
   }
   return '';
 }
 
-function extractHeadingSection(body, heading, sections) {
-  var wanted = foldText(heading.trim());
-  var matchedIndex = -1;
-  for (var sectionIndex = 0; sectionIndex < sections.length; sectionIndex++) {
-    if (foldText(sections[sectionIndex].heading.trim()) === wanted) {
-      matchedIndex = sectionIndex;
-      break;
+function joinLines(lines, start, end) {
+  var text = '';
+  for (var lineIndex = start; lineIndex < end; lineIndex++) {
+    if (lineIndex > start) {
+      text += '\n';
     }
+    text += lines[lineIndex];
   }
-  if (matchedIndex === -1) {
-    return '';
+  return text.trimEnd();
+}
+
+function buildSectionResult(meta, section, missingText, subHeadings, maxLength) {
+  if (section) {
+    var cutSection = cutAtLineBoundary(section, maxLength);
+    return {
+      ...meta,
+      content: cutSection,
+      truncated: cutSection.length < section.length,
+      mode: 'heading',
+    };
   }
 
-  var lines = body.split('\n');
-  var endIndex = lines.length;
-  for (var sectionIndex = matchedIndex + 1; sectionIndex < sections.length; sectionIndex++) {
-    if (sections[sectionIndex].level <= sections[matchedIndex].level) {
-      endIndex = sections[sectionIndex].startLine - 1;
-      break;
-    }
+  var note = `Seite: ${meta.path}`;
+  var content = missingText + renderToc(subHeadings, note, maxLength - missingText.length);
+  if (content.length > maxLength) {
+    content = renderToc(subHeadings, note, maxLength);
   }
-
-  var section = '';
-  for (var lineIndex = sections[matchedIndex].startLine - 1; lineIndex < endIndex; lineIndex++) {
-    if (section) {
-      section += '\n';
-    }
-    section += lines[lineIndex];
-  }
-  return section.trimEnd();
+  return { ...meta, content, truncated: true, mode: 'heading-not-found' };
 }
 
 function cutAtLineBoundary(text, maxLength) {
@@ -526,12 +437,13 @@ function cutAtLineBoundary(text, maxLength) {
     return text;
   }
 
-  var slice = text.slice(0, maxLength);
-  var lastNewline = slice.lastIndexOf('\n');
+  var head = text.slice(0, maxLength);
+  var lastNewline = head.lastIndexOf('\n');
   if (lastNewline > maxLength * 0.5) {
-    return slice.slice(0, lastNewline);
+    return head.slice(0, lastNewline);
   }
-  return slice;
+
+  return head;
 }
 
 function renderToc(headings, note, budget) {
@@ -556,6 +468,7 @@ function renderToc(headings, note, budget) {
     if (output.length + separator.length + headings[shown].text.length > budget) {
       break;
     }
+
     output += separator + headings[shown].text;
     shown++;
   }
@@ -566,6 +479,30 @@ function renderToc(headings, note, budget) {
     output += restText;
   }
   return output;
+}
+
+function extractHeadingSection(body, heading, sections) {
+  var wanted = foldText(heading.trim());
+  var matchedIndex = -1;
+  for (var sectionIndex = 0; sectionIndex < sections.length; sectionIndex++) {
+    if (foldText(sections[sectionIndex].heading.trim()) === wanted) {
+      matchedIndex = sectionIndex;
+      break;
+    }
+  }
+  if (matchedIndex === -1) {
+    return '';
+  }
+
+  var lines = body.split('\n');
+  var endIndex = lines.length;
+  for (var nextIndex = matchedIndex + 1; nextIndex < sections.length; nextIndex++) {
+    if (sections[nextIndex].level <= sections[matchedIndex].level) {
+      endIndex = sections[nextIndex].startLine - 1;
+      break;
+    }
+  }
+  return joinLines(lines, sections[matchedIndex].startLine - 1, endIndex).replace(/^\n+/, '');
 }
 
 function aggregateByFile(hits, index, terms, queryFold) {
@@ -586,34 +523,31 @@ function aggregateByFile(hits, index, terms, queryFold) {
     }
 
     var matchedIdf = 0;
-    for (var termIndex = 0; termIndex < hit.queryTerms.length; termIndex++) {
-      group.terms.add(hit.queryTerms[termIndex]);
-      matchedIdf += index.idf(hit.queryTerms[termIndex]);
+    for (var hitTermIndex = 0; hitTermIndex < hit.queryTerms.length; hitTermIndex++) {
+      group.terms.add(hit.queryTerms[hitTermIndex]);
+      matchedIdf += index.idf(hit.queryTerms[hitTermIndex]);
     }
-    var score = hit.score * (matchedIdf / idfTotal) * headingBoost(segment, termSet, index, idfTotal);
-    group.segments.push({ ...segment, score, matchedTerms: hit.terms });
+    var segmentScore = hit.score * (matchedIdf / idfTotal) * headingBoost(segment, termSet, index, idfTotal);
+    group.segments.push({ ...segment, score: segmentScore, matchedTerms: hit.terms });
   }
 
   var ranked = [];
-  var groups = Array.from(files.values());
-  for (var groupIndex = 0; groupIndex < groups.length; groupIndex++) {
-    var group = groups[groupIndex];
-    group.segments.sort(function (first, second) {
+  for (var fileGroup of files.values()) {
+    fileGroup.segments.sort(function (first, second) {
       return second.score - first.score;
     });
 
-    var groupTerms = Array.from(group.terms);
     var coveredIdf = 0;
-    for (var termIndex = 0; termIndex < groupTerms.length; termIndex++) {
-      coveredIdf += index.idf(groupTerms[termIndex]);
+    for (var groupTerm of fileGroup.terms) {
+      coveredIdf += index.idf(groupTerm);
     }
     var coverage = coveredIdf / idfTotal;
-    var score = group.segments[0].score * coverage * coverage;
-    if (foldText(group.title) === queryFold) {
-      score *= 2;
+    var fileScore = fileGroup.segments[0].score * coverage * coverage;
+    if (foldText(fileGroup.title) === queryFold) {
+      fileScore *= 2;
     }
-    score *= staleFactor(group.file);
-    ranked.push({ group, score });
+    fileScore *= staleFactor(fileGroup.file);
+    ranked.push({ group: fileGroup, score: fileScore });
   }
 
   ranked.sort(function (first, second) {
@@ -621,12 +555,15 @@ function aggregateByFile(hits, index, terms, queryFold) {
     if (scoreDifference !== 0) {
       return scoreDifference;
     }
+
     if (first.group.file < second.group.file) {
       return -1;
     }
+
     if (first.group.file > second.group.file) {
       return 1;
     }
+
     return 0;
   });
   return ranked;
@@ -648,6 +585,7 @@ function headingBoost(segment, termSet, index, idfTotal) {
     if (!termSet.has(token)) {
       return 1;
     }
+
     headingIdf += index.idf(token);
   }
   return 1 + 3 * Math.min(1, headingIdf / idfTotal);
@@ -668,11 +606,11 @@ function buildSnippet(lines, segment, terms, idf, span) {
   var bestIndex = -1;
   var bestWeight = 0;
   for (var lineIndex = start; lineIndex < end; lineIndex++) {
-    var text = lines[lineIndex].replace(/\r$/, '');
-    if (isNoiseLine(text)) {
+    if (isNoiseLine(lines[lineIndex])) {
       continue;
     }
-    var weight = lineWeight(text, terms, idf);
+
+    var weight = lineWeight(lines[lineIndex], terms, idf);
     if (weight > bestWeight) {
       bestWeight = weight;
       bestIndex = lineIndex;
@@ -681,11 +619,11 @@ function buildSnippet(lines, segment, terms, idf, span) {
 
   if (bestIndex === -1) {
     var longest = 0;
-    for (var lineIndex = start; lineIndex < end; lineIndex++) {
-      var text = lines[lineIndex].replace(/\r$/, '').trim();
-      if (!isNoiseLine(text) && text.length > longest) {
-        longest = text.length;
-        bestIndex = lineIndex;
+    for (var candidateIndex = start; candidateIndex < end; candidateIndex++) {
+      var candidateText = lines[candidateIndex].trim();
+      if (!isNoiseLine(candidateText) && candidateText.length > longest) {
+        longest = candidateText.length;
+        bestIndex = candidateIndex;
       }
     }
   }
@@ -696,18 +634,19 @@ function buildSnippet(lines, segment, terms, idf, span) {
   var snippet = '';
   var snippetStart = Math.max(start, bestIndex - span);
   var snippetEnd = Math.min(end, bestIndex + span + 1);
-  for (var lineIndex = snippetStart; lineIndex < snippetEnd; lineIndex++) {
-    var text = lines[lineIndex].replace(/\r$/, '').trim();
-    if (lineIndex !== bestIndex && isNoiseLine(text)) {
+  for (var snippetIndex = snippetStart; snippetIndex < snippetEnd; snippetIndex++) {
+    var snippetLine = lines[snippetIndex].trim();
+    if (snippetIndex !== bestIndex && isNoiseLine(snippetLine)) {
       continue;
     }
-    if (text.length > MAX_SNIPPET_LINE_CHARS) {
-      text = text.slice(0, MAX_SNIPPET_LINE_CHARS) + '…';
+
+    if (snippetLine.length > MAX_SNIPPET_LINE_CHARS) {
+      snippetLine = snippetLine.slice(0, MAX_SNIPPET_LINE_CHARS) + '…';
     }
     if (snippet) {
       snippet += '\n';
     }
-    snippet += text;
+    snippet += snippetLine;
   }
 
   if (snippet.length > MAX_SNIPPET_CHARS) {
@@ -717,23 +656,12 @@ function buildSnippet(lines, segment, terms, idf, span) {
 }
 
 function isNoiseLine(text) {
-  var line = String(text).trim();
-  if (!line) {
-    return true;
-  }
-  if (/^`{3,}/.test(line)) {
-    return true;
-  }
-  if (/^#{1,6}(\s|$)/.test(line)) {
-    return true;
-  }
-  if (/^[|\-+:=_*~\s]+$/.test(line)) {
-    return true;
-  }
-  if (/^[<>{}[\]()]+$/.test(line)) {
-    return true;
-  }
-  return false;
+  var line = text.trim();
+  return !line
+    || /^`{3,}/.test(line)
+    || /^#{1,6}(\s|$)/.test(line)
+    || /^[|\-+:=_*~\s]+$/.test(line)
+    || /^[<>{}[\]()]+$/.test(line);
 }
 
 function lineWeight(line, terms, idf) {
@@ -755,23 +683,19 @@ function buildMatches(lines, segments, terms, idf, contextLines) {
     var from = Math.max(0, segment.startLine - 1);
     var to = Math.min(lines.length, segment.endLine);
     for (var lineIndex = from; lineIndex < to && matches.length < MAX_MATCHES_PER_FILE; lineIndex++) {
-      var text = lines[lineIndex].replace(/\r$/, '');
-      if (isNoiseLine(text) || lineWeight(text, terms, idf) <= 0) {
+      if (isNoiseLine(lines[lineIndex]) || lineWeight(lines[lineIndex], terms, idf) <= 0) {
         continue;
       }
 
       var contextStart = Math.max(from, lineIndex - contextLines);
       var contextEnd = Math.min(to - 1, lineIndex + contextLines);
       for (var contextIndex = contextStart; contextIndex <= contextEnd && matches.length < MAX_MATCHES_PER_FILE; contextIndex++) {
-        if (seen.has(contextIndex)) {
+        if (seen.has(contextIndex) || lines[contextIndex].trim() === '') {
           continue;
         }
-        var contextText = lines[contextIndex].replace(/\r$/, '');
-        if (contextText.trim() === '') {
-          continue;
-        }
+
         seen.add(contextIndex);
-        matches.push({ line: contextIndex + 1, text: contextText, heading: segment.heading });
+        matches.push({ line: contextIndex + 1, text: lines[contextIndex], heading: segment.heading });
       }
     }
     if (matches.length >= MAX_MATCHES_PER_FILE) {
@@ -786,17 +710,17 @@ function buildMatches(lines, segments, terms, idf, contextLines) {
 }
 
 function applyTokenBudget(results, maxTokens) {
-  var budget = Number(maxTokens);
-  if (!Number.isFinite(budget) || budget <= 0) {
+  if (!maxTokens) {
     return results;
   }
 
-  var maxChars = Math.trunc(budget) * 4;
+  var maxChars = maxTokens * CHARS_PER_TOKEN;
   while (results.length > 1 && JSON.stringify(results).length > maxChars) {
     results.pop();
   }
   if (JSON.stringify(results).length > maxChars) {
     return [];
   }
+
   return results;
 }
