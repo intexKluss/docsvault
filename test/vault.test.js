@@ -615,6 +615,10 @@ describe('Vault', function () {
       }
     });
 
+    it('trims the section in search like list does', function () {
+      assert.deepEqual(handleSearch(VAULT_PATH, { query: 'function', section: ' api ' }), handleSearch(VAULT_PATH, { query: 'function', section: 'api' }));
+    });
+
     it('ignores a trailing slash on the section in search', function () {
       var plain = handleSearch(VAULT_PATH, { query: 'appendHtml', section: 'Scripting/TERAS API' });
       var withSlash = handleSearch(VAULT_PATH, { query: 'appendHtml', section: 'Scripting/TERAS API/' });
@@ -678,6 +682,19 @@ describe('Vault', function () {
 
     it('does not heal a path without a page name', function () {
       assert.equal(readDoc(VAULT_PATH, '/'), null);
+    });
+
+    it('does not open pages inside skipped folders but keeps underscore page names', function (testContext) {
+      var skipVault = createTempVaultsRoot({
+        docs: { files: { 'api/_helper.md': '# Helper', 'api/_drafts/Draft.md': '# Draft', 'crawl/Raw.md': '# Raw' } },
+      });
+      testContext.after(skipVault.cleanup);
+      var vaultPath = join(skipVault.root, 'docs');
+
+      assert.equal(readDoc(vaultPath, 'api/_helper').title, '');
+      assert.match(readDoc(vaultPath, 'api/_helper').content, /# Helper/);
+      assert.equal(readDoc(vaultPath, 'api/_drafts/Draft'), null);
+      assert.equal(readDoc(vaultPath, 'crawl/Raw'), null);
     });
   });
 

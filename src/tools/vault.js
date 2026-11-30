@@ -1,6 +1,6 @@
 import { readFileSync, existsSync, statSync } from 'node:fs';
 import { join, basename, sep, resolve } from 'node:path';
-import { walkMarkdownTree } from '../vault-registry.js';
+import { isSkippedDir, walkMarkdownTree } from '../vault-registry.js';
 import { getCachedSections, getCachedTitleIndex, getCachedSearchIndex } from './vault-cache.js';
 import { foldText, tokenize, queryTerms, splitIntoSections, normalizeSlashes, toDocPath, readFrontmatter } from './search-index.js';
 
@@ -59,7 +59,7 @@ export function readDoc(vaultPath, docPath, maxLength, options = {}) {
 
   var resolvedPath = docPath;
   var filePath = join(vaultPath, docPath + '.md');
-  if (!isInsideDirectory(vaultPath, filePath) || !existsSync(filePath)) {
+  if (isInSkippedFolder(docPath) || !isInsideDirectory(vaultPath, filePath) || !existsSync(filePath)) {
     var healed = healDocPath(vaultPath, docPath);
     if (healed && healed.candidates) {
       return { error: healed.error, candidates: healed.candidates };
@@ -327,7 +327,7 @@ export function normalizeSection(section) {
     return section;
   }
 
-  return section.replace(/\/+$/, '');
+  return section.trim().replace(/\/+$/, '');
 }
 
 export function unknownSectionError(vaultPath, section) {
@@ -342,10 +342,20 @@ export function unknownSectionError(vaultPath, section) {
   return { error: `Section "${section}" not found. Valid sections: ${validSections}. Use the overview tool for subfolders.` };
 }
 
-export function isInsideDirectory(directory, targetPath) {
+function isInsideDirectory(directory, targetPath) {
   var resolvedDirectory = resolve(directory);
   var resolvedTarget = resolve(targetPath);
   return resolvedTarget.startsWith(resolvedDirectory + sep) || resolvedTarget === resolvedDirectory;
+}
+
+function isInSkippedFolder(docPath) {
+  var parts = docPath.split(/[\\/]/);
+  for (var partIndex = 0; partIndex < parts.length - 1; partIndex++) {
+    if (isSkippedDir(parts[partIndex])) {
+      return true;
+    }
+  }
+  return false;
 }
 
 function healDocPath(vaultPath, docPath) {

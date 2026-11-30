@@ -1,20 +1,23 @@
-import { join } from 'node:path';
+import { isVaultFolder } from '../vault-registry.js';
 import { getCachedSections } from './vault-cache.js';
-import { listFiles, clampInt, isInsideDirectory, normalizeSection, unknownSectionError } from './vault.js';
+import { listFiles, clampInt, normalizeSection, unknownSectionError } from './vault.js';
 
 export var DEFAULT_LIST_LIMIT = 50;
 export var MAX_LIST_LIMIT = 500;
 
 export function handleList(vaultPath, params) {
   var section = normalizeSection(params.section);
-  if (section && !getCachedSections(vaultPath).includes(section)) {
+  if (!section) {
+    return { error: 'section parameter required' };
+  }
+
+  if (!getCachedSections(vaultPath).includes(section)) {
     return unknownSectionError(vaultPath, section);
   }
 
-  var subfolder = params.subfolder;
-  var sectionDirectory = join(vaultPath, section);
-  if (subfolder && !isInsideDirectory(sectionDirectory, join(sectionDirectory, subfolder))) {
-    return { error: `Subfolder "${subfolder}" is outside of section "${section}".` };
+  var subfolder = normalizeSection(params.subfolder);
+  if (subfolder && !isVaultFolder(vaultPath, `${section}/${subfolder}`)) {
+    return { error: `Subfolder "${subfolder}" not found in section "${section}". Use the overview tool for subfolders.` };
   }
 
   return listFiles(vaultPath, section, subfolder);

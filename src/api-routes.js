@@ -124,7 +124,7 @@ function registerVaultRoutes(router, vault, dataDir) {
     }
 
     var files = handleList(vault.path, {
-      section: section.trim(),
+      section,
       subfolder: req.query.subfolder || undefined,
     });
     sendResult(res, files, 400);

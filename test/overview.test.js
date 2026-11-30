@@ -1,5 +1,6 @@
 import { describe, it, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { symlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { handleOverview } from '../src/tools/overview.js';
 import { handleList, handleListPaged, DEFAULT_LIST_LIMIT } from '../src/tools/list.js';
@@ -106,7 +107,38 @@ describe('handleList', function () {
 
   it('rejects a subfolder outside of the section', function () {
     var result = handleList(VAULT_PATH, { section: 'small', subfolder: '..' });
-    assert.deepEqual(result, { error: 'Subfolder ".." is outside of section "small".' });
+    assert.deepEqual(result, { error: 'Subfolder ".." not found in section "small". Use the overview tool for subfolders.' });
+  });
+
+  it('rejects skipped folders and symbolic links as subfolder', function (testContext) {
+    var skipVault = createTempVaultsRoot({
+      skip: { files: { 'a/page.md': '# Page', 'a/_draft/Draft.md': '# Draft', 'a/crawl/Raw.md': '# Raw' } },
+      outside: { files: { 'Linked.md': '# Linked' } },
+    });
+    testContext.after(skipVault.cleanup);
+    var vaultPath = join(skipVault.root, 'skip');
+    var subfolders = ['_draft', 'crawl'];
+    try {
+      symlinkSync(join(skipVault.root, 'outside'), join(vaultPath, 'a', 'linked'), 'junction');
+      subfolders.push('linked');
+    } catch (err) {
+      if (err.code !== 'EPERM' && err.code !== 'EACCES') {
+        throw err;
+      }
+    }
+
+    for (var subfolderIndex = 0; subfolderIndex < subfolders.length; subfolderIndex++) {
+      var result = handleList(vaultPath, { section: 'a', subfolder: subfolders[subfolderIndex] });
+      assert.deepEqual(result, {
+        error: `Subfolder "${subfolders[subfolderIndex]}" not found in section "a". Use the overview tool for subfolders.`,
+      });
+    }
+  });
+
+  it('rejects an empty section and trims the section like search does', function () {
+    assert.deepEqual(handleList(VAULT_PATH, { section: '' }), { error: 'section parameter required' });
+    assert.deepEqual(handleList(VAULT_PATH, { section: '  ' }), { error: 'section parameter required' });
+    assert.deepEqual(handleList(VAULT_PATH, { section: ' small ' }), handleList(VAULT_PATH, { section: 'small' }));
   });
 
   it('uses the shared unknown section error', function () {
