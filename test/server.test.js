@@ -478,6 +478,31 @@ describe('Server', function () {
       }
     });
   });
+
+  describe('WebSocket malformed messages', function () {
+    it('rejects messages that are not objects with a string type and keeps answering', async function () {
+      var malformedServer = await startTestServer(SINGLE_VAULT, fakeBridge());
+      var ws = new WebSocket(`ws://127.0.0.1:${malformedServer.port}`);
+      try {
+        await waitForType(ws, ['session_ready']);
+
+        var malformedMessages = ['null', '1', '"x"', '[]', '{}'];
+        for (var messageIndex = 0; messageIndex < malformedMessages.length; messageIndex++) {
+          var errorWait = waitForType(ws, ['error']);
+          ws.send(malformedMessages[messageIndex]);
+          var error = await errorWait;
+          assert.equal(error.message, 'Ungültiges JSON', malformedMessages[messageIndex]);
+        }
+
+        var doneWait = waitForType(ws, ['done']);
+        ws.send(JSON.stringify({ type: 'message', content: 'hallo' }));
+        await doneWait;
+      } finally {
+        ws.close();
+        malformedServer.close();
+      }
+    });
+  });
 });
 
 function findPage(results, file) {

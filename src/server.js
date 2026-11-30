@@ -346,24 +346,30 @@ async function processQueue(ws, manager, req, vaultRegistry) {
   }
 
   ws.processing = true;
-  try {
-    while (ws.messageQueue.length > 0) {
-      if (ws.readyState !== ws.OPEN) {
-        ws.messageQueue.length = 0;
-        break;
-      }
-
-      await handleMessage(ws, manager, req, ws.messageQueue.shift(), vaultRegistry);
+  while (ws.messageQueue.length > 0) {
+    if (ws.readyState !== ws.OPEN) {
+      ws.messageQueue.length = 0;
+      break;
     }
-  } finally {
-    ws.processing = false;
+
+    try {
+      await handleMessage(ws, manager, req, ws.messageQueue.shift(), vaultRegistry);
+    } catch (err) {
+      console.error(`[server] message handling error: ${err.message}`);
+    }
   }
+  ws.processing = false;
 }
 
 async function handleMessage(ws, manager, req, rawMessage, vaultRegistry) {
   try {
     var msg = JSON.parse(rawMessage.toString());
   } catch {
+    sendJson(ws, { type: 'error', message: 'Ungültiges JSON' });
+    return;
+  }
+
+  if (typeof msg !== 'object' || msg === null || typeof msg.type !== 'string') {
     sendJson(ws, { type: 'error', message: 'Ungültiges JSON' });
     return;
   }
