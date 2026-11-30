@@ -201,9 +201,16 @@ export class CodexBridge {
               }
             }
 
-            if (event.type === 'error' && /^Reconnecting\b/.test(event.message || '')) {
+            if (event.type === 'error' && /^Reconnecting\.\.\. \d+\/\d+/.test(event.message || '')) {
               console.log(`[codex] ${id} ${truncate(event.message)}`);
               continue;
+            }
+
+            if (event.type === 'error' && (event.message || '').includes('waiting for network')) {
+              console.error(`[codex] ${id} keine verbindung zur ki: ${truncate(event.message)}`);
+              abort.abort();
+              yield { type: 'error', message: 'Der KI-Dienst ist gerade nicht erreichbar. Bitte versuche es später erneut.' };
+              return;
             }
 
             if (event.type === 'error') {
@@ -217,6 +224,7 @@ export class CodexBridge {
 
             if (event.type === 'turn.failed') {
               console.error(`[codex] ${id} turn.failed:`, truncate(event.error?.message || event.error || event));
+              if (errorYielded) continue;
               const limit = rateLimitNotice(event.error?.message || event.error || event);
               errorYielded = true;
               yield limit

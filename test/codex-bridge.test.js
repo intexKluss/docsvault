@@ -113,13 +113,56 @@ test('points codex at the own /mcp endpoint as a required server', async functio
   await tokenSession.destroy();
 });
 
-test('does not report a transient reconnect notice as an error', async function (t) {
+test('does not report a counted reconnect attempt as an error', async function (t) {
+  var result = await sendWithEvents(t, [
+    { type: 'error', message: 'Reconnecting... 1/2 (stream disconnected)' },
+    { type: 'item.completed', item: { type: 'agent_message', text: 'Antwort' } },
+    { type: 'turn.completed' },
+  ]);
+
+  assert.deepEqual(result.types, ['chunk', 'done']);
+});
+
+test('still reports a real codex error', async function (t) {
+  var result = await sendWithEvents(t, [
+    { type: 'error', message: 'stream error: unexpected status 500' },
+    { type: 'turn.completed' },
+  ]);
+
+  assert.deepEqual(result.types, ['error', 'done']);
+});
+
+test('stops the turn when codex waits for the network', async function (t) {
+  var result = await sendWithEvents(t, [
+    { type: 'error', message: 'Reconnecting... waiting for network (Connection failed: error sending request)' },
+    { type: 'item.completed', item: { type: 'agent_message', text: 'Antwort' } },
+    { type: 'turn.completed' },
+  ]);
+
+  assert.deepEqual(result.types, ['error']);
+  assert.match(result.events[0].message, /nicht erreichbar/);
+  assert.equal(result.signal.aborted, true);
+});
+
+test('reports a failed turn only once', async function (t) {
+  var result = await sendWithEvents(t, [
+    { type: 'error', message: 'stream error: unexpected status 500' },
+    { type: 'turn.failed', error: { message: 'stream error: unexpected status 500' } },
+  ]);
+
+  assert.deepEqual(result.types, ['error', 'done']);
+});
+
+async function sendWithEvents(t, events) {
   t.mock.method(console, 'log', function () {});
+  t.mock.method(console, 'error', function () {});
+  var result = { types: [], events: [], signal: null };
   t.mock.method(Codex.prototype, 'startThread', function () {
     return {
       async run() {},
-      async runStreamed() {
-        return { events: createReconnectEvents() };
+      async runStreamed(prompt, options) {
+        result.signal = options.signal;
+        return { events: createEvents(events) };
       }
     };
   });
@@ -129,19 +172,18 @@ test('does not report a transient reconnect notice as an error', async function 
   var session = await bridge.createSession();
   await session.warmUp();
 
-  var types = [];
   for await (var event of session.send('Was ist ein FormGadget?', 'fast')) {
-    types.push(event.type);
+    result.types.push(event.type);
+    result.events.push(event);
   }
-
-  assert.deepEqual(types, ['chunk', 'done']);
   await session.destroy();
-});
+  return result;
+}
 
-async function* createReconnectEvents() {
-  yield { type: 'error', message: 'Reconnecting... 1/5' };
-  yield { type: 'item.completed', item: { type: 'agent_message', text: 'Antwort' } };
-  yield { type: 'turn.completed' };
+async function* createEvents(events) {
+  for (var eventIndex = 0; eventIndex < events.length; eventIndex++) {
+    yield events[eventIndex];
+  }
 }
 
 async function* createAnswerEvents() {
