@@ -200,7 +200,7 @@ docker inspect --format='{{.State.Health.Status}}' docsvault   # Health Status
 ```bash
 docker exec -it docsvault codex login --device-auth        # Einloggen / Token erneuern
 docker exec docsvault codex login status                    # Auth-Status prüfen
-docker exec docsvault codex mcp list                       # MCP-Server prüfen
+docker logs docsvault 2>&1 | grep "tool-calls"             # Tool Aufrufe pro Frage prüfen
 ```
 
 ### Bug Reports auslesen

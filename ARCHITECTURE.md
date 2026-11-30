@@ -41,7 +41,7 @@ server.js (Express + ws)
 codex-bridge.js
     | thread.runStreamed()
     v
-MCP Streamable HTTP (http://127.0.0.1:3000/mcp, derselbe Prozess)
+MCP Streamable HTTP (/mcp auf PORT, derselbe Prozess)
     |
     v
 src/tools/ (search, read, list, overview, status)
@@ -98,11 +98,20 @@ Kein Reconnect, kein Session Persist. Jeder Page Load ist eine frische Session.
 ## MCP Integration
 
 Die Tools liegen in `src/tools/` und sind über diese Schnittstellen erreichbar:
-1. **MCP für den Web Chat**: Die Codex Bridge nutzt die MCP Konfiguration der CLI. Das Docker Entrypoint Script trägt dort den `/mcp` Endpunkt desselben Servers ein, mit `required = true`. Ein eigener stdio Server pro Frage würde den Index jedes Mal neu bauen und das Startfenster von Codex verpassen. Die Frage liefe dann ohne Doku Tools.
+1. **MCP Streamable HTTP** (`/mcp`): Hauptweg für externe MCP Clients (Codex CLI, Claude Code) und für den Web Chat.
 2. **MCP stdio** (`src/mcp-stdio.js`): Für lokal gestartete MCP Clients ohne laufenden HTTP Server.
-3. **MCP SSE** (`/sse` + `/messages`): Für externe MCP Clients (Claude Code, Gemini CLI, VS Code Copilot)
-4. **REST API** (`/api/*`): Für simple HTTP Clients
-5. **MCP Streamable HTTP** (`/mcp`): Alternatives MCP Transportprotokoll
+3. **MCP SSE** (`/sse` + `/messages`): Legacy Transport für Clients ohne Streamable HTTP (Gemini CLI, ältere Clients).
+4. **REST API** (`/api/*`): Für simple HTTP Clients.
+
+### MCP im Web Chat
+
+Das Codex SDK startet für jede Frage einen neuen `codex exec` Prozess. Die Bridge gibt jedem Prozess per SDK Option `config` den MCP Server `docsvault_chat` mit: `http://127.0.0.1:<PORT>/mcp`, `required = true` und bei gesetztem `API_TOKEN` zusätzlich `bearer_token_env_var = "API_TOKEN"`. Die Konfiguration hängt damit am Prozess, nicht an der `config.toml` im geteilten Codex Volume.
+
+Gründe für diesen Weg:
+- Der Index liegt im Server schon im Speicher. Ein eigener stdio Server pro Frage hat ihn jedes Mal neu gebaut, gemessen rund 10 Sekunden und 100 MB pro Codex Prozess.
+- `required = true` lässt eine Frage scheitern, wenn der Server nicht erreichbar ist. Sonst antwortet das Modell ohne Doku Tools. Beim Warm-up zeigt die Startseite dann eine Fehlermeldung.
+
+Das Docker Entrypoint Script entfernt beim Start einen alten `[mcp_servers.docsvault]` Block aus `config.toml`. Ein solcher stdio Block aus älteren Versionen würde sonst parallel als zweiter, langsamer Server laufen.
 
 | Tool | Zweck |
 |---|---|
