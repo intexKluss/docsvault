@@ -1,6 +1,6 @@
-import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { createMcpServer } from './mcp-handler.js';
 import { loadVaultRegistry } from './vault-registry.js';
 
@@ -8,14 +8,13 @@ var MODULE_PATH = fileURLToPath(import.meta.url);
 var VAULTS_ROOT = process.env.VAULTS_ROOT || resolve(dirname(MODULE_PATH), '..', 'vaults');
 
 export async function startMcpStdio(options = {}) {
-  var vaultsRoot = options.vaultsRoot || VAULTS_ROOT;
   var loadRegistry = options.loadVaultRegistry || loadVaultRegistry;
   var createServer = options.createMcpServer || createMcpServer;
   var Transport = options.StdioServerTransport || StdioServerTransport;
 
-  var vaultRegistry = loadRegistry(vaultsRoot);
+  var vaultRegistry = loadRegistry(VAULTS_ROOT);
   if (vaultRegistry.length === 0) {
-    console.error(`[mcp-stdio] WARNING: no vaults found under ${vaultsRoot}`);
+    console.error(`[mcp-stdio] WARNING: no vaults found under ${VAULTS_ROOT}`);
   }
 
   var server = createServer(vaultRegistry);

@@ -24,12 +24,12 @@ function extractToken(req) {
     }
   }
 
-  // EventSource kann keine header setzen, darum auch ?token=
+  // EventSource cannot set headers, so ?token= is accepted too
   if (req.query && typeof req.query.token === 'string') {
     return req.query.token;
   }
 
-  // ws-upgrade-requests haben kein req.query
+  // ws upgrade requests have no req.query
   var queryStart = req.url.indexOf('?');
   if (queryStart === -1) {
     return null;
@@ -38,7 +38,7 @@ function extractToken(req) {
   return new URLSearchParams(req.url.slice(queryStart + 1)).get('token');
 }
 
-// konstante laufzeit gegen timing-angriffe
+// constant time against timing attacks
 function tokensMatch(presentedToken, expectedToken) {
   if (!presentedToken || presentedToken.length !== expectedToken.length) {
     return false;

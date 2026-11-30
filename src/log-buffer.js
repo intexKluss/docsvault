@@ -1,4 +1,5 @@
 var MAX_ENTRIES = 500;
+var MAX_MESSAGE_LENGTH = 2000;
 
 var logEntries = [];
 
@@ -13,7 +14,7 @@ export function installLogCapture() {
   console.__captured = true;
 }
 
-export function recentLogs(count = 150, sessionId = null) {
+export function recentLogs(count, sessionId) {
   if (!sessionId) {
     return logEntries.slice(-count);
   }
@@ -30,7 +31,7 @@ export function recentLogs(count = 150, sessionId = null) {
 
 function captureConsoleLevel(level) {
   var originalWrite = console[level].bind(console);
-  console[level] = (...args) => {
+  console[level] = function (...args) {
     record(level, args);
     originalWrite(...args);
   };
@@ -45,7 +46,7 @@ function record(level, args) {
     message += formatLogArg(args[argIndex]);
   }
 
-  logEntries.push({ ts: new Date().toISOString(), level, msg: message.slice(0, 2000) });
+  logEntries.push({ ts: new Date().toISOString(), level, msg: message.slice(0, MAX_MESSAGE_LENGTH) });
   if (logEntries.length > MAX_ENTRIES) {
     logEntries.shift();
   }
