@@ -58,7 +58,13 @@ describe('mcp-stdio startup', () => {
       var tools = await client.listTools();
       var result = await client.callTool({ name: 'docs_search', arguments: { query: 'FormGadget' } });
 
-      assert.ok(tools.tools.some(function (tool) { return tool.name === 'docs_search'; }));
+      var hasSearchTool = false;
+      for (var toolIndex = 0; toolIndex < tools.tools.length; toolIndex++) {
+        if (tools.tools[toolIndex].name === 'docs_search') {
+          hasSearchTool = true;
+        }
+      }
+      assert.ok(hasSearchTool);
       assert.match(result.content[0].text, /forms/);
     } finally {
       await client.close();
