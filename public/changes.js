@@ -20,6 +20,7 @@ var detail = document.getElementById('detail');
 var themeButton = document.getElementById('btn-theme');
 var token = readToken();
 var currentPrefix = '';
+var entriesRequestId = 0;
 var currentEntry = null;
 var filterText = '';
 
@@ -155,11 +156,13 @@ function createVaultSegment(vault) {
 
 function loadEntries(prefix) {
   currentPrefix = prefix;
+  entriesRequestId++;
+  var requestId = entriesRequestId;
   clear(entryList);
   clear(detail);
 
   apiGet('/api/' + prefix + '/changes').then(function (historyResponse) {
-    if (!historyResponse) {
+    if (!historyResponse || requestId !== entriesRequestId) {
       return;
     }
 
