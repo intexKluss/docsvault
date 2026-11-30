@@ -94,6 +94,30 @@ describe('change tracker', function () {
     assert.notEqual(firstEntry.id, secondEntry.id);
   });
 
+  it('derives the entry id from the same moment as the timestamp', function (testContext) {
+    trackVaultChanges(vault, dataDir);
+    writeVaultFile('intro/a.md', 'changed');
+
+    var RealDate = Date;
+    var moments = [RealDate.parse('2026-01-01T00:00:00.999Z'), RealDate.parse('2026-01-01T00:00:01.000Z')];
+    var momentIndex = 0;
+    class SteppingDate extends RealDate {
+      constructor(...args) {
+        if (args.length > 0) {
+          super(...args);
+          return;
+        }
+
+        super(moments[Math.min(momentIndex, moments.length - 1)]);
+        momentIndex++;
+      }
+    }
+    testContext.mock.method(globalThis, 'Date', SteppingDate);
+
+    var entry = trackVaultChanges(vault, dataDir);
+    assert.equal(entry.id, entry.at.replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z'));
+  });
+
   it('serves only ids that exist in the history', function () {
     trackVaultChanges(vault, dataDir);
     assert.equal(readChangeEntry(dataDir, 'docs', '../../history'), null);

@@ -55,7 +55,8 @@ export function trackVaultChanges(vault, dataDir) {
   }
 
   var history = readHistory(stateDir);
-  var entry = { id: createEntryId(history), at: new Date().toISOString(), added, removed, changed };
+  var at = new Date().toISOString();
+  var entry = { id: createEntryId(history, at), at, added, removed, changed };
 
   // history before snapshot: a crash in between records the change twice instead of losing it
   writeJson(getDiffPath(stateDir, entry.id), diffs);
@@ -133,8 +134,8 @@ function readJson(path, fallback) {
   }
 }
 
-function createEntryId(history) {
-  var baseId = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
+function createEntryId(history, at) {
+  var baseId = at.replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
   var takenIds = new Set();
   for (var entryIndex = 0; entryIndex < history.length; entryIndex++) {
     takenIds.add(history[entryIndex].id);
