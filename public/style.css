@@ -32,7 +32,7 @@
   --shadow: rgba(0, 0, 0, 0.4);
 }
 
-:root[data-theme="light"] {
+:root[data-theme='light'] {
   --bg: #ffffff;
   --bg-elevated: #f5f5f5;
   --bg-hover: #e8e8e8;
@@ -62,14 +62,20 @@
 
 html, body {
   height: 100%;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   background: var(--bg);
   color: var(--text);
   -webkit-font-smoothing: antialiased;
 }
 
-a { color: var(--text-link); text-decoration: none; }
-a:hover { text-decoration: underline; }
+a {
+  color: var(--text-link);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
 
 button {
   font-family: inherit;
@@ -78,8 +84,6 @@ button {
   background: none;
   color: inherit;
 }
-
-/* theme toggle on landing */
 
 .theme-toggle-floating {
   position: absolute;
@@ -106,8 +110,6 @@ button {
   height: 18px;
 }
 
-/* landing */
-
 #landing {
   position: relative;
   display: flex;
@@ -128,8 +130,6 @@ button {
   margin-bottom: 28px;
 }
 
-/* landing header (top bar: selector + theme) */
-
 .landing-header {
   position: absolute;
   top: 0;
@@ -142,8 +142,6 @@ button {
   gap: 12px;
   z-index: 2;
 }
-
-/* vault selector (landing, segmented) */
 
 .vault-selector {
   display: inline-flex;
@@ -166,9 +164,6 @@ button {
   font-size: 13px;
   font-weight: 500;
   color: var(--text-muted);
-  cursor: pointer;
-  background: transparent;
-  border: none;
   white-space: nowrap;
   transition: background 0.15s, color 0.15s;
 }
@@ -191,8 +186,6 @@ button {
 .vault-segment[disabled]:hover {
   color: var(--text-muted);
 }
-
-/* vault badge (chat header) */
 
 .vault-badge {
   display: inline-flex;
@@ -256,8 +249,6 @@ button {
   text-decoration: none;
 }
 
-/* session status */
-
 .session-status {
   display: flex;
   align-items: center;
@@ -284,10 +275,7 @@ button {
   color: var(--accent);
 }
 
-.session-status.ready svg {
-  color: var(--green);
-}
-
+.session-status.ready svg,
 .session-status.ready span {
   color: var(--green);
 }
@@ -295,8 +283,6 @@ button {
 .session-status.error span {
   color: var(--red);
 }
-
-/* input area (shared) */
 
 .input-area {
   width: 100%;
@@ -327,7 +313,6 @@ button {
   background: linear-gradient(to bottom, transparent, var(--bg));
 }
 
-/* scroll-to-bottom button */
 .scroll-to-bottom {
   position: fixed;
   bottom: 130px;
@@ -342,7 +327,6 @@ button {
   display: flex;
   align-items: center;
   justify-content: center;
-  cursor: pointer;
   z-index: 10;
   transition: opacity 0.2s, transform 0.2s;
   box-shadow: 0 2px 8px var(--shadow);
@@ -364,8 +348,6 @@ button {
   transform: translateX(-50%) translateY(8px);
 }
 
-/* burn-rate: restliches KI-Kontingent überm input. kurze bar links, fill-breite
-   = rest, farbe blau (viel) -> amber -> rot (wenig, ab ~30%). farbe setzt JS. */
 .burn-rate {
   display: inline-flex;
   align-items: center;
@@ -373,11 +355,13 @@ button {
   margin: 0 6px 8px;
   font-size: 11px;
   color: var(--text-muted);
-  font-family: var(--font-mono, monospace);
+  font-family: monospace;
   transition: opacity 0.3s;
 }
 
-.burn-rate.hidden { display: none; }
+.burn-rate.hidden {
+  display: none;
+}
 
 .burn-rate-track {
   width: 80px;
@@ -438,14 +422,12 @@ button {
   margin-top: 6px;
 }
 
-/* inline hint bei zu langer nachricht */
 .length-hint {
   margin-top: 6px;
   font-size: 12px;
   color: var(--red);
 }
 
-/* speed toggle */
 .speed-toggle {
   display: flex;
   align-items: center;
@@ -467,11 +449,10 @@ button {
   height: 14px;
 }
 
-.speed-toggle[data-mode="thorough"] {
+.speed-toggle[data-mode='thorough'] {
   color: var(--accent);
 }
 
-/* send button */
 .send-btn {
   width: 34px;
   height: 34px;
@@ -497,20 +478,27 @@ button {
   height: 18px;
 }
 
-/* chat layout */
+body.chat #landing {
+  display: none !important;
+}
 
-body.chat #landing { display: none !important; }
-body.chat #chat { display: flex !important; }
-body.landing #landing { display: flex !important; }
-body.landing #chat { display: none !important; }
+body.chat #chat {
+  display: flex !important;
+}
+
+body.landing #landing {
+  display: flex !important;
+}
+
+body.landing #chat {
+  display: none !important;
+}
 
 #chat {
   display: none;
   flex-direction: column;
   height: 100vh;
 }
-
-/* header */
 
 #chat-header {
   display: flex;
@@ -566,8 +554,6 @@ body.landing #chat { display: none !important; }
   height: 16px;
 }
 
-/* messages */
-
 #messages {
   flex: 1;
   overflow-y: auto;
@@ -583,7 +569,6 @@ body.landing #chat { display: none !important; }
   margin: 0 auto;
 }
 
-/* user message */
 .msg-user {
   display: flex;
   justify-content: flex-end;
@@ -600,7 +585,6 @@ body.landing #chat { display: none !important; }
   word-wrap: break-word;
 }
 
-/* ai message */
 .msg-ai .msg-content {
   font-size: 15px;
   line-height: 1.7;
@@ -622,9 +606,17 @@ body.landing #chat { display: none !important; }
   color: var(--text-heading);
 }
 
-.msg-ai .msg-content h1 { font-size: 20px; }
-.msg-ai .msg-content h2 { font-size: 17px; }
-.msg-ai .msg-content h3 { font-size: 15px; }
+.msg-ai .msg-content h1 {
+  font-size: 20px;
+}
+
+.msg-ai .msg-content h2 {
+  font-size: 17px;
+}
+
+.msg-ai .msg-content h3 {
+  font-size: 15px;
+}
 
 .msg-ai .msg-content ul,
 .msg-ai .msg-content ol {
@@ -641,7 +633,7 @@ body.landing #chat { display: none !important; }
   padding: 2px 6px;
   border-radius: 4px;
   font-size: 13px;
-  font-family: "SF Mono", "Fira Code", "Fira Mono", Menlo, Consolas, monospace;
+  font-family: 'SF Mono', 'Fira Code', 'Fira Mono', Menlo, Consolas, monospace;
 }
 
 .msg-ai .msg-content pre {
@@ -652,7 +644,13 @@ body.landing #chat { display: none !important; }
   overflow-x: auto;
 }
 
-/* copy-button sitzt direkt unter dem codeblock, rechtsbündig */
+.msg-ai .msg-content pre code {
+  background: none;
+  padding: 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
 .code-copy-btn {
   display: flex;
   align-items: center;
@@ -660,14 +658,12 @@ body.landing #chat { display: none !important; }
   width: fit-content;
   margin: 0 0 14px auto;
   padding: 5px 10px;
-  font-family: inherit;
   font-size: 11px;
   line-height: 1;
   color: var(--text-muted);
   background: var(--bg-hover);
   border: 1px solid var(--border);
   border-radius: 6px;
-  cursor: pointer;
   transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
 }
 
@@ -686,13 +682,6 @@ body.landing #chat { display: none !important; }
   width: 13px;
   height: 13px;
   flex-shrink: 0;
-}
-
-.msg-ai .msg-content pre code {
-  background: none;
-  padding: 0;
-  font-size: 13px;
-  line-height: 1.5;
 }
 
 .msg-ai .msg-content a {
@@ -724,8 +713,6 @@ body.landing #chat { display: none !important; }
   background: var(--bg-elevated);
   font-weight: 600;
 }
-
-/* tool block */
 
 .tool-block {
   margin-bottom: 8px;
@@ -823,11 +810,14 @@ body.landing #chat { display: none !important; }
 }
 
 @keyframes spin {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
-/* denkt-indikator: sofort beim senden sichtbar, bis der erste chunk/tool-call kommt */
 .thinking-indicator {
   display: flex;
   align-items: center;
@@ -850,15 +840,24 @@ body.landing #chat { display: none !important; }
   animation: thinking-bounce 1.4s ease-in-out infinite;
 }
 
-.thinking-dots span:nth-child(2) { animation-delay: 0.2s; }
-.thinking-dots span:nth-child(3) { animation-delay: 0.4s; }
-
-@keyframes thinking-bounce {
-  0%, 60%, 100% { opacity: 0.35; transform: translateY(0); }
-  30% { opacity: 1; transform: translateY(-4px); }
+.thinking-dots span:nth-child(2) {
+  animation-delay: 0.2s;
 }
 
-/* overlay */
+.thinking-dots span:nth-child(3) {
+  animation-delay: 0.4s;
+}
+
+@keyframes thinking-bounce {
+  0%, 60%, 100% {
+    opacity: 0.35;
+    transform: translateY(0);
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-4px);
+  }
+}
 
 .overlay {
   position: fixed;
@@ -914,7 +913,6 @@ body.landing #chat { display: none !important; }
   border-color: #555;
 }
 
-/* fehler im bug-report-overlay */
 .overlay-error {
   margin-top: 12px;
   font-size: 13px;
@@ -929,15 +927,13 @@ body.landing #chat { display: none !important; }
   color: var(--green);
 }
 
-/* kleine antwortzeit unter der ai-antwort */
 .msg-meta {
   font-size: 11px;
   color: var(--text-faint);
   margin-top: 6px;
-  font-family: var(--font-mono, monospace);
+  font-family: monospace;
 }
 
-/* kontingent-/rate-limit-banner: deutlich amber, klar abgesetzt vom roten fehler */
 .msg-limit {
   display: flex;
   align-items: flex-start;
@@ -993,15 +989,10 @@ body.landing #chat { display: none !important; }
   cursor: default;
 }
 
-.send-btn.stop-btn {
-  background: var(--red);
-}
-
+.send-btn.stop-btn,
 .send-btn.stop-btn:hover {
   background: var(--red);
 }
-
-/* error message */
 
 .msg-error {
   font-size: 14px;
@@ -1015,18 +1006,19 @@ body.landing #chat { display: none !important; }
   padding: 8px 0;
 }
 
-/* reconnect-hinweis: neutral statt grun, dezent blinkend */
 .msg-system.reconnecting {
   color: var(--text-muted);
   animation: reconnect-pulse 1.2s ease-in-out infinite;
 }
 
 @keyframes reconnect-pulse {
-  0%, 100% { opacity: 0.5; }
-  50% { opacity: 1; }
+  0%, 100% {
+    opacity: 0.5;
+  }
+  50% {
+    opacity: 1;
+  }
 }
-
-/* scrollbar */
 
 #messages::-webkit-scrollbar {
   width: 6px;
@@ -1044,8 +1036,6 @@ body.landing #chat { display: none !important; }
 #messages::-webkit-scrollbar-thumb:hover {
   background: var(--scrollbar-hover);
 }
-
-/* responsive */
 
 @media (max-width: 600px) {
   .landing-content h1 {
