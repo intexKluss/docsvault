@@ -223,6 +223,8 @@ Weitere Clients stehen in [INSTALL-DEVELOPER.md](INSTALL-DEVELOPER.md).
 | `MAX_MESSAGE_LENGTH` | `2000` | Max Zeichen pro Chat Nachricht |
 | `API_TOKEN` | kein | Wenn gesetzt: erzwingt Bearer Token Auth auf `/api`, `/sse`, `/messages`, `/mcp` und dem WebSocket. Unset = offen (Default Verhalten) |
 
+Ist eine Zahl ungültig (zum Beispiel `MAX_SESSIONS=abc`), gilt der Default, und der Server schreibt eine Warnung ins Log.
+
 ## Endpoints
 
 | Pfad | Typ | Beschreibung |
@@ -240,6 +242,8 @@ Weitere Clients stehen in [INSTALL-DEVELOPER.md](INSTALL-DEVELOPER.md).
 | `/mcp` | MCP | Streamable HTTP Transport |
 
 `<prefix>` ist der `toolPrefix` aus der `_meta.json` des jeweiligen Vaults (Beispiel oben: `docs`).
+
+Eine unbekannte Section beantworten `search`, `list` und `overview` mit 400 und `Section "x" not found. Valid sections: a, b, c. Use the overview tool for subfolders.` Groß- und Kleinschreibung zählt. Query Parameter müssen einfache Strings sein, ein wiederholter Parameter wie `?section=a&section=b` gibt 400.
 
 ## Sicherheit
 

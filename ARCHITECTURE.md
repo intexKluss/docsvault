@@ -10,10 +10,16 @@ src/
   session-manager.js     Session-Lifecycle, Rate Limiting, Validierung
   codex-bridge.js        Bridge zu OpenAI Codex SDK (@openai/codex-sdk)
   codex-model.js         Account und verfügbare Modelle über Codex app-server prüfen
+  codex-usage.js         KI-Kontingent aus den Codex Rollouts lesen
   api-routes.js          REST API für externe MCP-Clients
   mcp-handler.js         MCP SSE + Streamable HTTP Endpoints (createMcpServer, version 0.2.0)
   mcp-stdio.js           MCP stdio-Transport (lokaler Start ohne HTTP-Server, z.B. für CLI-Clients)
-  vault-registry.js      Vault-Discovery, _meta.json, toolPrefix, describeVaults()
+  vault-registry.js      Vault-Discovery, _meta.json, toolPrefix, describeVaults(), walkMarkdownTree()
+  change-tracker.js      Änderungshistorie der Vaults (Snapshot, Diffs, History in DATA_DIR)
+  line-diff.js           Zeilen-Diff und Hunks für die Änderungsansicht
+  auth.js                Optionale Token Auth (API_TOKEN)
+  env.js                 Integer Env Variablen mit Fallback
+  log-buffer.js          Letzte Logzeilen für Bug Reports
   system-prompt.js       System-Prompt mit Safety- + Behavior-Rules
   tools/                 Internalisierte Tool-Handler (vault, search, read, list, overview, status)
   tools/search-index.js  BM25-Index auf Abschnittsebene (MiniSearch), Tokenizer + Umlaut-Folding
@@ -21,6 +27,7 @@ src/
 public/
   index.html             Landing + Chat UI
   app.js                 WebSocket Client, UI-Logik, Typewriter, Tool-Anzeige
+  changes.html/.js/.css  Änderungsansicht der Vaults
   style.css              Dark Mode Styling
   logo.png               Intex Logo
   help/                  Installationshilfe
@@ -136,7 +143,7 @@ Gerankt wird in zwei Stufen:
 1. **Abschnitt**: BM25 Score, gewichtet mit der IDF Masse die dieser Abschnitt selbst abdeckt, plus Boost wenn die Überschrift komplett aus Query Tokens besteht (`## hasInvoicePlugin`).
 2. **Datei**: bester Abschnitt mal der quadrierten IDF Abdeckung der ganzen Datei. Damit schlägt eine Datei die den seltenen Token trifft eine Datei die nur häufige Tokens oft trifft.
 
-Die Registry sortiert Vaults nach `toolPrefix`. Der HTTP Startup baut deren Indizes anschließend nacheinander mit `warmSearchIndex()` auf, bevor die Bridge verbunden wird. Damit hängt die erste Suche im Web Chat nicht von einem Lazy Aufbau ab. Der stdio Startup verbindet sich sofort und überlässt den Aufbau der ersten Suche, damit der Handshake nicht vom Indexaufbau abhängt. Der Cache invalidiert über mtime und Größe von `_manifest.json`. Ohne Manifest verwendet er eine rekursive Änderungskennung aus Pfad, mtime und Größe aller Markdown Dateien. Diese teure Prüfung läuft höchstens einmal pro Sekunde; Änderungen in manifestlosen Vaults werden daher mit maximal einer Sekunde Verzögerung erkannt. Ein gemessener Vault mit etwa 1800 Seiten benötigt ungefähr 2 bis 8 Sekunden und 100 MB Heap.
+Die Registry sortiert Vaults nach `toolPrefix`. Der HTTP Startup baut deren Indizes anschließend nacheinander mit `warmSearchIndex()` auf, bevor die Bridge verbunden wird. Damit hängt die erste Suche im Web Chat nicht von einem Lazy Aufbau ab. Der stdio Startup verbindet sich sofort und überlässt den Aufbau der ersten Suche, damit der Handshake nicht vom Indexaufbau abhängt. Als Seite zählt überall dasselbe: Dateien mit kleiner Endung `.md`, ohne übersprungene Ordner (`isSkippedDir`) und ohne Symlinks. Registry, Suchindex, Titel Cache, `list` und Change Tracker nutzen dafür denselben `walkMarkdownTree` aus `vault-registry.js`. Der Cache invalidiert über mtime und Größe von `_manifest.json`. Ohne Manifest verwendet er eine rekursive Änderungskennung aus Pfad, mtime und Größe aller Markdown Dateien. Diese teure Prüfung läuft höchstens einmal pro Sekunde; Änderungen in manifestlosen Vaults werden daher mit maximal einer Sekunde Verzögerung erkannt. Ein gemessener Vault mit etwa 1800 Seiten benötigt ungefähr 2 bis 8 Sekunden und 100 MB Heap.
 
 ### Antwortbudgets und REST Kompatibilität
 
@@ -171,6 +178,8 @@ Codex Bridge: nutzt MCP über die Codex CLI Config.
 | `API_RATE_LIMIT_PER_MIN` | `60` | Max REST API Requests pro Minute/IP |
 | `API_TOKEN` | kein | Wenn gesetzt: erzwingt Bearer Token Auth (`Authorization: Bearer <TOKEN>`) auf `/api`, `/sse`, `/messages`, `/mcp` und dem WebSocket. Unset = offen (Default) |
 
+Ist eine Zahl ungültig (zum Beispiel `MAX_SESSIONS=abc`), gilt der Default, und der Server schreibt eine Warnung ins Log.
+
 ## Frontend (app.js)
 
 ### Features
@@ -193,11 +202,11 @@ Codex Bridge: nutzt MCP über die Codex CLI Config.
 - **Prompt Injection**: System Prompt mit strikten Regeln, Social Engineering Abwehr
 - **Tool Zugriff**: Der System Prompt beschränkt die Recherche auf die Vault Tools. Die Codex Sandbox ist `read-only`, Web Search ist deaktiviert; Built in Tools sind damit nicht pauschal gesperrt.
 - **Rate Limiting**: IP basiert, proxy aware via `trust proxy` (WebSocket + REST)
-- **WebSocket**: Origin Validierung, 16KB Payload Limit, Heartbeat
+- **WebSocket**: Origin Validierung, 16KB Payload Limit, Heartbeat. Nachrichten, die kein Objekt mit String `type` sind, bekommen `Ungültiges JSON` zurück, ein Fehler bei einer Nachricht stoppt weder die Warteschlange noch den Prozess
 - **XSS**: DOMPurify auf allen Markdown Outputs, `CSS.escape` in Selektoren
 - **Error Filtering**: generische Messages an den Client, keine Internals
 - **Bug Reports**: JSONL append only (keine Race Condition), chatContext sanitized
-- **Auth (opt in)**: `API_TOKEN` schaltet Bearer Token Auth auf `/api`, `/sse`, `/messages`, `/mcp` und dem WebSocket frei. Ohne `API_TOKEN` sind diese Endpoints offen.
+- **Auth (opt in)**: `API_TOKEN` schaltet Bearer Token Auth auf `/api`, `/sse`, `/messages`, `/mcp` und dem WebSocket frei. Ohne `API_TOKEN` sind diese Endpoints offen. Der Token Vergleich läuft über SHA-256 Hashes in konstanter Zeit, auch bei unterschiedlicher Länge.
 
 > **Wichtig, mach dir keine Illusionen:** Die Origin Validierung schützt **nur den WebSocket**. REST (`/api`) und MCP (`/sse`, `/messages`, `/mcp`) haben **keinen Origin Check** und ohne gesetztes `API_TOKEN` auch **keine Auth**. Wer den Port erreicht, kann den Vault lesen. Rate Limiting bremst Missbrauch, ist aber keine Zugriffskontrolle. Für öffentliche Deployments also `API_TOKEN` setzen oder den Port hinter Reverse Proxy / VPN dichtmachen.
 
