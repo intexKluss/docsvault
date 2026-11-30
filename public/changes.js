@@ -46,23 +46,7 @@ themeButton.addEventListener('click', function () {
   updateThemeButton();
 });
 updateThemeButton();
-
-apiGet('/api/vaults').then(function (vaultResponse) {
-  if (!vaultResponse) {
-    return;
-  }
-
-  if (vaultResponse.vaults.length === 0) {
-    showState(detail, 'alert', 'Keine Vaults', 'Der Server hat keine Vaults geladen.');
-    return;
-  }
-
-  for (var vaultIndex = 0; vaultIndex < vaultResponse.vaults.length; vaultIndex++) {
-    vaultSelector.appendChild(createVaultSegment(vaultResponse.vaults[vaultIndex]));
-  }
-  vaultSelector.classList.remove('hidden');
-  vaultSelector.firstChild.click();
-});
+loadVaults();
 
 function readToken() {
   try {
@@ -82,6 +66,26 @@ function updateThemeButton() {
 
   themeButton.appendChild(createIcon('sun'));
   themeButton.title = 'Light Mode';
+}
+
+function loadVaults() {
+  apiGet('/api/vaults').then(function (vaultResponse) {
+    if (!vaultResponse) {
+      return;
+    }
+
+    if (vaultResponse.vaults.length === 0) {
+      showState(detail, 'alert', 'Keine Vaults', 'Der Server hat keine Vaults geladen.');
+      return;
+    }
+
+    clear(vaultSelector);
+    for (var vaultIndex = 0; vaultIndex < vaultResponse.vaults.length; vaultIndex++) {
+      vaultSelector.appendChild(createVaultSegment(vaultResponse.vaults[vaultIndex]));
+    }
+    vaultSelector.classList.remove('hidden');
+    vaultSelector.firstChild.click();
+  });
 }
 
 function apiGet(url) {
@@ -121,11 +125,12 @@ function askForToken() {
 
   var button = createText('button', 'Weiter');
   button.addEventListener('click', function () {
+    token = input.value.trim();
     try {
-      sessionStorage.setItem('docsvaultToken', input.value.trim());
+      sessionStorage.setItem('docsvaultToken', token);
     } catch {
     }
-    window.location.reload();
+    loadVaults();
   });
   box.appendChild(button);
   detail.firstChild.appendChild(box);
