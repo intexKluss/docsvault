@@ -30,7 +30,7 @@ export function diffLines(oldText, newText) {
 }
 
 export function buildHunks(ops, maxLines) {
-  var result = { lines: [], additions: 0, deletions: 0, truncated: false };
+  var hunks = { lines: [], additions: 0, deletions: 0, truncated: false };
   var changedIndexes = [];
   var oldNumbers = [];
   var newNumbers = [];
@@ -49,10 +49,10 @@ export function buildHunks(ops, maxLines) {
 
     changedIndexes.push(opIndex);
     if (type === '+') {
-      result.additions++;
+      hunks.additions++;
       newNumber++;
     } else {
-      result.deletions++;
+      hunks.deletions++;
       oldNumber++;
     }
   }
@@ -67,18 +67,18 @@ export function buildHunks(ops, maxLines) {
       changeIndex++;
     }
 
-    if (result.lines.length + (hunkEnd - hunkStart + 2) > maxLines) {
-      result.truncated = true;
-      return result;
+    if (hunks.lines.length + (hunkEnd - hunkStart + 2) > maxLines) {
+      hunks.truncated = true;
+      return hunks;
     }
 
-    result.lines.push(`@@ -${oldNumbers[hunkStart]} +${newNumbers[hunkStart]} @@`);
+    hunks.lines.push(`@@ -${oldNumbers[hunkStart]} +${newNumbers[hunkStart]} @@`);
     for (var hunkIndex = hunkStart; hunkIndex <= hunkEnd; hunkIndex++) {
-      result.lines.push(ops[hunkIndex].type + ops[hunkIndex].line);
+      hunks.lines.push(ops[hunkIndex].type + ops[hunkIndex].line);
     }
   }
 
-  return result;
+  return hunks;
 }
 
 function splitLines(text) {
@@ -90,43 +90,35 @@ function splitLines(text) {
 }
 
 function appendMiddleDiff(oldLines, newLines, ops) {
-  if (oldLines.length * newLines.length > MAX_DIFF_CELLS) {
-    for (var removedIndex = 0; removedIndex < oldLines.length; removedIndex++) {
-      ops.push({ type: '-', line: oldLines[removedIndex] });
-    }
-    for (var addedIndex = 0; addedIndex < newLines.length; addedIndex++) {
-      ops.push({ type: '+', line: newLines[addedIndex] });
-    }
-    return;
-  }
-
-  var rowWidth = newLines.length + 1;
-  var commonLengths = new Uint32Array((oldLines.length + 1) * rowWidth);
-  for (var oldRow = oldLines.length - 1; oldRow >= 0; oldRow--) {
-    for (var newColumn = newLines.length - 1; newColumn >= 0; newColumn--) {
-      var tableCell = oldRow * rowWidth + newColumn;
-      if (oldLines[oldRow] === newLines[newColumn]) {
-        commonLengths[tableCell] = commonLengths[tableCell + rowWidth + 1] + 1;
-      } else {
-        commonLengths[tableCell] = Math.max(commonLengths[tableCell + rowWidth], commonLengths[tableCell + 1]);
-      }
-    }
-  }
-
   var oldIndex = 0;
   var newIndex = 0;
-  while (oldIndex < oldLines.length && newIndex < newLines.length) {
-    var currentCell = oldIndex * rowWidth + newIndex;
-    if (oldLines[oldIndex] === newLines[newIndex]) {
-      ops.push({ type: ' ', line: oldLines[oldIndex] });
-      oldIndex++;
-      newIndex++;
-    } else if (commonLengths[currentCell + rowWidth] >= commonLengths[currentCell + 1]) {
-      ops.push({ type: '-', line: oldLines[oldIndex] });
-      oldIndex++;
-    } else {
-      ops.push({ type: '+', line: newLines[newIndex] });
-      newIndex++;
+  if (oldLines.length * newLines.length <= MAX_DIFF_CELLS) {
+    var rowWidth = newLines.length + 1;
+    var commonLengths = new Uint32Array((oldLines.length + 1) * rowWidth);
+    for (var oldRow = oldLines.length - 1; oldRow >= 0; oldRow--) {
+      for (var newColumn = newLines.length - 1; newColumn >= 0; newColumn--) {
+        var tableCell = oldRow * rowWidth + newColumn;
+        if (oldLines[oldRow] === newLines[newColumn]) {
+          commonLengths[tableCell] = commonLengths[tableCell + rowWidth + 1] + 1;
+        } else {
+          commonLengths[tableCell] = Math.max(commonLengths[tableCell + rowWidth], commonLengths[tableCell + 1]);
+        }
+      }
+    }
+
+    while (oldIndex < oldLines.length && newIndex < newLines.length) {
+      var currentCell = oldIndex * rowWidth + newIndex;
+      if (oldLines[oldIndex] === newLines[newIndex]) {
+        ops.push({ type: ' ', line: oldLines[oldIndex] });
+        oldIndex++;
+        newIndex++;
+      } else if (commonLengths[currentCell + rowWidth] >= commonLengths[currentCell + 1]) {
+        ops.push({ type: '-', line: oldLines[oldIndex] });
+        oldIndex++;
+      } else {
+        ops.push({ type: '+', line: newLines[newIndex] });
+        newIndex++;
+      }
     }
   }
 

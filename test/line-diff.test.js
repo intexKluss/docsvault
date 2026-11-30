@@ -2,34 +2,31 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { diffLines, buildHunks } from '../src/line-diff.js';
 
-describe('diffLines', () => {
-  it('marks only the changed line', () => {
+describe('diffLines', function () {
+  it('marks only the changed line', function () {
     assert.deepEqual(formatOps(diffLines('a\nb\nc', 'a\nB\nc')), [' a', '-b', '+B', ' c']);
   });
 
-  it('handles insertions and deletions in the middle', () => {
+  it('handles insertions and deletions in the middle', function () {
     assert.deepEqual(formatOps(diffLines('a\nb\nc\nd', 'a\nc\nx\nd')), [' a', '-b', ' c', '+x', ' d']);
   });
 
-  it('treats an empty old text as pure additions', () => {
+  it('treats an empty old text as pure additions', function () {
     assert.deepEqual(formatOps(diffLines('', 'a\nb')), ['+a', '+b']);
   });
 
-  it('ignores CRLF versus LF', () => {
-    var ops = diffLines('a\r\nb', 'a\nb');
-    for (var opIndex = 0; opIndex < ops.length; opIndex++) {
-      assert.equal(ops[opIndex].type, ' ');
-    }
+  it('ignores CRLF versus LF', function () {
+    assert.deepEqual(formatOps(diffLines('a\r\nb', 'a\nb')), [' a', ' b']);
   });
 });
 
-describe('buildHunks', () => {
-  it('returns no lines and zero counts when nothing differs', () => {
+describe('buildHunks', function () {
+  it('returns no lines and zero counts when nothing differs', function () {
     var result = buildHunks(diffLines('a\nb', 'a\nb'), 100);
     assert.deepEqual(result, { lines: [], additions: 0, deletions: 0, truncated: false });
   });
 
-  it('counts changes and adds a hunk header with context', () => {
+  it('counts changes and adds a hunk header with context', function () {
     var oldText = 'l1\nl2\nl3\nl4\nl5\nl6\nl7\nl8';
     var newText = 'l1\nl2\nl3\nl4\nCHANGED\nl6\nl7\nl8';
     var result = buildHunks(diffLines(oldText, newText), 100);
@@ -40,7 +37,7 @@ describe('buildHunks', () => {
     assert.ok(result.lines.includes('+CHANGED'));
   });
 
-  it('splits distant changes into separate hunks', () => {
+  it('splits distant changes into separate hunks', function () {
     var oldText = 'line1';
     for (var lineNumber = 2; lineNumber <= 30; lineNumber++) {
       oldText += '\nline' + lineNumber;
@@ -57,7 +54,7 @@ describe('buildHunks', () => {
     assert.equal(headerCount, 2);
   });
 
-  it('truncates when the line budget is exceeded', () => {
+  it('truncates when the line budget is exceeded', function () {
     var oldText = 'old0';
     var newText = 'new0';
     for (var lineNumber = 1; lineNumber < 100; lineNumber++) {
