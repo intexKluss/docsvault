@@ -20,7 +20,9 @@ it('reuses the manifestless change signature during the validation interval', as
   var originalNow = Date.now;
   var rootReads = 0;
   fs.readdirSync = function (directory, options) {
-    if (resolve(directory) === resolve(VAULT_PATH)) rootReads++;
+    if (resolve(directory) === resolve(VAULT_PATH)) {
+      rootReads++;
+    }
     return originalReaddirSync(directory, options);
   };
   syncBuiltinESMExports();
