@@ -1,7 +1,8 @@
 import { describe, it, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import fs, { mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
+import { join, resolve } from 'node:path';
 import { slugify, loadVaultRegistry, getToolSuffixes, describeVaults, walkMarkdownTree } from '../src/vault-registry.js';
 import { createTempVaultsRoot } from './helpers/temp-vault.js';
 
@@ -284,6 +285,20 @@ describe('loadVaultRegistry: validation', function () {
     assert.deepEqual(listToolPrefixes(loadVaultRegistry(root)), ['real']);
   });
 
+  it('keeps a vault whose subfolder cannot be read and logs the reason', function (testContext) {
+    var { root, cleanup } = createTempVaultsRoot({
+      docs: { meta: { toolPrefix: 'docs' }, files: { 'locked/Hidden.md': '# locked', 'open/Page.md': '# open' } },
+    });
+    testContext.after(cleanup);
+    var warnings = testContext.mock.method(console, 'warn', function () {});
+
+    var registry = withUnreadableDirectory(join(root, 'docs', 'locked'), function () {
+      return loadVaultRegistry(root);
+    });
+    assert.deepEqual(listToolPrefixes(registry), ['docs']);
+    assert.match(warnings.mock.calls[0].arguments[0], /locked.*permission denied/);
+  });
+
   it('finds nested markdown (recursive check)', function () {
     var { root, cleanup } = createTempVaultsRoot({
       nested: {
@@ -362,6 +377,23 @@ describe('walkMarkdownTree', function () {
     assert.deepEqual(tree.directories, [join(vaultDir, 'a')]);
   });
 
+  it('skips an unreadable subfolder and logs the reason once', function (testContext) {
+    var { root, cleanup } = createTempVaultsRoot({
+      docs: { files: { 'a/Page.md': '# Page', 'a/locked/Hidden.md': '# Hidden' } },
+    });
+    testContext.after(cleanup);
+    var vaultDir = join(root, 'docs');
+    var warnings = testContext.mock.method(console, 'warn', function () {});
+
+    var tree = withUnreadableDirectory(join(vaultDir, 'a', 'locked'), function () {
+      walkMarkdownTree(vaultDir);
+      return walkMarkdownTree(vaultDir);
+    });
+    assert.deepEqual(tree.files, [join(vaultDir, 'a', 'Page.md')]);
+    assert.equal(warnings.mock.callCount(), 1);
+    assert.match(warnings.mock.calls[0].arguments[0], /locked.*permission denied/);
+  });
+
   it('throws read errors with the directory path', function () {
     assert.throws(function () {
       walkMarkdownTree('/absolutely/not/a/path');
@@ -405,4 +437,23 @@ function findVault(registry, toolPrefix) {
   }
 
   return undefined;
+}
+
+function withUnreadableDirectory(lockedDirectory, action) {
+  var originalReaddirSync = fs.readdirSync;
+  fs.readdirSync = function (directory, options) {
+    if (resolve(directory) === resolve(lockedDirectory)) {
+      throw new Error(`EACCES: permission denied, scandir '${directory}'`);
+    }
+
+    return originalReaddirSync(directory, options);
+  };
+  syncBuiltinESMExports();
+
+  try {
+    return action();
+  } finally {
+    fs.readdirSync = originalReaddirSync;
+    syncBuiltinESMExports();
+  }
 }

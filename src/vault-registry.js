@@ -5,6 +5,8 @@ var SKIP_DIRS = new Set(['crawl', 'node_modules', 'otris-teras', 'otris-teras-bu
 var TOOL_PREFIX_PATTERN = /^[a-z][a-z0-9_]*$/;
 var DEFAULT_TECHNICAL_SECTION = 'Scripting/TERAS API';
 
+var reportedUnreadableFolders = new Set();
+
 export function loadVaultRegistry(vaultsRoot) {
   var absoluteRoot = resolve(vaultsRoot);
   if (!existsSync(absoluteRoot)) {
@@ -56,7 +58,14 @@ export function loadVaultRegistry(vaultsRoot) {
       continue;
     }
 
-    if (!containsMarkdown(vaultDir)) {
+    try {
+      var markdownFiles = walkMarkdownTree(vaultDir).files;
+    } catch (err) {
+      console.warn(`[vault-registry] skip '${folderName}': ${err.message}`);
+      continue;
+    }
+
+    if (markdownFiles.length === 0) {
       console.warn(`[vault-registry] skip '${folderName}': no .md files found`);
       continue;
     }
@@ -114,8 +123,14 @@ export function slugify(name) {
 }
 
 export function walkMarkdownTree(rootDir) {
+  try {
+    var rootEntries = readdirSync(rootDir, { withFileTypes: true });
+  } catch (error) {
+    throw new Error(`Failed to read directory "${rootDir}": ${error.message}`);
+  }
+
   var tree = { directories: [], files: [] };
-  collectMarkdownEntries(rootDir, tree);
+  collectMarkdownEntries(rootDir, rootEntries, tree);
   return tree;
 }
 
@@ -183,21 +198,7 @@ function isOutside(relativePath) {
   return !relativePath || isAbsolute(relativePath) || relativePath === '..' || relativePath.startsWith('..' + sep);
 }
 
-function containsMarkdown(vaultDir) {
-  try {
-    return walkMarkdownTree(vaultDir).files.length > 0;
-  } catch {
-    return false;
-  }
-}
-
-function collectMarkdownEntries(directory, tree) {
-  try {
-    var entries = readdirSync(directory, { withFileTypes: true });
-  } catch (error) {
-    throw new Error(`Failed to read directory "${directory}": ${error.message}`);
-  }
-
+function collectMarkdownEntries(directory, entries, tree) {
   for (var entryIndex = 0; entryIndex < entries.length; entryIndex++) {
     var entry = entries[entryIndex];
     if (entry.isSymbolicLink()) {
@@ -205,16 +206,32 @@ function collectMarkdownEntries(directory, tree) {
     }
 
     var fullPath = join(directory, entry.name);
-    if (entry.isDirectory()) {
-      if (!isSkippedDir(entry.name)) {
-        tree.directories.push(fullPath);
-        collectMarkdownEntries(fullPath, tree);
-      }
+    if (entry.isFile() && entry.name.endsWith('.md')) {
+      tree.files.push(fullPath);
       continue;
     }
 
-    if (entry.isFile() && entry.name.endsWith('.md')) {
-      tree.files.push(fullPath);
+    if (!entry.isDirectory() || isSkippedDir(entry.name)) {
+      continue;
     }
+
+    try {
+      var folderEntries = readdirSync(fullPath, { withFileTypes: true });
+    } catch (error) {
+      reportUnreadableFolder(fullPath, error);
+      continue;
+    }
+
+    tree.directories.push(fullPath);
+    collectMarkdownEntries(fullPath, folderEntries, tree);
   }
+}
+
+function reportUnreadableFolder(folderPath, error) {
+  if (reportedUnreadableFolders.has(folderPath)) {
+    return;
+  }
+
+  reportedUnreadableFolders.add(folderPath);
+  console.warn(`[vault-registry] skip unreadable folder ${folderPath}: ${error.message}`);
 }
