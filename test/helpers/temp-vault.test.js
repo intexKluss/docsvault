@@ -6,7 +6,7 @@ import { createTempVaultsRoot } from './temp-vault.js';
 
 describe('temp-vault helper', () => {
   it('creates vaults with meta and files, cleans up after', () => {
-    const { root, cleanup } = createTempVaultsRoot({
+    var { root, cleanup } = createTempVaultsRoot({
       'otris': {
         meta: { name: 'otris', toolPrefix: 'otris' },
         files: { 'sec/a.md': '# A' },
@@ -21,9 +21,10 @@ describe('temp-vault helper', () => {
   });
 
   it('accepts raw string meta for invalid-JSON tests', () => {
-    const { root, cleanup } = createTempVaultsRoot({
+    var { root, cleanup } = createTempVaultsRoot({
       'broken': { meta: '{not valid json', files: {} },
     });
+
     assert.equal(readFileSync(join(root, 'broken', '_meta.json'), 'utf-8'), '{not valid json');
     cleanup();
   });

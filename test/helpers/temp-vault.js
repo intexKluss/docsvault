@@ -1,29 +1,26 @@
-// test/helpers/temp-vault.js
 import { mkdtempSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 
-// Erstellt ein temporäres VAULTS_ROOT mit beliebigen Vaults darin.
-// vaults: { [folderName]: { meta?: object, files?: { [relPath]: string } } }
-// Returns: { root: string, cleanup: () => void }
 export function createTempVaultsRoot(vaults = {}) {
-  const root = mkdtempSync(join(tmpdir(), 'otris-vaults-'));
+  var root = mkdtempSync(join(tmpdir(), 'otris-vaults-'));
 
-  for (const [folderName, config] of Object.entries(vaults)) {
-    const vaultDir = join(root, folderName);
+  for (var folderName in vaults) {
+    var vault = vaults[folderName];
+    var vaultDir = join(root, folderName);
     mkdirSync(vaultDir, { recursive: true });
 
-    if (config.meta !== undefined) {
-      const content = typeof config.meta === 'string'
-        ? config.meta
-        : JSON.stringify(config.meta, null, 2);
-      writeFileSync(join(vaultDir, '_meta.json'), content);
+    if (typeof vault.meta === 'string') {
+      writeFileSync(join(vaultDir, '_meta.json'), vault.meta);
+    } else if (vault.meta !== undefined) {
+      writeFileSync(join(vaultDir, '_meta.json'), JSON.stringify(vault.meta, null, 2));
     }
 
-    for (const [relPath, content] of Object.entries(config.files || {})) {
-      const full = join(vaultDir, relPath);
-      mkdirSync(join(full, '..'), { recursive: true });
-      writeFileSync(full, content);
+    var files = vault.files || {};
+    for (var relativePath in files) {
+      var filePath = join(vaultDir, relativePath);
+      mkdirSync(dirname(filePath), { recursive: true });
+      writeFileSync(filePath, files[relativePath]);
     }
   }
 

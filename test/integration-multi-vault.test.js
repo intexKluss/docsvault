@@ -6,7 +6,7 @@ import { createMcpServer } from '../src/mcp-handler.js';
 import { handleSearch } from '../src/tools/search.js';
 
 describe('Multi-vault integration', () => {
-  const { root, cleanup } = createTempVaultsRoot({
+  var { root, cleanup } = createTempVaultsRoot({
     'otris': {
       meta: { name: 'otris', toolPrefix: 'otris', description: 'otris Doku', technicalSection: 'api/technical' },
       files: {
@@ -26,60 +26,49 @@ describe('Multi-vault integration', () => {
   after(cleanup);
 
   it('loads both vaults', () => {
-    const registry = loadVaultRegistry(root);
+    var registry = loadVaultRegistry(root);
+    var toolPrefixes = [];
+    for (var vaultIndex = 0; vaultIndex < registry.length; vaultIndex++) {
+      toolPrefixes.push(registry[vaultIndex].toolPrefix);
+    }
+
     assert.equal(registry.length, 2);
-    assert.deepEqual(registry.map(v => v.toolPrefix).sort(), ['intex_regeln', 'otris']);
+    assert.deepEqual(toolPrefixes.sort(), ['intex_regeln', 'otris']);
   });
 
   it('creates each vault\'s configured tools with correct prefixes', () => {
-    const registry = loadVaultRegistry(root);
-    const server = createMcpServer(registry);
-    // uses SDK internal; may break on SDK upgrade
-    const tools = server._registeredTools || {};
+    var registry = loadVaultRegistry(root);
+    var tools = createMcpServer(registry)._registeredTools;
     var toolCount = 0;
     for (var vaultIndex = 0; vaultIndex < registry.length; vaultIndex++) {
-      toolCount += getToolSuffixes(registry[vaultIndex]).length;
-    }
-    assert.equal(Object.keys(tools).length, toolCount);
-
-    var prefixes = ['otris', 'intex_regeln'];
-    for (var prefixIndex = 0; prefixIndex < prefixes.length; prefixIndex++) {
-      var vault;
-      for (var vaultIndex = 0; vaultIndex < registry.length; vaultIndex++) {
-        if (registry[vaultIndex].toolPrefix === prefixes[prefixIndex]) vault = registry[vaultIndex];
-      }
+      var vault = registry[vaultIndex];
       var suffixes = getToolSuffixes(vault);
+      toolCount += suffixes.length;
       for (var suffixIndex = 0; suffixIndex < suffixes.length; suffixIndex++) {
-        var toolName = `${prefixes[prefixIndex]}_${suffixes[suffixIndex]}`;
+        var toolName = `${vault.toolPrefix}_${suffixes[suffixIndex]}`;
         assert.ok(tools[toolName], `missing tool ${toolName}`);
       }
     }
+
+    assert.equal(Object.keys(tools).length, toolCount);
   });
 
   it('registers technical search only for the configured vault', () => {
-    var registry = loadVaultRegistry(root);
-    var server = createMcpServer(registry);
-    var tools = server._registeredTools || {};
-
+    var tools = createMcpServer(loadVaultRegistry(root))._registeredTools;
     assert.ok(tools.otris_technical_search);
     assert.ok(!tools.intex_regeln_technical_search);
   });
 
   it('search isolates per-vault content', () => {
-    const registry = loadVaultRegistry(root);
-    const otris = registry.find(v => v.toolPrefix === 'otris');
-    const intex = registry.find(v => v.toolPrefix === 'intex_regeln');
+    var registry = loadVaultRegistry(root);
+    var vaultPaths = {};
+    for (var vaultIndex = 0; vaultIndex < registry.length; vaultIndex++) {
+      vaultPaths[registry[vaultIndex].toolPrefix] = registry[vaultIndex].path;
+    }
 
-    const otrisHits = handleSearch(otris.path, { query: 'DocFile' });
-    assert.ok(otrisHits.length > 0, 'otris should find DocFile');
-
-    const intexHits = handleSearch(intex.path, { query: 'DocFile' });
-    assert.equal(intexHits.length, 0, 'intex should NOT find DocFile');
-
-    const commitHits = handleSearch(intex.path, { query: 'commits' });
-    assert.ok(commitHits.length > 0, 'intex should find commits');
-
-    const otrisCommitHits = handleSearch(otris.path, { query: 'commits' });
-    assert.equal(otrisCommitHits.length, 0, 'otris should NOT find commits');
+    assert.ok(handleSearch(vaultPaths.otris, { query: 'DocFile' }).length > 0, 'otris should find DocFile');
+    assert.equal(handleSearch(vaultPaths.intex_regeln, { query: 'DocFile' }).length, 0, 'intex should NOT find DocFile');
+    assert.ok(handleSearch(vaultPaths.intex_regeln, { query: 'commits' }).length > 0, 'intex should find commits');
+    assert.equal(handleSearch(vaultPaths.otris, { query: 'commits' }).length, 0, 'otris should NOT find commits');
   });
 });
