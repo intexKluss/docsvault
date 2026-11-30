@@ -118,7 +118,7 @@ import { renderMarkdown } from './markdown-renderer.js';
       landingInput.placeholder = 'Keine Dokumentation verfügbar';
       if (sessionStatus) {
         cancelSessionStatusHide();
-        sessionStatus.classList.remove('loading', 'hidden', 'ready');
+        sessionStatus.classList.remove('loading', 'hidden', 'ready', 'error');
         setSessionStatus('', 'Keine Dokumentation verfügbar. Bitte den Administrator kontaktieren.');
       }
       return;
@@ -182,7 +182,7 @@ import { renderMarkdown } from './markdown-renderer.js';
     if (sessionStatus) {
       // alten hide-timer abbrechen, sonst macht er uns die fresh-loading-anzeige hidden
       cancelSessionStatusHide();
-      sessionStatus.classList.remove('hidden', 'ready');
+      sessionStatus.classList.remove('hidden', 'ready', 'error');
       sessionStatus.classList.add('loading');
       setSessionStatus(SVG_SPINNER, 'Wird auf ' + activeVault().name + ' umgestellt...');
     }
@@ -405,7 +405,7 @@ import { renderMarkdown } from './markdown-renderer.js';
     }
     if (!sessionStatus) return;
     cancelSessionStatusHide();
-    sessionStatus.classList.remove('hidden', 'ready');
+    sessionStatus.classList.remove('hidden', 'ready', 'error');
     sessionStatus.classList.add('loading');
     setSessionStatus(SVG_SPINNER, 'Verbindung wird wiederhergestellt...');
   }
@@ -441,7 +441,7 @@ import { renderMarkdown } from './markdown-renderer.js';
         sessionReady = false;
         if (sessionStatus) {
           cancelSessionStatusHide();
-          sessionStatus.classList.remove('hidden', 'ready');
+          sessionStatus.classList.remove('hidden', 'ready', 'error');
           sessionStatus.classList.add('loading');
           setSessionStatus(SVG_SPINNER, randomFrom(INIT_MESSAGES));
         }
@@ -462,7 +462,7 @@ import { renderMarkdown } from './markdown-renderer.js';
         if (sessionStatus) {
           // alten timer abbrechen (z.b. von vorherigem ready vor vault-switch)
           cancelSessionStatusHide();
-          sessionStatus.classList.remove('loading', 'hidden');
+          sessionStatus.classList.remove('loading', 'hidden', 'error');
           sessionStatus.classList.add('ready');
           setSessionStatus(SVG_CHECK, 'Bereit');
           scheduleSessionStatusHide();
@@ -526,6 +526,14 @@ import { renderMarkdown } from './markdown-renderer.js';
         if (reportPending && !reportOverlay.classList.contains('hidden')) {
           reportPending = false;
           showReportError(errMsg);
+          break;
+        }
+        if (!isChat && sessionStatus) {
+          sessionReady = false;
+          cancelSessionStatusHide();
+          sessionStatus.classList.remove('loading', 'hidden', 'ready');
+          sessionStatus.classList.add('error');
+          setSessionStatus('', errMsg);
           break;
         }
         // laufenden tool-block sauber beenden (finalizeActiveResponse), dann fehler zeigen
