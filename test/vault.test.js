@@ -12,36 +12,26 @@ import { handleRead } from '../src/tools/read.js';
 import { getCachedSearchIndex } from '../src/tools/vault-cache.js';
 import { createTempVaultsRoot } from './helpers/temp-vault.js';
 
-// fixture-vault zur laufzeit erzeugen - vault-content liegt nicht mehr im repo
-const { root, cleanup } = createTempVaultsRoot({
+var testVault = createTempVaultsRoot({
   'otris': {
     meta: { toolPrefix: 'otris' },
     files: {
       'api/DocFile.md': '---\ntitle: DocFile\nsource: https://example.com\n---\n# DocFile\n\n## Methoden\n\nEine Klasse für Dateien. Hat function upload() method.',
       'api/Interface.md': '# Interface\n\nJede Klasse hat Methoden und function-Definitionen.',
       'howtos/upload.md': '# Upload\n\nSo lädst du etwas hoch. function upload() benutzen.',
-      // CRLF + frontmatter mit title das den Suchbegriff enthält
       'api/Crlf.md': '---\r\ntitle: CrlfPage\r\nsource: https://example.com\r\n---\r\n# CrlfPage\r\n\r\nDiese Seite nutzt carriage returns überall.\r\n',
-      // crawler-code, darf NICHT als section/treffer auftauchen
       'crawl/crawler.md': '# crawler internals\n\nfunction crawl() läuft hier.',
       'otris-teras-build/output/HTML.md': '# interne TERAS Build-Datei\n\nappendHtml internals.',
-      // umlaut-doc für folding-test: Titel und Body mit echtem ü
       'api/Uebersicht.md': '---\ntitle: Übersicht\n---\n# Übersicht\n\nDiese Seite ist eine Übersicht ueber alles.',
-      // kanonische API-Klasse, soll bei "context getDocument" trotz vieler
-      // example-pages nach vorne kommen (rank-before-slice)
       'Scripting/PortalscriptAPI/classes/context.md': '---\ntitle: context\n---\n# context\n\nDie Klasse context stellt getDocument bereit.\n\n## getDocument\n\ncontext.getDocument() liefert das aktuelle Dokument.',
       'Scripting/TERAS API/Gadget API/HTML.md': '# HTML\n\nappendHtml(newHtml: string): void',
-      // frontmatter-only titleMatch: title enthält den Begriff, Body sonst nichts
       'api/FrontOnly.md': '---\ntitle: SonderBegriffXyz\n---\n# Heading One\n\nIrgendein Fließtext ohne den Begriff im Body.',
-      // Die häufigen Tokens machen den IDF-Regressionsfall realistisch.
       'examples/ex01.md': '# Example 1\n\nNutzt context irgendwo. Am Mappentyp wird die Eigenschaft gesetzt.',
       'examples/ex02.md': '# Example 2\n\nNutzt context irgendwo. Am Mappentyp wird die Eigenschaft gesetzt.',
       'examples/ex03.md': '# Example 3\n\nNutzt context irgendwo. Am Mappentyp wird die Eigenschaft gesetzt.',
       'examples/ex04.md': '# Example 4\n\nNutzt context irgendwo. Am Mappentyp wird die Eigenschaft gesetzt.',
       'examples/ex05.md': '# Example 5\n\nNutzt context irgendwo. Am Mappentyp wird die Eigenschaft gesetzt.',
-      // doc für per-file-cap: viele Treffer derselben Datei
       'api/Many.md': '# Many\n\ntoken\ntoken\ntoken\ntoken\ntoken\ntoken\ntoken\ntoken\ntoken\ntoken\ntoken\ntoken\ntoken\ntoken\ntoken',
-      // doc für heading-targeting in readDoc
       'guides/Sections.md': '---\ntitle: Sections\n---\n# Sections\n\nIntro text.\n\n## Alpha\n\nAlpha body line.\n\n### Sub\n\nSub body.\n\n## Beta\n\nBeta body line.',
       'Properties/DlcFile.md': '---\ntitle: "Properties: DlcFile"\n---\n# Properties: DlcFile\n\nEigenschaften am Mappentyp.\n\n## enableAlpha\n\n- **Typ:** enum\n\nSchaltet Alpha ein.\n\n## hasInvoicePlugin\n\n- **Objekte:** DlcFile\n- **Typ:** enum\n\nDas Invoice Plugin kann hiermit aktiviert werden.\n\n## zetaMode\n\n- **Typ:** string\n\nSteuert Zeta.',
       'Handbuch/Mappentyp Konfiguration.md': '# Mappentyp Konfiguration\n\n## Eigenschaft setzen\n\nJeder Mappentyp hat Eigenschaften. Die Eigenschaft wird am Mappentyp gepflegt. Eigenschaft und Mappentyp gehören zusammen.\n\n## Weitere Eigenschaft\n\nNoch eine Eigenschaft am Mappentyp.',
@@ -62,8 +52,8 @@ const { root, cleanup } = createTempVaultsRoot({
     },
   },
 });
-const VAULT_PATH = join(root, 'otris');
-after(cleanup);
+var VAULT_PATH = join(testVault.root, 'otris');
+after(testVault.cleanup);
 
 describe('Vault', () => {
   describe('search export contracts', () => {
@@ -122,26 +112,26 @@ describe('Vault', () => {
 
   describe('getSections', () => {
     it('returns array of section names', () => {
-      const sections = getSections(VAULT_PATH);
+      var sections = getSections(VAULT_PATH);
       assert.ok(Array.isArray(sections));
       assert.ok(sections.length > 0);
     });
 
     it('excludes dotfiles and underscore-prefixed', () => {
-      const sections = getSections(VAULT_PATH);
-      for (const s of sections) {
-        assert.ok(!s.startsWith('.'));
-        assert.ok(!s.startsWith('_'));
+      var sections = getSections(VAULT_PATH);
+      for (var sectionIndex = 0; sectionIndex < sections.length; sectionIndex++) {
+        assert.ok(!sections[sectionIndex].startsWith('.'));
+        assert.ok(!sections[sectionIndex].startsWith('_'));
       }
     });
 
     it('returns empty array for nonexistent path', () => {
-      const sections = getSections('/nonexistent/path');
+      var sections = getSections('/nonexistent/path');
       assert.deepEqual(sections, []);
     });
 
     it('excludes crawl and node_modules dirs', () => {
-      const sections = getSections(VAULT_PATH);
+      var sections = getSections(VAULT_PATH);
       assert.ok(!sections.includes('crawl'));
       assert.ok(!sections.includes('node_modules'));
       assert.ok(!sections.includes('otris-teras-build'));
@@ -150,35 +140,32 @@ describe('Vault', () => {
 
   describe('listFiles', () => {
     it('returns files for a valid section', () => {
-      const sections = getSections(VAULT_PATH);
-      if (sections.length === 0) return;
-      const files = listFiles(VAULT_PATH, sections[0]);
+      var sections = getSections(VAULT_PATH);
+      var files = listFiles(VAULT_PATH, sections[0]);
       assert.ok(Array.isArray(files));
-      for (const f of files) {
-        assert.ok(f.name);
-        assert.ok(f.path);
-        assert.ok(!f.path.endsWith('.md'));
+      for (var fileIndex = 0; fileIndex < files.length; fileIndex++) {
+        assert.ok(files[fileIndex].name);
+        assert.ok(files[fileIndex].path);
+        assert.ok(!files[fileIndex].path.endsWith('.md'));
       }
     });
 
     it('returns empty for nonexistent section', () => {
-      const files = listFiles(VAULT_PATH, 'nonexistent-section');
+      var files = listFiles(VAULT_PATH, 'nonexistent-section');
       assert.deepEqual(files, []);
     });
 
     it('blocks path traversal', () => {
-      const files = listFiles(VAULT_PATH, '..', 'src');
+      var files = listFiles(VAULT_PATH, '..', 'src');
       assert.deepEqual(files, []);
     });
   });
 
   describe('readDoc', () => {
     it('reads a document and parses frontmatter', () => {
-      const sections = getSections(VAULT_PATH);
-      if (sections.length === 0) return;
-      const files = listFiles(VAULT_PATH, sections[0]);
-      if (files.length === 0) return;
-      const doc = readDoc(VAULT_PATH, files[0].path);
+      var sections = getSections(VAULT_PATH);
+      var files = listFiles(VAULT_PATH, sections[0]);
+      var doc = readDoc(VAULT_PATH, files[0].path);
       assert.ok(doc);
       assert.ok('title' in doc);
       assert.ok('content' in doc);
@@ -186,12 +173,12 @@ describe('Vault', () => {
     });
 
     it('returns null for nonexistent doc', () => {
-      const doc = readDoc(VAULT_PATH, 'nonexistent/doc-that-matches-nothing-zzz');
+      var doc = readDoc(VAULT_PATH, 'nonexistent/doc-that-matches-nothing-zzz');
       assert.equal(doc, null);
     });
 
     it('blocks path traversal', () => {
-      const doc = readDoc(VAULT_PATH, '../../package');
+      var doc = readDoc(VAULT_PATH, '../../package');
       assert.equal(doc, null);
     });
 
@@ -201,29 +188,24 @@ describe('Vault', () => {
       assert.equal(doc.truncated, true);
     });
 
-    // Punkt 17: heading-targeting gibt nur den passenden Abschnitt zurück
     it('returns only the requested heading section', () => {
-      const doc = readDoc(VAULT_PATH, 'guides/Sections', 50000, { heading: 'Alpha' });
+      var doc = readDoc(VAULT_PATH, 'guides/Sections', 50000, { heading: 'Alpha' });
       assert.ok(doc);
       assert.match(doc.content, /## Alpha/);
       assert.match(doc.content, /Alpha body line/);
-      // Sub gehört noch zu Alpha (tieferes Level)
       assert.match(doc.content, /Sub body/);
-      // Beta ist eine eigene H2 -> nicht enthalten
       assert.doesNotMatch(doc.content, /Beta body line/);
-      // Intro vor Alpha ist nicht enthalten
       assert.doesNotMatch(doc.content, /Intro text/);
     });
 
-    // Punkt 17: self-healing über basename wenn exakter pfad fehlt
     it('self-heals a wrong path via basename match', () => {
-      const doc = readDoc(VAULT_PATH, 'wrongdir/DocFile');
+      var doc = readDoc(VAULT_PATH, 'wrongdir/DocFile');
       assert.ok(doc);
       assert.equal(doc.title, 'DocFile');
     });
 
     it('clamps maxLength defensively', () => {
-      const doc = readDoc(VAULT_PATH, 'guides/Sections', 0);
+      var doc = readDoc(VAULT_PATH, 'guides/Sections', 0);
       assert.ok(doc);
       assert.ok(doc.content.length > 0);
       var huge = readDoc(VAULT_PATH, 'guides/Long Flat', 999999);
@@ -233,55 +215,59 @@ describe('Vault', () => {
 
   describe('searchDocs', () => {
     it('returns results for a common term', () => {
-      const results = searchDocs(VAULT_PATH, 'function');
+      var results = searchDocs(VAULT_PATH, 'function');
       assert.ok(Array.isArray(results));
     });
 
     it('returns empty for nonsense query', () => {
-      const results = searchDocs(VAULT_PATH, 'xyzzy_impossible_term_42');
+      var results = searchDocs(VAULT_PATH, 'xyzzy_impossible_term_42');
       assert.deepEqual(results, []);
     });
 
     it('respects maxResults', () => {
-      const results = searchDocs(VAULT_PATH, 'function', { maxResults: 2 });
+      var results = searchDocs(VAULT_PATH, 'function', { maxResults: 2 });
       assert.ok(results.length <= 2);
     });
 
     it('blocks path traversal in section', () => {
-      const results = searchDocs(VAULT_PATH, 'test', { section: '../../src' });
+      var results = searchDocs(VAULT_PATH, 'test', { section: '../../src' });
       assert.deepEqual(results, []);
     });
 
-    // Punkt 1: Frontmatter-Zeilen (---/title/source) dürfen keine Treffer sein
     it('does not return matches inside the frontmatter block', () => {
       var results = searchDocs(VAULT_PATH, 'DocFile', { detailed: true });
-      const doc = results.find(r => r.file === 'api/DocFile');
-      assert.ok(doc, 'DocFile sollte gefunden werden (Titel im Heading)');
-      for (const m of doc.matches) {
-        assert.notEqual(m.text.trim(), '---');
-        assert.ok(!/^title\s*:/.test(m.text.trim()), `frontmatter title leaked: ${m.text}`);
-        assert.ok(!/^source\s*:/.test(m.text.trim()), `frontmatter source leaked: ${m.text}`);
+      var docFile = findByFile(results, 'api/DocFile');
+      assert.ok(docFile, 'DocFile sollte gefunden werden (Titel im Heading)');
+      for (var matchIndex = 0; matchIndex < docFile.matches.length; matchIndex++) {
+        var text = docFile.matches[matchIndex].text;
+        assert.notEqual(text.trim(), '---');
+        assert.ok(!/^title\s*:/.test(text.trim()), `frontmatter title leaked: ${text}`);
+        assert.ok(!/^source\s*:/.test(text.trim()), `frontmatter source leaked: ${text}`);
       }
     });
 
-    // Punkt 2: jeder Treffer trägt die nächste vorausgehende Überschrift
     it('attaches the nearest preceding heading to each match', () => {
       var results = searchDocs(VAULT_PATH, 'upload', { detailed: true });
       assert.ok(results.length > 0);
-      for (const r of results) {
-        for (const m of r.matches) {
-          assert.ok('heading' in m, 'match braucht ein heading-Feld');
-          assert.equal(typeof m.heading, 'string');
+      for (var resultIndex = 0; resultIndex < results.length; resultIndex++) {
+        var matches = results[resultIndex].matches;
+        for (var matchIndex = 0; matchIndex < matches.length; matchIndex++) {
+          assert.ok('heading' in matches[matchIndex], 'match braucht ein heading-Feld');
+          assert.equal(typeof matches[matchIndex].heading, 'string');
         }
       }
-      const doc = results.find(r => r.file === 'api/DocFile');
-      if (doc) {
-        const um = doc.matches.find(m => /upload/i.test(m.text));
-        if (um) assert.equal(um.heading, 'Methoden');
+
+      var docFile = findByFile(results, 'api/DocFile');
+      if (docFile) {
+        for (var matchIndex = 0; matchIndex < docFile.matches.length; matchIndex++) {
+          if (/upload/i.test(docFile.matches[matchIndex].text)) {
+            assert.equal(docFile.matches[matchIndex].heading, 'Methoden');
+            break;
+          }
+        }
       }
     });
 
-    // Punkt 3: Titel-/Pfad-Treffer kommen zuerst und sind markiert
     it('ranks title/path matches first with titleMatch flag', () => {
       var results = searchDocs(VAULT_PATH, 'Interface', { detailed: true });
       assert.ok(results.length > 0);
@@ -291,49 +277,50 @@ describe('Vault', () => {
 
     it('sets titleMatch flag on every detailed result', () => {
       var results = searchDocs(VAULT_PATH, 'function', { detailed: true });
-      for (const r of results) {
-        assert.ok('titleMatch' in r);
-        assert.equal(typeof r.titleMatch, 'boolean');
+      for (var resultIndex = 0; resultIndex < results.length; resultIndex++) {
+        assert.ok('titleMatch' in results[resultIndex]);
+        assert.equal(typeof results[resultIndex].titleMatch, 'boolean');
       }
     });
 
-    // Punkt 10: numerischer score additiv vorhanden
     it('exposes a numeric score on each result', () => {
-      const results = searchDocs(VAULT_PATH, 'function');
+      var results = searchDocs(VAULT_PATH, 'function');
       assert.ok(results.length > 0);
-      for (const r of results) {
-        assert.equal(typeof r.score, 'number');
+      for (var resultIndex = 0; resultIndex < results.length; resultIndex++) {
+        assert.equal(typeof results[resultIndex].score, 'number');
       }
     });
 
-    // Punkt 5: trailing \r wird aus dem Treffer-Text gestrippt
     it('strips trailing carriage returns from match text', () => {
       var results = searchDocs(VAULT_PATH, 'carriage', { detailed: true });
       assert.ok(results.length > 0);
-      for (const r of results) {
-        for (const m of r.matches) {
-          assert.ok(!m.text.endsWith('\r'), `CR leaked: ${JSON.stringify(m.text)}`);
+      for (var resultIndex = 0; resultIndex < results.length; resultIndex++) {
+        var matches = results[resultIndex].matches;
+        for (var matchIndex = 0; matchIndex < matches.length; matchIndex++) {
+          assert.ok(!matches[matchIndex].text.endsWith('\r'), `CR leaked: ${JSON.stringify(matches[matchIndex].text)}`);
         }
       }
     });
 
-    // Punkt 4: crawl-Ordner liefert keine Treffer
     it('does not search inside the crawl directory', () => {
-      const results = searchDocs(VAULT_PATH, 'internals');
-      assert.ok(!results.some(r => r.file.startsWith('crawl/')));
+      var results = searchDocs(VAULT_PATH, 'internals');
+      for (var resultIndex = 0; resultIndex < results.length; resultIndex++) {
+        assert.ok(!results[resultIndex].file.startsWith('crawl/'));
+      }
     });
 
     it('keeps the legacy result schema intact in detailed mode', () => {
       var results = searchDocs(VAULT_PATH, 'function', { detailed: true });
       assert.ok(results.length > 0);
-      for (const r of results) {
-        assert.ok('file' in r);
-        assert.ok('title' in r);
-        assert.ok(Array.isArray(r.matches));
-        for (const m of r.matches) {
-          assert.ok('line' in m);
-          assert.ok('text' in m);
-          assert.equal(typeof m.line, 'number');
+      for (var resultIndex = 0; resultIndex < results.length; resultIndex++) {
+        var result = results[resultIndex];
+        assert.ok('file' in result);
+        assert.ok('title' in result);
+        assert.ok(Array.isArray(result.matches));
+        for (var matchIndex = 0; matchIndex < result.matches.length; matchIndex++) {
+          assert.ok('line' in result.matches[matchIndex]);
+          assert.ok('text' in result.matches[matchIndex]);
+          assert.equal(typeof result.matches[matchIndex].line, 'number');
         }
       }
     });
@@ -366,62 +353,55 @@ describe('Vault', () => {
       }
     });
 
-    // Punkt 3: rank-before-slice - kanonische Seite überlebt trotz vieler examples
     it('surfaces the canonical title page even with many example hits', () => {
       var results = searchDocs(VAULT_PATH, 'context', { maxResults: 3, detailed: true });
-      const ctx = results.find(r => r.file === 'Scripting/PortalscriptAPI/classes/context');
-      assert.ok(ctx, 'die kanonische context-Klasse muss in den top results sein');
-      assert.equal(ctx.titleMatch, true);
+      var contextPage = findByFile(results, 'Scripting/PortalscriptAPI/classes/context');
+      assert.ok(contextPage, 'die kanonische context-Klasse muss in den top results sein');
+      assert.equal(contextPage.titleMatch, true);
     });
 
-    // Punkt 4: per-file cap - keine Datei flutet die Antwort
     it('caps matches per file and drops blank lines', () => {
       var results = searchDocs(VAULT_PATH, 'token', { detailed: true });
-      const many = results.find(r => r.file === 'api/Many');
+      var many = findByFile(results, 'api/Many');
       assert.ok(many);
       assert.ok(many.matches.length <= 10, `per-file cap verletzt: ${many.matches.length}`);
-      for (const m of many.matches) {
-        assert.notEqual(m.text.trim(), '', 'leere zeile durchgerutscht');
+      for (var matchIndex = 0; matchIndex < many.matches.length; matchIndex++) {
+        assert.notEqual(many.matches[matchIndex].text.trim(), '', 'leere zeile durchgerutscht');
       }
     });
 
-    // Punkt 5: context_lines wird auch für multi-token honoriert
     it('honors context_lines for multi-token queries', () => {
       var results = searchDocs(VAULT_PATH, 'Methoden upload', { contextLines: 2, detailed: true });
-      const doc = results.find(r => r.file === 'api/DocFile');
-      assert.ok(doc);
-      // bei context 2 muss es mehr als nur die reinen treffer-zeilen geben
-      assert.ok(doc.matches.length >= 2, 'multi-token ohne kontext zurückgegeben');
+      var docFile = findByFile(results, 'api/DocFile');
+      assert.ok(docFile);
+      assert.ok(docFile.matches.length >= 2, 'multi-token ohne kontext zurückgegeben');
     });
 
-    // Punkt 7: umlaut-folding - ae-query findet ä-doc
     it('folds umlauts so ascii query finds umlaut doc', () => {
-      const results = searchDocs(VAULT_PATH, 'uebersicht');
-      assert.ok(results.some(r => r.file === 'api/Uebersicht'), 'ue sollte ü matchen');
+      var results = searchDocs(VAULT_PATH, 'uebersicht');
+      assert.ok(findByFile(results, 'api/Uebersicht'), 'ue sollte ü matchen');
     });
 
     it('folds umlauts in the other direction too', () => {
-      const results = searchDocs(VAULT_PATH, 'Übersicht');
-      assert.ok(results.some(r => r.file === 'api/Uebersicht'));
+      var results = searchDocs(VAULT_PATH, 'Übersicht');
+      assert.ok(findByFile(results, 'api/Uebersicht'));
     });
 
     it('still returns a snippet when only the title matches', () => {
-      const results = searchDocs(VAULT_PATH, 'SonderBegriffXyz');
-      const front = results.find(r => r.file === 'api/FrontOnly');
-      assert.ok(front, 'titel-treffer darf nicht gedroppt werden');
-      assert.notEqual(front.snippet.trim(), '', 'kein leerer snippet');
+      var results = searchDocs(VAULT_PATH, 'SonderBegriffXyz');
+      var frontOnly = findByFile(results, 'api/FrontOnly');
+      assert.ok(frontOnly, 'titel-treffer darf nicht gedroppt werden');
+      assert.notEqual(frontOnly.snippet.trim(), '', 'kein leerer snippet');
     });
 
-    // Punkt 8: dotted API name wird tokenisiert
     it('tokenizes dotted api names', () => {
-      const results = searchDocs(VAULT_PATH, 'context.getDocument');
-      const ctx = results.find(r => r.file === 'Scripting/PortalscriptAPI/classes/context');
-      assert.ok(ctx, 'context.getDocument muss die context-klasse finden');
+      var results = searchDocs(VAULT_PATH, 'context.getDocument');
+      var contextPage = findByFile(results, 'Scripting/PortalscriptAPI/classes/context');
+      assert.ok(contextPage, 'context.getDocument muss die context-klasse finden');
     });
 
-    // Punkt 12: defensive clamp maxResults
     it('clamps maxResults defensively', () => {
-      const results = searchDocs(VAULT_PATH, 'context', { maxResults: 9999 });
+      var results = searchDocs(VAULT_PATH, 'context', { maxResults: 9999 });
       assert.ok(results.length <= 100);
     });
 
@@ -457,7 +437,9 @@ describe('Vault', () => {
       var results = searchDocs(VAULT_PATH, 'Mappentyp Eigenschaft hasInvoicePlugin');
       var resultFiles = '';
       for (var resultIndex = 0; resultIndex < results.length; resultIndex++) {
-        if (resultFiles) resultFiles += ', ';
+        if (resultFiles) {
+          resultFiles += ', ';
+        }
         resultFiles += results[resultIndex].file;
       }
       assert.equal(
@@ -534,6 +516,7 @@ describe('Vault', () => {
       for (var resultIndex = 0; resultIndex < results.length; resultIndex++) {
         files.push(results[resultIndex].file);
       }
+
       assert.deepEqual(files, ['stable/alpha', 'stable/zeta']);
     });
   });
@@ -638,26 +621,25 @@ describe('Vault', () => {
   });
 
   describe('handleSearch / handleList bad-section signal', () => {
-    // Punkt 13: unbekannte section -> error-signal, nicht []
     it('returns an error for an unknown section in search', () => {
-      const res = handleSearch(VAULT_PATH, { query: 'function', section: 'nope-not-a-section' });
-      assert.ok(res && res.error, 'unbekannte section sollte ein error-objekt liefern');
+      var result = handleSearch(VAULT_PATH, { query: 'function', section: 'nope-not-a-section' });
+      assert.ok(result && result.error, 'unbekannte section sollte ein error-objekt liefern');
     });
 
     it('returns an array for a known section in search', () => {
-      const res = handleSearch(VAULT_PATH, { query: 'function', section: 'api' });
-      assert.ok(Array.isArray(res));
+      var result = handleSearch(VAULT_PATH, { query: 'function', section: 'api' });
+      assert.ok(Array.isArray(result));
     });
 
     it('accepts a nested technical section in search', () => {
-      var res = handleSearch(VAULT_PATH, { query: 'appendHtml', section: 'Scripting/TERAS API' });
-      assert.ok(Array.isArray(res));
-      assert.equal(res[0].file, 'Scripting/TERAS API/Gadget API/HTML');
+      var result = handleSearch(VAULT_PATH, { query: 'appendHtml', section: 'Scripting/TERAS API' });
+      assert.ok(Array.isArray(result));
+      assert.equal(result[0].file, 'Scripting/TERAS API/Gadget API/HTML');
     });
 
     it('rejects a non-canonical nested section path', () => {
-      var res = handleSearch(VAULT_PATH, { query: 'appendHtml', section: 'Scripting/../Scripting/TERAS API' });
-      assert.ok(res && res.error, 'non-canonical section must return an error');
+      var result = handleSearch(VAULT_PATH, { query: 'appendHtml', section: 'Scripting/../Scripting/TERAS API' });
+      assert.ok(result && result.error, 'non-canonical section must return an error');
     });
 
     it('returns an index error for a file used as the vault path', () => {
@@ -668,12 +650,12 @@ describe('Vault', () => {
       };
 
       try {
-        var res = handleSearch(join(VAULT_PATH, 'api', 'DocFile.md'), { query: 'function' });
+        var result = handleSearch(join(VAULT_PATH, 'api', 'DocFile.md'), { query: 'function' });
       } finally {
         console.error = originalError;
       }
 
-      assert.equal(res.error, 'Search index unavailable.');
+      assert.equal(result.error, 'Search index unavailable.');
       assert.match(loggedError, /Vault path is not a directory/);
     });
 
@@ -681,45 +663,52 @@ describe('Vault', () => {
       var originalError = console.error;
       console.error = function () {};
       try {
-        var res = handleSearch(join(VAULT_PATH, 'api', 'DocFile.md'), { query: 'function', section: 'api' });
+        var result = handleSearch(join(VAULT_PATH, 'api', 'DocFile.md'), { query: 'function', section: 'api' });
       } finally {
         console.error = originalError;
       }
 
-      assert.equal(res.error, 'Search index unavailable.');
+      assert.equal(result.error, 'Search index unavailable.');
     });
 
     it('returns an error for an unknown section in list', () => {
-      const res = handleList(VAULT_PATH, { section: 'nope-not-a-section' });
-      assert.ok(res && res.error);
+      var result = handleList(VAULT_PATH, { section: 'nope-not-a-section' });
+      assert.ok(result && result.error);
     });
 
     it('returns an array for a known section in list', () => {
-      const res = handleList(VAULT_PATH, { section: 'api' });
-      assert.ok(Array.isArray(res));
+      var result = handleList(VAULT_PATH, { section: 'api' });
+      assert.ok(Array.isArray(result));
     });
   });
 
   describe('handleRead self-healing', () => {
-    // Punkt 17: exakter pfad heilt über den index
     it('heals a wrong path to the right document', () => {
-      const res = handleRead(VAULT_PATH, { path: 'totally/wrong/DocFile' });
-      assert.ok(!res.error, `sollte heilen, nicht erroren: ${JSON.stringify(res)}`);
-      assert.equal(res.title, 'DocFile');
+      var result = handleRead(VAULT_PATH, { path: 'totally/wrong/DocFile' });
+      assert.ok(!result.error, `sollte heilen, nicht erroren: ${JSON.stringify(result)}`);
+      assert.equal(result.title, 'DocFile');
     });
 
     it('returns a not-found error for a truly missing doc', () => {
-      const res = handleRead(VAULT_PATH, { path: 'no-such-thing-zzz-qqq' });
-      assert.ok(res.error);
+      var result = handleRead(VAULT_PATH, { path: 'no-such-thing-zzz-qqq' });
+      assert.ok(result.error);
     });
   });
 
   describe('getManifest', () => {
     it('returns manifest object or null', () => {
-      const manifest = getManifest(VAULT_PATH);
+      var manifest = getManifest(VAULT_PATH);
       if (manifest) {
         assert.ok(typeof manifest === 'object');
       }
     });
   });
 });
+
+function findByFile(results, file) {
+  for (var resultIndex = 0; resultIndex < results.length; resultIndex++) {
+    if (results[resultIndex].file === file) {
+      return results[resultIndex];
+    }
+  }
+}
