@@ -322,6 +322,14 @@ export function clampInt(value, min, max, fallback) {
   return Math.max(min, Math.min(max, Math.trunc(number)));
 }
 
+export function normalizeSection(section) {
+  if (!section) {
+    return section;
+  }
+
+  return section.replace(/\/+$/, '');
+}
+
 export function unknownSectionError(vaultPath, section) {
   var sections = getCachedSections(vaultPath);
   var validSections = '';

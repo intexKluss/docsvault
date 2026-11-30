@@ -605,7 +605,7 @@ describe('Vault', function () {
         validSections += sections[sectionIndex];
       }
 
-      var misspelledSections = ['api/', 'API', '/api', 'Scripting/teras api'];
+      var misspelledSections = ['API', '/api', 'Scripting/teras api'];
       for (var misspelledIndex = 0; misspelledIndex < misspelledSections.length; misspelledIndex++) {
         var section = misspelledSections[misspelledIndex];
         var result = handleSearch(VAULT_PATH, { query: 'function', section });
@@ -613,6 +613,13 @@ describe('Vault', function () {
           error: `Section "${section}" not found. Valid sections: ${validSections}. Use the overview tool for subfolders.`,
         });
       }
+    });
+
+    it('ignores a trailing slash on the section in search', function () {
+      var plain = handleSearch(VAULT_PATH, { query: 'appendHtml', section: 'Scripting/TERAS API' });
+      var withSlash = handleSearch(VAULT_PATH, { query: 'appendHtml', section: 'Scripting/TERAS API/' });
+      assert.deepEqual(withSlash, plain);
+      assert.deepEqual(handleSearch(VAULT_PATH, { query: 'function', section: 'api//' }), handleSearch(VAULT_PATH, { query: 'function', section: 'api' }));
     });
 
     it('accepts a nested technical section in search', function () {

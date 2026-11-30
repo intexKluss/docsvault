@@ -1,12 +1,12 @@
 import { join } from 'node:path';
 import { getCachedSections } from './vault-cache.js';
-import { listFiles, clampInt, isInsideDirectory, unknownSectionError } from './vault.js';
+import { listFiles, clampInt, isInsideDirectory, normalizeSection, unknownSectionError } from './vault.js';
 
 export var DEFAULT_LIST_LIMIT = 50;
 export var MAX_LIST_LIMIT = 500;
 
 export function handleList(vaultPath, params) {
-  var section = params.section;
+  var section = normalizeSection(params.section);
   if (section && !getCachedSections(vaultPath).includes(section)) {
     return unknownSectionError(vaultPath, section);
   }

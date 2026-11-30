@@ -79,6 +79,13 @@ describe('handleOverview', function () {
   });
 });
 
+describe('trailing slash on sections', function () {
+  it('is ignored by list and overview', function () {
+    assert.deepEqual(handleList(VAULT_PATH, { section: 'small/' }), handleList(VAULT_PATH, { section: 'small' }));
+    assert.equal(handleOverview(VAULT_PATH, { section: 'small/' }, 'Test'), handleOverview(VAULT_PATH, { section: 'small' }, 'Test'));
+  });
+});
+
 describe('handleList', function () {
   it('skips hidden, underscore and crawl folders inside a section', function (testContext) {
     var skipVault = createTempVaultsRoot({
