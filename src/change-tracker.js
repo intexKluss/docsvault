@@ -7,7 +7,7 @@ var MAX_ENTRIES = 30;
 var MAX_DIFF_LINES_PER_FILE = 400;
 
 export function trackVaultChanges(vault, dataDir) {
-  var stateDir = join(dataDir, 'changes', vault.toolPrefix);
+  var stateDir = getStateDir(dataDir, vault.toolPrefix);
   var snapshotDir = join(stateDir, 'snapshot');
   var currentPaths = listMarkdownFiles(vault.path);
   if (!existsSync(snapshotDir)) {
@@ -31,8 +31,8 @@ export function trackVaultChanges(vault, dataDir) {
       continue;
     }
 
-    var oldText = readFileSync(join(snapshotDir, currentPath), 'utf-8');
-    var newText = readFileSync(join(vault.path, currentPath), 'utf-8');
+    var oldText = readFileSync(join(snapshotDir, currentPath), 'utf8');
+    var newText = readFileSync(join(vault.path, currentPath), 'utf8');
     if (oldText === newText) {
       continue;
     }
@@ -58,11 +58,11 @@ export function trackVaultChanges(vault, dataDir) {
   var entry = { id: createEntryId(history), at: new Date().toISOString(), added, removed, changed };
 
   // history before snapshot: a crash in between records the change twice instead of losing it
-  writeJson(join(stateDir, 'diffs', `${entry.id}.json`), diffs);
+  writeJson(getDiffPath(stateDir, entry.id), diffs);
   history.unshift(entry);
   var droppedEntries = history.splice(MAX_ENTRIES);
   for (var droppedIndex = 0; droppedIndex < droppedEntries.length; droppedIndex++) {
-    rmSync(join(stateDir, 'diffs', `${droppedEntries[droppedIndex].id}.json`), { force: true });
+    rmSync(getDiffPath(stateDir, droppedEntries[droppedIndex].id), { force: true });
   }
   writeJson(join(stateDir, 'history.json'), history);
 
@@ -75,21 +75,25 @@ export function trackVaultChanges(vault, dataDir) {
 }
 
 export function readChangeHistory(dataDir, toolPrefix) {
-  return readHistory(join(dataDir, 'changes', toolPrefix));
+  return readHistory(getStateDir(dataDir, toolPrefix));
 }
 
 // only ids that exist in the history are served, so the id never reaches the file system unchecked
 export function readChangeEntry(dataDir, toolPrefix, id) {
-  var stateDir = join(dataDir, 'changes', toolPrefix);
+  var stateDir = getStateDir(dataDir, toolPrefix);
   var history = readHistory(stateDir);
   for (var entryIndex = 0; entryIndex < history.length; entryIndex++) {
     var entry = history[entryIndex];
     if (entry.id === id) {
-      return { ...entry, diffs: readJson(join(stateDir, 'diffs', `${entry.id}.json`), {}) };
+      return { ...entry, diffs: readJson(getDiffPath(stateDir, entry.id), {}) };
     }
   }
 
   return null;
+}
+
+function getStateDir(dataDir, toolPrefix) {
+  return join(dataDir, 'changes', toolPrefix);
 }
 
 function listMarkdownFiles(rootDir) {
@@ -128,6 +132,25 @@ function copyFiles(fromDir, toDir, relativePaths) {
   }
 }
 
+function writeJson(path, value) {
+  mkdirSync(dirname(path), { recursive: true });
+  var temporaryPath = `${path}.tmp`;
+  writeFileSync(temporaryPath, JSON.stringify(value));
+  renameSync(temporaryPath, path);
+}
+
+function readHistory(stateDir) {
+  return readJson(join(stateDir, 'history.json'), []);
+}
+
+function readJson(path, fallback) {
+  try {
+    return JSON.parse(readFileSync(path, 'utf8'));
+  } catch {
+    return fallback;
+  }
+}
+
 function createEntryId(history) {
   var baseId = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
   var takenIds = new Set();
@@ -145,21 +168,6 @@ function createEntryId(history) {
   return entryId;
 }
 
-function readHistory(stateDir) {
-  return readJson(join(stateDir, 'history.json'), []);
-}
-
-function readJson(path, fallback) {
-  try {
-    return JSON.parse(readFileSync(path, 'utf-8'));
-  } catch {
-    return fallback;
-  }
-}
-
-function writeJson(path, value) {
-  mkdirSync(dirname(path), { recursive: true });
-  var temporaryPath = `${path}.tmp`;
-  writeFileSync(temporaryPath, JSON.stringify(value));
-  renameSync(temporaryPath, path);
+function getDiffPath(stateDir, entryId) {
+  return join(stateDir, 'diffs', `${entryId}.json`);
 }
