@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { slugify, loadVaultRegistry, getToolSuffixes, describeVaults } from '../src/vault-registry.js';
 import { createTempVaultsRoot } from './helpers/temp-vault.js';
 
-describe('slugify', () => {
+describe('slugify', function () {
   var cases = [
     ['otris', 'otris'],
     ['Intex Regeln', 'intex_regeln'],
@@ -18,16 +18,16 @@ describe('slugify', () => {
   ];
 
   for (const [input, expected] of cases) {
-    it(`"${input}" -> "${expected}"`, () => {
+    it(`"${input}" -> "${expected}"`, function () {
       assert.equal(slugify(input), expected);
     });
   }
 });
 
-describe('loadVaultRegistry: basic scan', () => {
-  it('scans one vault with full _meta.json', () => {
+describe('loadVaultRegistry: basic scan', function () {
+  it('scans one vault with full _meta.json', function () {
     var { root, cleanup } = createTempVaultsRoot({
-      'otris': {
+      otris: {
         meta: {
           name: 'otris DOCUMENTS API',
           description: 'Die otris API-Doku.',
@@ -46,10 +46,10 @@ describe('loadVaultRegistry: basic scan', () => {
     assert.ok(registry[0].path.endsWith('otris'));
   });
 
-  it('scans multiple vaults, sorted by toolPrefix', () => {
+  it('scans multiple vaults, sorted by toolPrefix', function () {
     var { root, cleanup } = createTempVaultsRoot({
-      'zebra': { meta: { toolPrefix: 'zebra' }, files: { 'a.md': 'z' } },
-      'otris': { meta: { toolPrefix: 'otris' }, files: { 'a.md': 'o' } },
+      zebra: { meta: { toolPrefix: 'zebra' }, files: { 'a.md': 'z' } },
+      otris: { meta: { toolPrefix: 'otris' }, files: { 'a.md': 'o' } },
       'intex-regeln': { meta: { toolPrefix: 'intex_regeln' }, files: { 'a.md': 'i' } },
     });
     after(cleanup);
@@ -57,7 +57,7 @@ describe('loadVaultRegistry: basic scan', () => {
     assert.deepEqual(listToolPrefixes(loadVaultRegistry(root)), ['intex_regeln', 'otris', 'zebra']);
   });
 
-  it('falls back when _meta.json is missing', () => {
+  it('falls back when _meta.json is missing', function () {
     var { root, cleanup } = createTempVaultsRoot({
       'Intex Regeln': { files: { 'a.md': '#' } },
     });
@@ -70,9 +70,9 @@ describe('loadVaultRegistry: basic scan', () => {
     assert.ok(registry[0].description.includes('Intex Regeln'));
   });
 
-  it('falls back for partial _meta.json (only name)', () => {
+  it('falls back for partial _meta.json (only name)', function () {
     var { root, cleanup } = createTempVaultsRoot({
-      'foo': { meta: { name: 'Foo Docs' }, files: { 'a.md': '#' } },
+      foo: { meta: { name: 'Foo Docs' }, files: { 'a.md': '#' } },
     });
     after(cleanup);
 
@@ -82,10 +82,10 @@ describe('loadVaultRegistry: basic scan', () => {
     assert.ok(vault.description.length > 0);
   });
 
-  it('ignores dotfiles and non-directories at top level', () => {
+  it('ignores dotfiles and non-directories at top level', function () {
     var { root, cleanup } = createTempVaultsRoot({
-      'otris': { meta: { toolPrefix: 'otris' }, files: { 'a.md': '#' } },
-      '.git': { files: { 'config': 'x' } },
+      otris: { meta: { toolPrefix: 'otris' }, files: { 'a.md': '#' } },
+      '.git': { files: { config: 'x' } },
     });
     after(cleanup);
 
@@ -94,9 +94,9 @@ describe('loadVaultRegistry: basic scan', () => {
     assert.equal(registry[0].toolPrefix, 'otris');
   });
 
-  it('reads optional searchHint from _meta.json', () => {
+  it('reads optional searchHint from _meta.json', function () {
     var { root, cleanup } = createTempVaultsRoot({
-      'otris': {
+      otris: {
         meta: { toolPrefix: 'otris', searchHint: 'Check Properties first.' },
         files: { 'a.md': '#' },
       },
@@ -106,16 +106,16 @@ describe('loadVaultRegistry: basic scan', () => {
     assert.equal(loadVaultRegistry(root)[0].searchHint, 'Check Properties first.');
   });
 
-  it('searchHint defaults to empty string when absent', () => {
+  it('searchHint defaults to empty string when absent', function () {
     var { root, cleanup } = createTempVaultsRoot({
-      'otris': { meta: { toolPrefix: 'otris' }, files: { 'a.md': '#' } },
+      otris: { meta: { toolPrefix: 'otris' }, files: { 'a.md': '#' } },
     });
     after(cleanup);
 
     assert.equal(loadVaultRegistry(root)[0].searchHint, '');
   });
 
-  it('keeps a configured technical section for a renamed vault', () => {
+  it('keeps a configured technical section for a renamed vault', function () {
     var { root, cleanup } = createTempVaultsRoot({
       'api-reference': {
         meta: { toolPrefix: 'api_reference', technicalSection: 'Reference/API' },
@@ -129,9 +129,9 @@ describe('loadVaultRegistry: basic scan', () => {
     assert.ok(getToolSuffixes(vault).includes('technical_search'));
   });
 
-  it('does not assign a technical section to otris without configuration', () => {
+  it('does not assign a technical section to otris without configuration', function () {
     var { root, cleanup } = createTempVaultsRoot({
-      'otris': {
+      otris: {
         meta: { toolPrefix: 'otris' },
         files: { 'api/DocFile.md': '# DocFile' },
       },
@@ -143,9 +143,9 @@ describe('loadVaultRegistry: basic scan', () => {
     assert.ok(!getToolSuffixes(vault).includes('technical_search'));
   });
 
-  it('detects the TERAS API section only when it exists', () => {
+  it('detects the TERAS API section only when it exists', function () {
     var { root, cleanup } = createTempVaultsRoot({
-      'otris': {
+      otris: {
         meta: { toolPrefix: 'otris' },
         files: { 'Scripting/TERAS API/DocFile.md': '# DocFile' },
       },
@@ -157,7 +157,7 @@ describe('loadVaultRegistry: basic scan', () => {
     assert.ok(getToolSuffixes(vault).includes('technical_search'));
   });
 
-  it('rejects non-canonical technical section paths', () => {
+  it('rejects non-canonical technical section paths', function () {
     var { root, cleanup } = createTempVaultsRoot({
       outside: { files: { 'Doc.md': '# Outside' } },
       parent: { files: { 'Guide.md': '# Guide' } },
@@ -176,7 +176,7 @@ describe('loadVaultRegistry: basic scan', () => {
     assert.equal(findVault(registry, 'duplicate').technicalSection, undefined);
   });
 
-  it('rejects a technical section that escapes through a symbolic link', (testContext) => {
+  it('rejects a technical section that escapes through a symbolic link', function (testContext) {
     var { root, cleanup } = createTempVaultsRoot({
       'api-reference': {
         meta: { toolPrefix: 'api_reference', technicalSection: 'Reference/API' },
@@ -208,11 +208,11 @@ describe('loadVaultRegistry: basic scan', () => {
   });
 });
 
-describe('loadVaultRegistry: validation', () => {
-  it('skips vault with invalid toolPrefix (starts with digit)', () => {
+describe('loadVaultRegistry: validation', function () {
+  it('skips vault with invalid toolPrefix (starts with digit)', function () {
     var { root, cleanup } = createTempVaultsRoot({
-      'bad': { meta: { toolPrefix: '2fa' }, files: { 'a.md': '#' } },
-      'good': { meta: { toolPrefix: 'good' }, files: { 'a.md': '#' } },
+      bad: { meta: { toolPrefix: '2fa' }, files: { 'a.md': '#' } },
+      good: { meta: { toolPrefix: 'good' }, files: { 'a.md': '#' } },
     });
     after(cleanup);
 
@@ -221,16 +221,16 @@ describe('loadVaultRegistry: validation', () => {
     assert.equal(registry[0].toolPrefix, 'good');
   });
 
-  it('skips vault with invalid toolPrefix (uppercase)', () => {
+  it('skips vault with invalid toolPrefix (uppercase)', function () {
     var { root, cleanup } = createTempVaultsRoot({
-      'bad': { meta: { toolPrefix: 'BadOne' }, files: { 'a.md': '#' } },
+      bad: { meta: { toolPrefix: 'BadOne' }, files: { 'a.md': '#' } },
     });
     after(cleanup);
 
     assert.equal(loadVaultRegistry(root).length, 0);
   });
 
-  it('skips vault when derived slug is invalid (folder name all digits)', () => {
+  it('skips vault when derived slug is invalid (folder name all digits)', function () {
     var { root, cleanup } = createTempVaultsRoot({
       '2024-notes': { files: { 'a.md': '#' } },
     });
@@ -239,7 +239,7 @@ describe('loadVaultRegistry: validation', () => {
     assert.equal(loadVaultRegistry(root).length, 0);
   });
 
-  it('skips second vault on toolPrefix collision (alphabetic order by folder)', () => {
+  it('skips second vault on toolPrefix collision (alphabetic order by folder)', function () {
     var { root, cleanup } = createTempVaultsRoot({
       'a-first': { meta: { toolPrefix: 'shared' }, files: { 'a.md': '#' } },
       'b-second': { meta: { toolPrefix: 'shared' }, files: { 'a.md': '#' } },
@@ -251,32 +251,32 @@ describe('loadVaultRegistry: validation', () => {
     assert.ok(registry[0].path.endsWith('a-first'));
   });
 
-  it('skips vault with no markdown files', () => {
+  it('skips vault with no markdown files', function () {
     var { root, cleanup } = createTempVaultsRoot({
-      'empty': { meta: { toolPrefix: 'empty' }, files: {} },
-      'full': { meta: { toolPrefix: 'full' }, files: { 'a.md': '#' } },
+      empty: { meta: { toolPrefix: 'empty' }, files: {} },
+      full: { meta: { toolPrefix: 'full' }, files: { 'a.md': '#' } },
     });
     after(cleanup);
 
     assert.deepEqual(listToolPrefixes(loadVaultRegistry(root)), ['full']);
   });
 
-  it('ignores markdown that only lives in crawl/ or node_modules/', () => {
+  it('ignores markdown that only lives in crawl/ or node_modules/', function () {
     var { root, cleanup } = createTempVaultsRoot({
-      'crawlonly': {
+      crawlonly: {
         meta: { toolPrefix: 'crawlonly' },
         files: { 'crawl/script.md': '# crawler', 'node_modules/dep/readme.md': '# dep' },
       },
-      'real': { meta: { toolPrefix: 'real' }, files: { 'doc.md': '# real' } },
+      real: { meta: { toolPrefix: 'real' }, files: { 'doc.md': '# real' } },
     });
     after(cleanup);
 
     assert.deepEqual(listToolPrefixes(loadVaultRegistry(root)), ['real']);
   });
 
-  it('finds nested markdown (recursive check)', () => {
+  it('finds nested markdown (recursive check)', function () {
     var { root, cleanup } = createTempVaultsRoot({
-      'nested': {
+      nested: {
         meta: { toolPrefix: 'nested' },
         files: { 'sec/subsec/deep.md': '# deep' },
       },
@@ -286,13 +286,13 @@ describe('loadVaultRegistry: validation', () => {
     assert.equal(loadVaultRegistry(root).length, 1);
   });
 
-  it('returns empty registry when VAULTS_ROOT does not exist', () => {
+  it('returns empty registry when VAULTS_ROOT does not exist', function () {
     assert.deepEqual(loadVaultRegistry('/absolutely/not/a/path'), []);
   });
 
-  it('handles _meta.json that is not a JSON object (array)', () => {
+  it('handles _meta.json that is not a JSON object (array)', function () {
     var { root, cleanup } = createTempVaultsRoot({
-      'arr': { meta: '[1,2,3]', files: { 'a.md': '#' } },
+      arr: { meta: '[1,2,3]', files: { 'a.md': '#' } },
     });
     after(cleanup);
 
@@ -302,9 +302,9 @@ describe('loadVaultRegistry: validation', () => {
     assert.equal(registry[0].name, 'arr');
   });
 
-  it('handles invalid JSON in _meta.json', () => {
+  it('handles invalid JSON in _meta.json', function () {
     var { root, cleanup } = createTempVaultsRoot({
-      'broken': { meta: '{nope', files: { 'a.md': '#' } },
+      broken: { meta: '{nope', files: { 'a.md': '#' } },
     });
     after(cleanup);
 
@@ -314,12 +314,12 @@ describe('loadVaultRegistry: validation', () => {
   });
 });
 
-describe('describeVaults', () => {
-  it('returns empty string for empty registry', () => {
+describe('describeVaults', function () {
+  it('returns empty string for empty registry', function () {
     assert.equal(describeVaults([]), '');
   });
 
-  it('lists each vault with name, description and tools', () => {
+  it('lists each vault with name, description and tools', function () {
     var description = describeVaults([
       { name: 'otris DOCUMENTS API', description: 'otris Doku.', toolPrefix: 'otris', path: '/x' },
       { name: 'Intex Regeln', description: 'Firmenregeln.', toolPrefix: 'intex_regeln', path: '/y' },

@@ -5,8 +5,6 @@ var SKIP_DIRS = new Set(['crawl', 'node_modules', 'otris-teras', 'otris-teras-bu
 var TOOL_PREFIX_PATTERN = /^[a-z][a-z0-9_]*$/;
 var DEFAULT_TECHNICAL_SECTION = 'Scripting/TERAS API';
 
-export var TOOL_SUFFIXES = ['search', 'read', 'list', 'overview', 'status'];
-
 export function loadVaultRegistry(vaultsRoot) {
   var absoluteRoot = resolve(vaultsRoot);
   if (!existsSync(absoluteRoot)) {
@@ -67,16 +65,19 @@ export function loadVaultRegistry(vaultsRoot) {
     registry.push(vault);
   }
 
-  registry.sort((firstVault, secondVault) => firstVault.toolPrefix.localeCompare(secondVault.toolPrefix));
+  registry.sort(function (firstVault, secondVault) {
+    return firstVault.toolPrefix.localeCompare(secondVault.toolPrefix);
+  });
   return registry;
 }
 
 export function getToolSuffixes(vault) {
+  var suffixes = ['search'];
   if (vault.technicalSection) {
-    return ['search', 'technical_search', 'read', 'list', 'overview', 'status'];
+    suffixes.push('technical_search');
   }
-
-  return TOOL_SUFFIXES;
+  suffixes.push('read', 'list', 'overview', 'status');
+  return suffixes;
 }
 
 export function describeVaults(registry) {
@@ -119,7 +120,7 @@ function readMeta(vaultDir) {
   }
 
   try {
-    var meta = JSON.parse(readFileSync(metaPath, 'utf-8'));
+    var meta = JSON.parse(readFileSync(metaPath, 'utf8'));
   } catch (err) {
     console.warn(`[vault-registry] ${metaPath}: invalid JSON (${err.message}), ignoring`);
     return null;
@@ -153,11 +154,7 @@ function findTechnicalSection(vaultDir, meta) {
   }
 
   var sectionPath = resolve(vaultDir, normalizedSection);
-  var vaultRelativePath = relative(vaultDir, sectionPath);
-  if (!vaultRelativePath || isAbsolute(vaultRelativePath)) {
-    return undefined;
-  }
-  if (vaultRelativePath === '..' || vaultRelativePath.startsWith('..' + sep)) {
+  if (isOutside(relative(vaultDir, sectionPath))) {
     return undefined;
   }
 
@@ -166,11 +163,7 @@ function findTechnicalSection(vaultDir, meta) {
       return undefined;
     }
 
-    var realRelativePath = relative(realpathSync(vaultDir), realpathSync(sectionPath));
-    if (!realRelativePath || isAbsolute(realRelativePath)) {
-      return undefined;
-    }
-    if (realRelativePath === '..' || realRelativePath.startsWith('..' + sep)) {
+    if (isOutside(relative(realpathSync(vaultDir), realpathSync(sectionPath)))) {
       return undefined;
     }
   } catch {
@@ -178,6 +171,10 @@ function findTechnicalSection(vaultDir, meta) {
   }
 
   return normalizedSection;
+}
+
+function isOutside(relativePath) {
+  return !relativePath || isAbsolute(relativePath) || relativePath === '..' || relativePath.startsWith('..' + sep);
 }
 
 function hasAnyMarkdown(dir) {
@@ -196,6 +193,7 @@ function hasAnyMarkdown(dir) {
     if (entry.isDirectory() && hasAnyMarkdown(join(dir, entry.name))) {
       return true;
     }
+
     if (entry.isFile() && entry.name.toLowerCase().endsWith('.md')) {
       return true;
     }
