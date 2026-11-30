@@ -116,11 +116,7 @@ import { renderMarkdown } from './markdown-renderer.js';
       landingInput.disabled = true;
       landingSend.disabled = true;
       landingInput.placeholder = 'Keine Dokumentation verfügbar';
-      if (sessionStatus) {
-        cancelSessionStatusHide();
-        sessionStatus.classList.remove('loading', 'hidden', 'ready', 'error');
-        setSessionStatus('', 'Keine Dokumentation verfügbar. Bitte den Administrator kontaktieren.');
-      }
+      setSessionStatus('error', '', 'Keine Dokumentation verfügbar. Bitte den Administrator kontaktieren.');
       return;
     }
 
@@ -179,13 +175,7 @@ import { renderMarkdown } from './markdown-renderer.js';
     sessionReady = false;
     landingInput.disabled = true;
     landingSend.disabled = true;
-    if (sessionStatus) {
-      // alten hide-timer abbrechen, sonst macht er uns die fresh-loading-anzeige hidden
-      cancelSessionStatusHide();
-      sessionStatus.classList.remove('hidden', 'ready', 'error');
-      sessionStatus.classList.add('loading');
-      setSessionStatus(SVG_SPINNER, 'Wird auf ' + activeVault().name + ' umgestellt...');
-    }
+    setSessionStatus('loading', SVG_SPINNER, 'Wird auf ' + activeVault().name + ' umgestellt...');
     sendSelectVault(prefix);
   }
 
@@ -236,8 +226,11 @@ import { renderMarkdown } from './markdown-renderer.js';
 
   // status setzen: icon ist trusted svg-konstante, text via textContent (kein innerHTML
   // für dynamische werte wie vault-namen)
-  function setSessionStatus(iconSvg, text) {
+  function setSessionStatus(state, iconSvg, text) {
     if (!sessionStatus) return;
+    cancelSessionStatusHide();
+    sessionStatus.classList.remove('loading', 'hidden', 'ready', 'error');
+    sessionStatus.classList.add(state);
     sessionStatus.innerHTML = iconSvg || '';
     const span = document.createElement('span');
     span.textContent = text;
@@ -403,11 +396,7 @@ import { renderMarkdown } from './markdown-renderer.js';
       }
       return;
     }
-    if (!sessionStatus) return;
-    cancelSessionStatusHide();
-    sessionStatus.classList.remove('hidden', 'ready', 'error');
-    sessionStatus.classList.add('loading');
-    setSessionStatus(SVG_SPINNER, 'Verbindung wird wiederhergestellt...');
+    setSessionStatus('loading', SVG_SPINNER, 'Verbindung wird wiederhergestellt...');
   }
 
   function clearReconnectNotice() {
@@ -439,12 +428,9 @@ import { renderMarkdown } from './markdown-renderer.js';
 
       case 'session_init':
         sessionReady = false;
-        if (sessionStatus) {
-          cancelSessionStatusHide();
-          sessionStatus.classList.remove('hidden', 'ready', 'error');
-          sessionStatus.classList.add('loading');
-          setSessionStatus(SVG_SPINNER, randomFrom(INIT_MESSAGES));
-        }
+        landingInput.disabled = true;
+        landingSend.disabled = true;
+        setSessionStatus('loading', SVG_SPINNER, randomFrom(INIT_MESSAGES));
         break;
 
       case 'session_ready':
@@ -459,14 +445,8 @@ import { renderMarkdown } from './markdown-renderer.js';
         clearReconnectNotice();
         if (typeof msg.toolPrefix === 'string') activeVaultPrefix = msg.toolPrefix;
         if (isChat) setInputEnabled(true);
-        if (sessionStatus) {
-          // alten timer abbrechen (z.b. von vorherigem ready vor vault-switch)
-          cancelSessionStatusHide();
-          sessionStatus.classList.remove('loading', 'hidden', 'error');
-          sessionStatus.classList.add('ready');
-          setSessionStatus(SVG_CHECK, 'Bereit');
-          scheduleSessionStatusHide();
-        }
+        setSessionStatus('ready', SVG_CHECK, 'Bereit');
+        scheduleSessionStatusHide();
         landingInput.disabled = false;
         landingInput.placeholder = buildInputPlaceholder();
         landingInput.focus();
@@ -528,12 +508,11 @@ import { renderMarkdown } from './markdown-renderer.js';
           showReportError(errMsg);
           break;
         }
-        if (!isChat && sessionStatus) {
+        if (!isChat) {
           sessionReady = false;
-          cancelSessionStatusHide();
-          sessionStatus.classList.remove('loading', 'hidden', 'ready');
-          sessionStatus.classList.add('error');
-          setSessionStatus('', errMsg);
+          landingInput.disabled = true;
+          landingSend.disabled = true;
+          setSessionStatus('error', '', errMsg);
           break;
         }
         // laufenden tool-block sauber beenden (finalizeActiveResponse), dann fehler zeigen
@@ -580,6 +559,7 @@ import { renderMarkdown } from './markdown-renderer.js';
     currentAiMsg = appendAiMessage();
     currentAiText = '';
     showThinking(currentAiMsg);
+    startResponseTimeout();
     userScrolledUp = false;
     scrollToBottom();
 
