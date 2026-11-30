@@ -8,7 +8,7 @@ test('keeps the configured model and supported reasoning effort', async function
   var fixture = createServer({ models: [model('preferred'), model('recommended', true)] });
   var selection = await resolveCodexModel({
     spawn: fixture.spawn,
-    runtime: { execPath: process.execPath, env: { CODEX_MODEL: 'preferred', CODEX_REASONING_EFFORT: 'high' } }
+    runtime: createRuntime({ CODEX_MODEL: 'preferred', CODEX_REASONING_EFFORT: 'high' }),
   });
 
   assert.deepEqual(selection, { model: 'preferred', reasoningEffort: 'high' });
@@ -18,7 +18,7 @@ test('keeps the configured model and supported reasoning effort', async function
 
 test('keeps the current default model when it is available', async function () {
   var fixture = createServer({ models: [model('recommended', true), model('gpt-5.6-luna')] });
-  var selection = await resolveCodexModel({ spawn: fixture.spawn, runtime: { execPath: process.execPath, env: {} } });
+  var selection = await resolveCodexModel({ spawn: fixture.spawn, runtime: createRuntime({}) });
 
   assert.equal(selection.model, 'gpt-5.6-luna');
   assert.equal(selection.reasoningEffort, 'low');
@@ -26,7 +26,7 @@ test('keeps the current default model when it is available', async function () {
 
 test('automatically falls back to the recommended visible text model', async function () {
   var fixture = createServer({ models: [model('first'), model('recommended', true)] });
-  var selection = await resolveCodexModel({ spawn: fixture.spawn, runtime: { execPath: process.execPath, env: { CODEX_MODEL: 'removed' } } });
+  var selection = await resolveCodexModel({ spawn: fixture.spawn, runtime: createRuntime({ CODEX_MODEL: 'removed' }) });
 
   assert.equal(selection.model, 'recommended');
 });
@@ -44,7 +44,7 @@ test('uses the first usable model when no recommendation exists', async function
 
 test('replaces an unsupported reasoning effort with the model default', async function () {
   var fixture = createServer({ models: [model('recommended', true)] });
-  var selection = await resolveCodexModel({ spawn: fixture.spawn, runtime: { execPath: process.execPath, env: { CODEX_REASONING_EFFORT: 'ultra' } } });
+  var selection = await resolveCodexModel({ spawn: fixture.spawn, runtime: createRuntime({ CODEX_REASONING_EFFORT: 'ultra' }) });
 
   assert.equal(selection.reasoningEffort, 'low');
 });
@@ -52,9 +52,9 @@ test('replaces an unsupported reasoning effort with the model default', async fu
 test('reads all model pages before selecting a fallback', async function () {
   var fixture = createServer({ pages: [
     { data: [model('first', true)], nextCursor: 'next' },
-    { data: [model('gpt-5.6-luna')], nextCursor: null }
+    { data: [model('gpt-5.6-luna')], nextCursor: null },
   ] });
-  var selection = await resolveCodexModel({ spawn: fixture.spawn, runtime: { execPath: process.execPath, env: {} } });
+  var selection = await resolveCodexModel({ spawn: fixture.spawn, runtime: createRuntime({}) });
 
   assert.equal(selection.model, 'gpt-5.6-luna');
   assert.equal(fixture.modelParams[1].cursor, 'next');
@@ -97,7 +97,7 @@ test('bounds a stalled request and closes the subprocess', async function () {
 
 test('uses CODEX_PATH directly without a shell', async function () {
   var fixture = createServer({ models: [model('available', true)] });
-  await resolveCodexModel({ spawn: fixture.spawn, runtime: { execPath: process.execPath, env: { CODEX_PATH: 'C:\\Codex Tools\\codex.exe' } } });
+  await resolveCodexModel({ spawn: fixture.spawn, runtime: createRuntime({ CODEX_PATH: 'C:\\Codex Tools\\codex.exe' }) });
 
   assert.equal(fixture.command, 'C:\\Codex Tools\\codex.exe');
   assert.deepEqual(fixture.args, ['app-server', '--listen', 'stdio://']);
@@ -108,8 +108,16 @@ test('uses CODEX_PATH directly without a shell', async function () {
 test('settles a timed out request even if the subprocess never closes', async function () {
   var fixture = createServer({ stall: true, keepAlive: true });
   var result = resolveCodexModel({ spawn: fixture.spawn, timeoutMs: 10 });
-  var outcome = result.then(function () { return 'resolved'; }, function (error) { return error.message; });
-  var deadline = new Promise(function (resolve) { setTimeout(function () { resolve('still pending'); }, 1300); });
+  var outcome = result.then(function () {
+    return 'resolved';
+  }, function (error) {
+    return error.message;
+  });
+  var deadline = new Promise(function (resolve) {
+    setTimeout(function () {
+      resolve('still pending');
+    }, 1300);
+  });
 
   assert.match(await Promise.race([outcome, deadline]), /Zeitlimit/);
 });
@@ -178,16 +186,18 @@ function createServer(options) {
         if (options.keepAlive) {
           return;
         }
+
         setImmediate(function () {
           child.stdout.end();
           child.emit('close', 0);
         });
-      }
+      },
     });
     child.kill = function () {
       if (options.keepAlive) {
         return;
       }
+
       fixture.closed = true;
       child.emit('close', null);
     };
@@ -197,13 +207,17 @@ function createServer(options) {
   return fixture;
 }
 
+function createRuntime(env) {
+  return { execPath: process.execPath, env };
+}
+
 function model(name, isDefault = false) {
   return {
     model: name,
     hidden: false,
-    isDefault: isDefault,
+    isDefault,
     inputModalities: ['text', 'image'],
     defaultReasoningEffort: 'low',
-    supportedReasoningEfforts: [{ reasoningEffort: 'low' }, { reasoningEffort: 'high' }]
+    supportedReasoningEfforts: [{ reasoningEffort: 'low' }, { reasoningEffort: 'high' }],
   };
 }

@@ -7,15 +7,6 @@ import { fileURLToPath } from 'node:url';
 var SCRIPT_PATH = fileURLToPath(import.meta.url);
 var DEFAULT_CODEX_MODEL = 'gpt-5.6-luna';
 
-if (process.argv[1] === SCRIPT_PATH) {
-  resolveCodexModel().then(function (selection) {
-    console.log(`Codex Modell geprüft: ${selection.model}, Reasoning: ${selection.reasoningEffort}.`);
-  }).catch(function (error) {
-    console.error(error.message);
-    process.exitCode = 1;
-  });
-}
-
 export async function resolveCodexModel(options = {}) {
   var runtime = options.runtime || process;
   var environment = runtime.env || process.env;
@@ -33,27 +24,29 @@ export async function resolveCodexModel(options = {}) {
 
   var selected;
   var recommended;
-  var first;
+  var firstVisible;
   for (var modelIndex = 0; modelIndex < models.length; modelIndex++) {
     var model = models[modelIndex];
     var acceptsText = !model.inputModalities || model.inputModalities.includes('text');
     if (!acceptsText || model.supportedReasoningEfforts.length === 0) {
       continue;
     }
+
     if (model.model === preferredModel) {
       selected = model;
     }
     if (model.hidden) {
       continue;
     }
-    if (!first) {
-      first = model;
+
+    if (!firstVisible) {
+      firstVisible = model;
     }
     if (model.isDefault) {
       recommended = model;
     }
   }
-  selected = selected || recommended || first;
+  selected = selected || recommended || firstVisible;
   if (!selected) {
     throw new Error('Codex meldet kein verfügbares Textmodell mit Reasoning Optionen.');
   }
@@ -81,7 +74,7 @@ export async function resolveCodexModel(options = {}) {
   if (reasoningEffort !== preferredEffort) {
     console.log(`Reasoning ${preferredEffort} wird nicht unterstützt. Verwende ${reasoningEffort}.`);
   }
-  return { model: selected.model, reasoningEffort: reasoningEffort };
+  return { model: selected.model, reasoningEffort };
 }
 
 function readModelCatalog(spawnProcess, command, args, environment, timeoutMs) {
@@ -91,7 +84,7 @@ function readModelCatalog(spawnProcess, command, args, environment, timeoutMs) {
       env: environment,
       stdio: ['pipe', 'pipe', 'ignore'],
       windowsHide: true,
-      detached: process.platform !== 'win32'
+      detached: process.platform !== 'win32',
     });
     var reader = createInterface({ input: child.stdout });
     var catalog = [];
@@ -115,12 +108,15 @@ function readModelCatalog(spawnProcess, command, args, environment, timeoutMs) {
         reject(failure);
         return;
       }
+
       if (!finished || code !== 0) {
         reject(new Error(`Codex Modellprüfung wurde vorzeitig beendet (Exit ${code}).`));
         return;
       }
+
       resolve(catalog);
     });
+
     reader.on('line', function (line) {
       if (finished) {
         return;
@@ -131,9 +127,11 @@ function readModelCatalog(spawnProcess, command, args, environment, timeoutMs) {
         if (message.id !== requestId) {
           return;
         }
+
         if (message.error) {
           throw new Error(message.error.message || 'Codex Modellprüfung fehlgeschlagen.');
         }
+
         if (!message.result) {
           throw new Error('Ungültige Antwort der Codex CLI.');
         }
@@ -149,6 +147,7 @@ function readModelCatalog(spawnProcess, command, args, environment, timeoutMs) {
           if (!message.result.account && message.result.requiresOpenaiAuth !== false) {
             throw new Error('Codex Login fehlt. Melde dich mit codex login an und wiederhole die Modellprüfung.');
           }
+
           requestId++;
           writeMessage(child, { id: requestId, method: 'model/list', params: { limit: 100, includeHidden: true } });
           return;
@@ -157,11 +156,13 @@ function readModelCatalog(spawnProcess, command, args, environment, timeoutMs) {
         if (!Array.isArray(message.result.data)) {
           throw new Error('Ungültige Modellantwort der Codex CLI.');
         }
+
         for (var modelIndex = 0; modelIndex < message.result.data.length; modelIndex++) {
           var model = message.result.data[modelIndex];
           if (!isValidModel(model)) {
             throw new Error('Ungültige Modellantwort der Codex CLI.');
           }
+
           catalog.push(model);
         }
 
@@ -170,34 +171,36 @@ function readModelCatalog(spawnProcess, command, args, environment, timeoutMs) {
           if (typeof cursor !== 'string' || seenCursors.has(cursor)) {
             throw new Error('Ungültige Seitennavigation der Codex Modellliste.');
           }
+
           seenCursors.add(cursor);
           requestId++;
-          writeMessage(child, { id: requestId, method: 'model/list', params: { limit: 100, includeHidden: true, cursor: cursor } });
+          writeMessage(child, { id: requestId, method: 'model/list', params: { limit: 100, includeHidden: true, cursor } });
           return;
         }
+
         finish();
-      } catch (error) {
-        finish(error);
+      } catch (err) {
+        finish(err);
       }
     });
 
     writeMessage(child, {
       id: requestId,
       method: 'initialize',
-      params: { clientInfo: { name: 'docsvault_model_check', version: '0.2.0' } }
+      params: { clientInfo: { name: 'docsvault_model_check', version: '0.2.0' } },
     });
 
-    function finish(error) {
+    function finish(err) {
       if (finished) {
         return;
       }
 
       finished = true;
-      failure = error;
+      failure = err;
       clearTimeout(timeoutTimer);
       child.stdin.end();
       cleanupTimer = setTimeout(function () {
-        // Der npm Launcher und sein nativer Kindprozess müssen gemeinsam beendet werden.
+        // the npm launcher and its native child process have to be killed together
         try {
           if (process.platform === 'win32' && child.pid) {
             spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true, timeout: 5000 });
@@ -230,9 +233,11 @@ function isValidModel(model) {
   if (!model || typeof model.model !== 'string' || !model.model.trim()) {
     return false;
   }
+
   if (!Array.isArray(model.supportedReasoningEfforts)) {
     return false;
   }
+
   if (model.inputModalities && !Array.isArray(model.inputModalities)) {
     return false;
   }
@@ -244,4 +249,13 @@ function isValidModel(model) {
     }
   }
   return true;
+}
+
+if (process.argv[1] === SCRIPT_PATH) {
+  resolveCodexModel().then(function (selection) {
+    console.log(`Codex Modell geprüft: ${selection.model}, Reasoning: ${selection.reasoningEffort}.`);
+  }).catch(function (err) {
+    console.error(err.message);
+    process.exitCode = 1;
+  });
 }
