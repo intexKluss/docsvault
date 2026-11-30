@@ -7,37 +7,25 @@ import { WebSocket } from 'ws';
 import { createServer } from '../src/server.js';
 import { createTempVaultsRoot } from './helpers/temp-vault.js';
 
-function fakeBridge() {
-  return {
-    async createSession(toolPrefix) {
-      let ready = false;
-      return {
-        toolPrefix,
-        get ready() { return ready; },
-        get destroyed() { return false; },
-        async warmUp() { ready = true; },
-        async *send() { yield { type: 'chunk', content: 'ok' }; yield { type: 'done' }; },
-        async destroy() {},
-      };
-    },
-  };
-}
-
 describe('Server bug report', () => {
-  let server, port, vaults, reportsFile, dir;
+  var server;
+  var port;
+  var vaults;
+  var reportsDir;
+  var reportsFile;
 
   before(async () => {
-    dir = mkdtempSync(join(tmpdir(), 'reports-'));
-    reportsFile = join(dir, 'reports.json');
+    reportsDir = mkdtempSync(join(tmpdir(), 'reports-'));
+    reportsFile = join(reportsDir, 'reports.json');
     vaults = createTempVaultsRoot({
       otris: { meta: { name: 'otris', description: 'Test', toolPrefix: 'otris' }, files: { 'howtos/x.md': '# X\n\ninhalt' } },
     });
     process.env.ALLOW_NO_ORIGIN = 'true';
     process.env.VAULTS_ROOT = vaults.root;
     process.env.REPORTS_PATH = reportsFile;
-    const r = await createServer({ port: 0, bridge: fakeBridge() });
-    server = r.server;
-    port = r.port;
+    var result = await createServer({ port: 0, bridge: fakeBridge() });
+    server = result.server;
+    port = result.port;
   });
 
   after(() => {
@@ -45,20 +33,26 @@ describe('Server bug report', () => {
     delete process.env.VAULTS_ROOT;
     delete process.env.REPORTS_PATH;
     vaults.cleanup();
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(reportsDir, { recursive: true, force: true });
     server.close();
     setTimeout(() => process.exit(0), 500);
   });
 
   it('speichert report mit ISO-timestamp und lesbarer localTime', async () => {
-    const ws = new WebSocket(`ws://127.0.0.1:${port}`);
-    await new Promise((res, rej) => { ws.on('open', res); ws.on('error', rej); });
+    var ws = new WebSocket(`ws://127.0.0.1:${port}`);
+    await new Promise((resolve, reject) => {
+      ws.on('open', resolve);
+      ws.on('error', reject);
+    });
 
-    const saved = new Promise((res, rej) => {
-      const t = setTimeout(() => rej(new Error('kein report_saved empfangen')), 4000);
-      ws.on('message', (d) => {
-        const m = JSON.parse(d.toString());
-        if (m.type === 'report_saved') { clearTimeout(t); res(); }
+    var saved = new Promise((resolve, reject) => {
+      var timer = setTimeout(() => reject(new Error('kein report_saved empfangen')), 4000);
+      ws.on('message', (data) => {
+        var message = JSON.parse(data.toString());
+        if (message.type === 'report_saved') {
+          clearTimeout(timer);
+          resolve();
+        }
       });
     });
 
@@ -75,13 +69,38 @@ describe('Server bug report', () => {
     await saved;
     ws.close();
 
-    const lines = readFileSync(reportsFile, 'utf8').trim().split('\n');
-    const rep = JSON.parse(lines[lines.length - 1]);
+    var lines = readFileSync(reportsFile, 'utf8').trim().split('\n');
+    var report = JSON.parse(lines[lines.length - 1]);
 
-    assert.ok(rep.timestamp, 'ISO timestamp vorhanden');
-    assert.ok(rep.localTime && /\d{2}\.\d{2}\.\d{4}/.test(rep.localTime), 'lesbares deutsches datum');
-    assert.equal(rep.chatContext.length, 2);
-    assert.equal(rep.chatContext[0].role, 'user');
-    assert.equal(rep.chatContext[1].role, 'assistant');
+    assert.ok(report.timestamp, 'ISO timestamp vorhanden');
+    assert.ok(report.localTime && /\d{2}\.\d{2}\.\d{4}/.test(report.localTime), 'lesbares deutsches datum');
+    assert.equal(report.chatContext.length, 2);
+    assert.equal(report.chatContext[0].role, 'user');
+    assert.equal(report.chatContext[1].role, 'assistant');
   });
 });
+
+function fakeBridge() {
+  return {
+    async createSession(toolPrefix) {
+      var ready = false;
+      return {
+        toolPrefix,
+        get ready() {
+          return ready;
+        },
+        get destroyed() {
+          return false;
+        },
+        async warmUp() {
+          ready = true;
+        },
+        async *send() {
+          yield { type: 'chunk', content: 'ok' };
+          yield { type: 'done' };
+        },
+        async destroy() {},
+      };
+    },
+  };
+}

@@ -1,59 +1,12 @@
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
+import { WebSocket } from 'ws';
 import { createServer } from '../src/server.js';
 import { clearVaultCache } from '../src/tools/vault-cache.js';
 import { createTempVaultsRoot } from './helpers/temp-vault.js';
 
-// minimaler fake-bridge für die ws-tests. warmUp ist sofort fertig, send liefert
-// einen kurzen stream. deterministisch, keine echten subprozesse.
-function fakeBridge(warmUpError) {
-  return {
-    async createSession(toolPrefix) {
-      let ready = false;
-      let destroyed = false;
-      return {
-        toolPrefix,
-        get ready() { return ready; },
-        get destroyed() { return destroyed; },
-        async warmUp() {
-          if (warmUpError) throw new Error(warmUpError);
-          ready = true;
-        },
-        async *send() {
-          yield { type: 'chunk', content: 'ok' };
-          yield { type: 'done' };
-        },
-        async destroy() { destroyed = true; },
-      };
-    },
-  };
-}
-
-// sammelt ws-frames bis ein frame mit einem der erwarteten typen kommt.
-function waitForType(ws, types, timeoutMs = 3000) {
-  const want = new Set(Array.isArray(types) ? types : [types]);
-  const seen = [];
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => {
-      ws.off('message', onMsg);
-      reject(new Error(`timeout waiting for ${[...want].join('|')}, saw: ${seen.map(m => m.type).join(',')}`));
-    }, timeoutMs);
-    function onMsg(data) {
-      const msg = JSON.parse(data.toString());
-      seen.push(msg);
-      if (want.has(msg.type)) {
-        clearTimeout(timer);
-        ws.off('message', onMsg);
-        resolve({ msg, seen });
-      }
-    }
-    ws.on('message', onMsg);
-  });
-}
-
-// server.test nutzt einen fixture-vault (otris-Content liegt nicht mehr im repo)
-const { root: TEST_VAULTS_ROOT, cleanup: cleanupTestVaults } = createTempVaultsRoot({
+var TEST_VAULTS = createTempVaultsRoot({
   'otris': {
     meta: { name: 'otris', description: 'Test otris vault', toolPrefix: 'otris' },
     files: {
@@ -72,12 +25,14 @@ const { root: TEST_VAULTS_ROOT, cleanup: cleanupTestVaults } = createTempVaultsR
 });
 
 describe('Server', () => {
-  let server, port, baseUrl;
+  var server;
+  var port;
+  var baseUrl;
 
   before(async () => {
     process.env.ALLOW_NO_ORIGIN = 'true';
-    process.env.VAULTS_ROOT = TEST_VAULTS_ROOT;
-    const result = await createServer({ port: 0 });
+    process.env.VAULTS_ROOT = TEST_VAULTS.root;
+    var result = await createServer({ port: 0 });
     server = result.server;
     port = result.port;
     baseUrl = `http://127.0.0.1:${port}`;
@@ -86,24 +41,24 @@ describe('Server', () => {
   after(() => {
     delete process.env.ALLOW_NO_ORIGIN;
     delete process.env.VAULTS_ROOT;
-    cleanupTestVaults();
+    TEST_VAULTS.cleanup();
     server.close();
-    // force exit: bridge warmup keeps event loop alive
+    // der warm-up der echten bridge hält die event loop offen
     setTimeout(() => process.exit(0), 500);
   });
 
   describe('Static files', () => {
     it('serves index.html at root', async () => {
-      const res = await fetch(`${baseUrl}/`);
+      var res = await fetch(`${baseUrl}/`);
       assert.equal(res.status, 200);
-      const text = await res.text();
+      var text = await res.text();
       assert.ok(text.includes('<!DOCTYPE html>'));
       assert.ok(text.includes('docsvault'));
     });
 
     it('sets CSP header', async () => {
-      const res = await fetch(`${baseUrl}/`);
-      const csp = res.headers.get('content-security-policy');
+      var res = await fetch(`${baseUrl}/`);
+      var csp = res.headers.get('content-security-policy');
       assert.ok(csp);
       assert.ok(csp.includes("default-src 'self'"));
     });
@@ -111,7 +66,7 @@ describe('Server', () => {
 
   it('builds the search index before createServer returns', async () => {
     await new Promise(resolve => setImmediate(resolve));
-    clearVaultCache(join(TEST_VAULTS_ROOT, 'otris'));
+    clearVaultCache(join(TEST_VAULTS.root, 'otris'));
 
     var logs = [];
     var originalLog = console.log;
@@ -128,44 +83,53 @@ describe('Server', () => {
 
     result.server.close();
     var sawIndex = false;
-    for (var i = 0; i < logs.length; i++) {
-      if (logs[i].startsWith('[server] otris: ')) sawIndex = true;
+    for (var logIndex = 0; logIndex < logs.length; logIndex++) {
+      if (logs[logIndex].startsWith('[server] otris: ')) {
+        sawIndex = true;
+      }
     }
     assert.ok(sawIndex);
   });
 
   describe('REST API', () => {
     it('GET /api/health returns ok', async () => {
-      const res = await fetch(`${baseUrl}/api/health`);
+      var res = await fetch(`${baseUrl}/api/health`);
       assert.equal(res.status, 200);
-      const data = await res.json();
+      var data = await res.json();
       assert.equal(data.status, 'ok');
     });
 
     it('GET /api/vaults lists available vaults', async () => {
-      const res = await fetch(`${baseUrl}/api/vaults`);
+      var res = await fetch(`${baseUrl}/api/vaults`);
       assert.equal(res.status, 200);
-      const data = await res.json();
+      var data = await res.json();
       assert.ok(Array.isArray(data.vaults));
-      assert.ok(data.vaults.some(v => v.toolPrefix === 'otris'));
+
+      var listsOtris = false;
+      for (var vaultIndex = 0; vaultIndex < data.vaults.length; vaultIndex++) {
+        if (data.vaults[vaultIndex].toolPrefix === 'otris') {
+          listsOtris = true;
+        }
+      }
+      assert.ok(listsOtris);
     });
 
     it('GET /api/otris/status returns vault status', async () => {
-      const res = await fetch(`${baseUrl}/api/otris/status`);
+      var res = await fetch(`${baseUrl}/api/otris/status`);
       assert.equal(res.status, 200);
-      const data = await res.json();
+      var data = await res.json();
       assert.ok(data.status);
     });
 
     it('GET /api/otris/search requires query param', async () => {
-      const res = await fetch(`${baseUrl}/api/otris/search`);
+      var res = await fetch(`${baseUrl}/api/otris/search`);
       assert.equal(res.status, 400);
     });
 
     it('GET /api/otris/search works with valid query', async () => {
-      const res = await fetch(`${baseUrl}/api/otris/search?query=DocFile`);
+      var res = await fetch(`${baseUrl}/api/otris/search?query=DocFile`);
       assert.equal(res.status, 200);
-      const data = await res.json();
+      var data = await res.json();
       assert.ok(Array.isArray(data));
       assert.ok(Array.isArray(data[0].matches));
       assert.ok(data[0].matches.length >= 1, 'title-only detailed hit needs a synthetic match');
@@ -174,11 +138,7 @@ describe('Server', () => {
     it('keeps parent-folder path matches in the legacy detailed shape', async () => {
       var response = await fetch(`${baseUrl}/api/otris/search?query=SpecialFolder`);
       assert.equal(response.status, 200);
-      var results = await response.json();
-      var page;
-      for (var resultIndex = 0; resultIndex < results.length; resultIndex++) {
-        if (results[resultIndex].file === 'SpecialFolder/Page') page = results[resultIndex];
-      }
+      var page = findPage(await response.json(), 'SpecialFolder/Page');
 
       assert.ok(page);
       assert.equal(page.titleMatch, true);
@@ -189,17 +149,15 @@ describe('Server', () => {
     it('marks a mixed path and body query as a legacy titleMatch', async () => {
       var response = await fetch(`${baseUrl}/api/otris/search?query=SpecialFolder%20BodyNeedle`);
       assert.equal(response.status, 200);
-      var results = await response.json();
-      var page;
-      for (var resultIndex = 0; resultIndex < results.length; resultIndex++) {
-        if (results[resultIndex].file === 'SpecialFolder/Page') page = results[resultIndex];
-      }
+      var page = findPage(await response.json(), 'SpecialFolder/Page');
 
       assert.ok(page);
       assert.equal(page.titleMatch, true);
       var sawBodyNeedle = false;
       for (var matchIndex = 0; matchIndex < page.matches.length; matchIndex++) {
-        if (/BodyNeedle/.test(page.matches[matchIndex].text)) sawBodyNeedle = true;
+        if (/BodyNeedle/.test(page.matches[matchIndex].text)) {
+          sawBodyNeedle = true;
+        }
       }
       assert.equal(sawBodyNeedle, true);
     });
@@ -207,11 +165,7 @@ describe('Server', () => {
     it('does not mark partial path words as a legacy titleMatch', async () => {
       var response = await fetch(`${baseUrl}/api/otris/search?query=Special`);
       assert.equal(response.status, 200);
-      var results = await response.json();
-      var page;
-      for (var resultIndex = 0; resultIndex < results.length; resultIndex++) {
-        if (results[resultIndex].file === 'SpecialFolder/Page') page = results[resultIndex];
-      }
+      var page = findPage(await response.json(), 'SpecialFolder/Page');
 
       assert.ok(page);
       assert.equal(page.titleMatch, false);
@@ -220,11 +174,7 @@ describe('Server', () => {
     it('returns a synthetic detailed match for a heading-only hit', async () => {
       var response = await fetch(`${baseUrl}/api/otris/search?query=UniqueHeading`);
       assert.equal(response.status, 200);
-      var results = await response.json();
-      var page;
-      for (var resultIndex = 0; resultIndex < results.length; resultIndex++) {
-        if (results[resultIndex].file === 'portalscript-api/HeadingOnly') page = results[resultIndex];
-      }
+      var page = findPage(await response.json(), 'portalscript-api/HeadingOnly');
 
       assert.ok(page);
       assert.equal(page.matches.length, 1);
@@ -236,11 +186,7 @@ describe('Server', () => {
     it('returns the structural H1 as a synthetic detailed match', async () => {
       var response = await fetch(`${baseUrl}/api/otris/search?query=UniqueTopHeading`);
       assert.equal(response.status, 200);
-      var results = await response.json();
-      var page;
-      for (var resultIndex = 0; resultIndex < results.length; resultIndex++) {
-        if (results[resultIndex].file === 'portalscript-api/TopHeading') page = results[resultIndex];
-      }
+      var page = findPage(await response.json(), 'portalscript-api/TopHeading');
 
       assert.ok(page);
       assert.equal(page.headings.length, 0);
@@ -253,11 +199,7 @@ describe('Server', () => {
     it('prefers a concrete H2 match over the title fallback', async () => {
       var response = await fetch(`${baseUrl}/api/otris/search?query=Guide%20UniqueHeading`);
       assert.equal(response.status, 200);
-      var results = await response.json();
-      var page;
-      for (var resultIndex = 0; resultIndex < results.length; resultIndex++) {
-        if (results[resultIndex].file === 'portalscript-api/Guide') page = results[resultIndex];
-      }
+      var page = findPage(await response.json(), 'portalscript-api/Guide');
 
       assert.ok(page);
       assert.equal(page.titleMatch, true);
@@ -270,11 +212,7 @@ describe('Server', () => {
     it('returns a partially matched multi-token heading as the synthetic match', async () => {
       var response = await fetch(`${baseUrl}/api/otris/search?query=Unique`);
       assert.equal(response.status, 200);
-      var results = await response.json();
-      var page;
-      for (var resultIndex = 0; resultIndex < results.length; resultIndex++) {
-        if (results[resultIndex].file === 'portalscript-api/MultiHeading') page = results[resultIndex];
-      }
+      var page = findPage(await response.json(), 'portalscript-api/MultiHeading');
 
       assert.ok(page);
       assert.equal(page.matches.length, 1);
@@ -309,12 +247,12 @@ describe('Server', () => {
     });
 
     it('GET /api/otris/search clamps max_results', async () => {
-      const res = await fetch(`${baseUrl}/api/otris/search?query=test&max_results=999999`);
+      var res = await fetch(`${baseUrl}/api/otris/search?query=test&max_results=999999`);
       assert.equal(res.status, 200);
     });
 
     it('GET /api/otris/search handles non-numeric max_results', async () => {
-      const res = await fetch(`${baseUrl}/api/otris/search?query=test&max_results=abc`);
+      var res = await fetch(`${baseUrl}/api/otris/search?query=test&max_results=abc`);
       assert.equal(res.status, 200);
     });
 
@@ -327,7 +265,7 @@ describe('Server', () => {
     });
 
     it('GET /api/otris/read requires path param', async () => {
-      const res = await fetch(`${baseUrl}/api/otris/read`);
+      var res = await fetch(`${baseUrl}/api/otris/read`);
       assert.equal(res.status, 400);
     });
 
@@ -358,7 +296,7 @@ describe('Server', () => {
     });
 
     it('GET /api/otris/read returns 404 for missing doc', async () => {
-      const res = await fetch(`${baseUrl}/api/otris/read?path=nonexistent/doc`);
+      var res = await fetch(`${baseUrl}/api/otris/read?path=nonexistent/doc`);
       assert.equal(res.status, 404);
     });
 
@@ -370,40 +308,39 @@ describe('Server', () => {
     });
 
     it('GET /api/otris/list requires section param', async () => {
-      const res = await fetch(`${baseUrl}/api/otris/list`);
+      var res = await fetch(`${baseUrl}/api/otris/list`);
       assert.equal(res.status, 400);
     });
 
     it('GET /api/otris/overview works without params', async () => {
-      const res = await fetch(`${baseUrl}/api/otris/overview`);
+      var res = await fetch(`${baseUrl}/api/otris/overview`);
       assert.equal(res.status, 200);
-      const data = await res.json();
+      var data = await res.json();
       assert.ok(data.text);
     });
 
     it('GET /api/otris/search rejects empty query', async () => {
-      const res = await fetch(`${baseUrl}/api/otris/search?query=`);
+      var res = await fetch(`${baseUrl}/api/otris/search?query=`);
       assert.equal(res.status, 400);
     });
 
     it('GET /api/otris/search rejects whitespace query', async () => {
-      const res = await fetch(`${baseUrl}/api/otris/search?query=%20%20`);
+      var res = await fetch(`${baseUrl}/api/otris/search?query=%20%20`);
       assert.equal(res.status, 400);
     });
 
     it('GET /api/otris/list returns array for valid section', async () => {
-      const res = await fetch(`${baseUrl}/api/otris/list?section=portalscript-api`);
+      var res = await fetch(`${baseUrl}/api/otris/list?section=portalscript-api`);
       assert.equal(res.status, 200);
-      const data = await res.json();
+      var data = await res.json();
       assert.ok(Array.isArray(data));
     });
   });
 
   describe('WebSocket', () => {
     it('accepts connections and sends session_init', async () => {
-      const { default: WebSocket } = await import('ws');
-      const ws = new WebSocket(`ws://127.0.0.1:${port}`);
-      const msg = await new Promise((resolve, reject) => {
+      var ws = new WebSocket(`ws://127.0.0.1:${port}`);
+      var msg = await new Promise((resolve, reject) => {
         ws.on('message', data => resolve(JSON.parse(data.toString())));
         ws.on('error', reject);
       });
@@ -411,17 +348,13 @@ describe('Server', () => {
       ws.close();
     });
 
-    // der server-ip-fall: seite wird über irgendeine ip/domain aufgerufen die
-    // weder localhost noch ALLOWED_ORIGINS ist. same-origin (Origin-host ==
-    // Host-header) muss trotzdem reinkommen, sonst ist der web-chat auf jedem
-    // deployment ohne exakt passendes ALLOWED_ORIGINS tot.
+    // seite über eine ip oder domain ohne ALLOWED_ORIGINS-eintrag, same origin muss trotzdem durchgehen
     it('accepts same-origin connections for arbitrary hosts', async () => {
-      const { default: WebSocket } = await import('ws');
-      const ws = new WebSocket(`ws://127.0.0.1:${port}`, {
+      var ws = new WebSocket(`ws://127.0.0.1:${port}`, {
         headers: { Host: `testserver.intern:${port}` },
         origin: `http://testserver.intern:${port}`,
       });
-      const msg = await new Promise((resolve, reject) => {
+      var msg = await new Promise((resolve, reject) => {
         ws.on('message', data => resolve(JSON.parse(data.toString())));
         ws.on('error', reject);
       });
@@ -430,12 +363,11 @@ describe('Server', () => {
     });
 
     it('rejects cross-origin connections', async () => {
-      const { default: WebSocket } = await import('ws');
-      const ws = new WebSocket(`ws://127.0.0.1:${port}`, {
+      var ws = new WebSocket(`ws://127.0.0.1:${port}`, {
         origin: 'http://evil.example',
       });
-      const result = await new Promise((resolve) => {
-        ws.on('unexpected-response', (_req, res) => resolve({ status: res.statusCode }));
+      var result = await new Promise((resolve) => {
+        ws.on('unexpected-response', (request, response) => resolve({ status: response.statusCode }));
         ws.on('error', () => resolve({ status: 'error' }));
         ws.on('open', () => resolve({ status: 'open' }));
       });
@@ -446,82 +378,78 @@ describe('Server', () => {
 
   describe('MCP endpoints', () => {
     it('GET /mcp returns 405', async () => {
-      const res = await fetch(`${baseUrl}/mcp`);
+      var res = await fetch(`${baseUrl}/mcp`);
       assert.equal(res.status, 405);
     });
 
     it('DELETE /mcp returns 405', async () => {
-      const res = await fetch(`${baseUrl}/mcp`, { method: 'DELETE' });
+      var res = await fetch(`${baseUrl}/mcp`, { method: 'DELETE' });
       assert.equal(res.status, 405);
     });
   });
 
-  // eigener server mit injiziertem fake-bridge und 2 vaults (kein auto-warmup,
-  // select_vault wird gebraucht). low rate-limit für den spam-test.
+  // zwei vaults, damit kein auto-warm-up läuft und select_vault gebraucht wird
   describe('WebSocket select_vault + ordering', () => {
-    let fbServer, fbPort;
-    let fbCleanup;
-    let WebSocket;
+    var selectServer;
+    var selectPort;
+    var selectVaults;
 
     before(async () => {
-      ({ default: WebSocket } = await import('ws'));
-      const { root, cleanup } = createTempVaultsRoot({
+      selectVaults = createTempVaultsRoot({
         'va': { meta: { name: 'va', description: 'Vault A', toolPrefix: 'va' }, files: { 'x/a.md': '# A' } },
         'vb': { meta: { name: 'vb', description: 'Vault B', toolPrefix: 'vb' }, files: { 'x/b.md': '# B' } },
       });
-      fbCleanup = cleanup;
-      process.env.VAULTS_ROOT = root;
+      process.env.VAULTS_ROOT = selectVaults.root;
       process.env.RATE_LIMIT_PER_MIN = '3';
-      const result = await createServer({ port: 0, bridge: fakeBridge() });
-      fbServer = result.server;
-      fbPort = result.port;
+      var result = await createServer({ port: 0, bridge: fakeBridge() });
+      selectServer = result.server;
+      selectPort = result.port;
     });
 
     after(() => {
       delete process.env.RATE_LIMIT_PER_MIN;
-      process.env.VAULTS_ROOT = TEST_VAULTS_ROOT;
-      fbCleanup();
-      fbServer.close();
+      process.env.VAULTS_ROOT = TEST_VAULTS.root;
+      selectVaults.cleanup();
+      selectServer.close();
     });
 
     function connect() {
       return new Promise((resolve, reject) => {
-        const ws = new WebSocket(`ws://127.0.0.1:${fbPort}`);
+        var ws = new WebSocket(`ws://127.0.0.1:${selectPort}`);
         ws.on('open', () => resolve(ws));
         ws.on('error', reject);
       });
     }
 
-    // läuft VOR dem spam-test, damit das per-IP rate-limit noch budget hat.
+    // muss vor dem spam-test laufen, solange das rate-limit pro ip noch budget hat
     it('does not lock the vault selector after a rejected first message', async () => {
-      const ws = await connect();
-      // erste nachricht ist ungültig (leer) -> validierung schlägt fehl (vor dem
-      // rate-limit, verbraucht also kein budget). messageSent darf NICHT gesetzt werden.
-      const errP = waitForType(ws, ['error'], 3000);
+      var ws = await connect();
+      var errorWait = waitForType(ws, ['error']);
       ws.send(JSON.stringify({ type: 'message', content: '   ' }));
-      const { msg: err } = await errP;
-      assert.match(err.message, /leer/i);
+      var error = await errorWait;
+      assert.match(error.message, /leer/i);
 
-      // select_vault muss danach noch funktionieren (selector nicht gelockt).
-      const readyP = waitForType(ws, ['session_ready', 'error'], 3000);
+      var readyWait = waitForType(ws, ['session_ready', 'error']);
       ws.send(JSON.stringify({ type: 'select_vault', toolPrefix: 'va' }));
-      const { msg: ready } = await readyP;
+      var ready = await readyWait;
       assert.equal(ready.type, 'session_ready');
       assert.equal(ready.toolPrefix, 'va');
       ws.close();
     });
 
     it('rate-limits select_vault spam', async () => {
-      const ws = await connect();
-      // rate-limit ist 3/min pro IP. abwechselnd va/vb wählen, damit kein
-      // duplikat-drop greift. sobald das budget aufgebraucht ist kommt der throttle.
-      let throttled = false;
-      for (let i = 0; i < 6; i++) {
-        const prefix = i % 2 === 0 ? 'va' : 'vb';
-        const p = waitForType(ws, ['session_ready', 'error'], 3000);
-        ws.send(JSON.stringify({ type: 'select_vault', toolPrefix: prefix }));
-        const { msg } = await p;
-        if (msg.type === 'error' && /zu schnell/i.test(msg.message)) {
+      var ws = await connect();
+      // abwechselnd va und vb, damit kein duplikat-drop greift
+      var throttled = false;
+      for (var attempt = 0; attempt < 6; attempt++) {
+        var toolPrefix = 'vb';
+        if (attempt % 2 === 0) {
+          toolPrefix = 'va';
+        }
+        var answerWait = waitForType(ws, ['session_ready', 'error']);
+        ws.send(JSON.stringify({ type: 'select_vault', toolPrefix }));
+        var answer = await answerWait;
+        if (answer.type === 'error' && /zu schnell/i.test(answer.message)) {
           throttled = true;
           break;
         }
@@ -541,21 +469,20 @@ describe('Server', () => {
         port: 0,
         bridge: fakeBridge('Your access token could not be refreshed because your refresh token was revoked.'),
       });
-      var WebSocket = (await import('ws')).default;
       var ws = new WebSocket(`ws://127.0.0.1:${result.port}`);
-      var errorResult = waitForType(ws, 'error');
+      var errorWait = waitForType(ws, ['error']);
       await new Promise((resolve, reject) => {
         ws.on('open', resolve);
         ws.on('error', reject);
       });
-      var waitResult = await errorResult;
+      var error = await errorWait;
 
-      assert.equal(waitResult.msg.message, 'Die Anmeldung für den KI-Chat ist abgelaufen. Bitte informiere einen Administrator.');
+      assert.equal(error.message, 'Die Anmeldung für den KI-Chat ist abgelaufen. Bitte informiere einen Administrator.');
 
       ws.close();
       result.server.close();
       vaults.cleanup();
-      process.env.VAULTS_ROOT = TEST_VAULTS_ROOT;
+      process.env.VAULTS_ROOT = TEST_VAULTS.root;
     });
 
     it('tells the user when the chat cannot reach the docs', async () => {
@@ -567,23 +494,84 @@ describe('Server', () => {
         port: 0,
         bridge: fakeBridge('Codex Exec exited with code 1: Error: required MCP servers failed to initialize: docsvault_chat: handshaking with MCP server failed'),
       });
-      var WebSocket = (await import('ws')).default;
       var ws = new WebSocket(`ws://127.0.0.1:${result.port}`);
       try {
-        var errorResult = waitForType(ws, 'error');
+        var errorWait = waitForType(ws, ['error']);
         await new Promise((resolve, reject) => {
           ws.on('open', resolve);
           ws.on('error', reject);
         });
-        var waitResult = await errorResult;
+        var error = await errorWait;
 
-        assert.equal(waitResult.msg.message, 'Der KI-Chat erreicht die Dokumentation gerade nicht. Bitte informiere einen Administrator.');
+        assert.equal(error.message, 'Der KI-Chat erreicht die Dokumentation gerade nicht. Bitte informiere einen Administrator.');
       } finally {
         ws.close();
         result.server.close();
         vaults.cleanup();
-        process.env.VAULTS_ROOT = TEST_VAULTS_ROOT;
+        process.env.VAULTS_ROOT = TEST_VAULTS.root;
       }
     });
   });
 });
+
+function fakeBridge(warmUpError) {
+  return {
+    async createSession(toolPrefix) {
+      var ready = false;
+      var destroyed = false;
+      return {
+        toolPrefix,
+        get ready() {
+          return ready;
+        },
+        get destroyed() {
+          return destroyed;
+        },
+        async warmUp() {
+          if (warmUpError) {
+            throw new Error(warmUpError);
+          }
+          ready = true;
+        },
+        async *send() {
+          yield { type: 'chunk', content: 'ok' };
+          yield { type: 'done' };
+        },
+        async destroy() {
+          destroyed = true;
+        },
+      };
+    },
+  };
+}
+
+function findPage(results, file) {
+  for (var resultIndex = 0; resultIndex < results.length; resultIndex++) {
+    if (results[resultIndex].file === file) {
+      return results[resultIndex];
+    }
+  }
+  return undefined;
+}
+
+function waitForType(ws, wantedTypes) {
+  var seenTypes = [];
+  return new Promise((resolve, reject) => {
+    var timer = setTimeout(() => {
+      ws.off('message', onMessage);
+      reject(new Error(`timeout waiting for ${wantedTypes}, saw: ${seenTypes}`));
+    }, 3000);
+
+    function onMessage(data) {
+      var msg = JSON.parse(data.toString());
+      seenTypes.push(msg.type);
+      if (wantedTypes.includes(msg.type)) {
+        clearTimeout(timer);
+        ws.off('message', onMessage);
+        resolve(msg);
+      }
+    }
+
+    ws.on('message', onMessage);
+  });
+}
