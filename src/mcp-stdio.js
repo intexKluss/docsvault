@@ -18,8 +18,6 @@ export async function startMcpStdio(options = {}) {
   if (registry.length === 0) {
     console.error(`[mcp-stdio] WARNING: no vaults found under ${vaultsRoot}`);
   }
-  // den index baut erst die erste suche. vorher dauert er pro vault sekunden, und
-  // mcp clients geben einem server nur ein kurzes startfenster.
   var server = createServer(registry);
   var transport = new Transport();
   await server.connect(transport);
