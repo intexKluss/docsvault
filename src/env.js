@@ -1,19 +1,15 @@
-var warnedNames = new Set();
-
 export function readIntEnv(name, fallback) {
   var rawValue = process.env[name];
   if (!rawValue) {
     return fallback;
   }
 
-  var parsed = parseInt(rawValue, 10);
-  if (!Number.isNaN(parsed)) {
-    return parsed;
+  // every caller is a port, size or limit, so zero or less would silently block everything
+  var value = Number(rawValue);
+  if (Number.isInteger(value) && value >= 1) {
+    return value;
   }
 
-  if (!warnedNames.has(name)) {
-    warnedNames.add(name);
-    console.warn(`[env] ${name}="${rawValue}" is not a number, using ${fallback}`);
-  }
+  console.warn(`[env] ${name}="${rawValue}" is not a whole number of at least 1, using ${fallback}`);
   return fallback;
 }

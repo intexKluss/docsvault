@@ -178,7 +178,7 @@ Codex Bridge: nutzt MCP über die Codex CLI Config.
 | `API_RATE_LIMIT_PER_MIN` | `60` | Max REST API Requests pro Minute/IP |
 | `API_TOKEN` | kein | Wenn gesetzt: erzwingt Bearer Token Auth (`Authorization: Bearer <TOKEN>`) auf `/api`, `/sse`, `/messages`, `/mcp` und dem WebSocket. Unset = offen (Default) |
 
-Ist eine Zahl ungültig (zum Beispiel `MAX_SESSIONS=abc`), gilt der Default, und der Server schreibt eine Warnung ins Log.
+Zahlen müssen ganze Zahlen ab 1 sein (`1e3` gilt als 1000). Ist ein Wert ungültig (zum Beispiel `MAX_SESSIONS=abc`, `50abc`, `1.5` oder `0`), gilt der Default, und der Server schreibt eine Warnung ins Log.
 
 ## Frontend (app.js)
 

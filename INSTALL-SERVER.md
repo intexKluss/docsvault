@@ -223,7 +223,7 @@ Weitere Clients stehen in [INSTALL-DEVELOPER.md](INSTALL-DEVELOPER.md).
 | `MAX_MESSAGE_LENGTH` | `2000` | Max Zeichen pro Chat Nachricht |
 | `API_TOKEN` | kein | Wenn gesetzt: erzwingt Bearer Token Auth auf `/api`, `/sse`, `/messages`, `/mcp` und dem WebSocket. Unset = offen (Default Verhalten) |
 
-Ist eine Zahl ungültig (zum Beispiel `MAX_SESSIONS=abc`), gilt der Default, und der Server schreibt eine Warnung ins Log.
+Zahlen müssen ganze Zahlen ab 1 sein (`1e3` gilt als 1000). Ist ein Wert ungültig (zum Beispiel `MAX_SESSIONS=abc`, `50abc`, `1.5` oder `0`), gilt der Default, und der Server schreibt eine Warnung ins Log.
 
 ## Endpoints
 
