@@ -5,122 +5,88 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 var SCRIPT_PATH = fileURLToPath(import.meta.url);
+var PACKAGE_JSON_PATH = fileURLToPath(new URL('../package.json', import.meta.url));
+var MODEL_SCRIPT_PATH = fileURLToPath(new URL('../src/codex-model.js', import.meta.url));
 
 if (process.argv[1] === SCRIPT_PATH) {
-  var packageNames = process.argv.slice(2);
-  var directDependencies = readDirectDependencies();
-  process.exitCode = updateDependencies(packageNames, directDependencies, spawnSync, process);
+  var packageJson = JSON.parse(readFileSync(PACKAGE_JSON_PATH, 'utf8'));
+  var directDependencies = { ...packageJson.dependencies, ...packageJson.devDependencies };
+  process.exitCode = updateDependencies(process.argv.slice(2), directDependencies, spawnSync, process);
 }
 
 export function updateDependencies(packageNames, directDependencies, spawn, runtime) {
-  if (!Array.isArray(packageNames) || packageNames.length === 0) {
+  if (packageNames.length === 0) {
     console.error('Usage: npm run deps:update -- <direct dependency> [...]');
     return 1;
   }
 
   var requestedPackages = [];
   var seenPackages = Object.create(null);
-  for (var validationIndex = 0; validationIndex < packageNames.length; validationIndex++) {
-    var packageName = packageNames[validationIndex];
+  for (var packageIndex = 0; packageIndex < packageNames.length; packageIndex++) {
+    var packageName = packageNames[packageIndex];
     if (!Object.hasOwn(directDependencies, packageName)) {
       console.error(`'${packageName}' ist keine direkte Dependency in package.json.`);
       return 1;
     }
-
-    if (seenPackages[packageName]) continue;
+    if (seenPackages[packageName]) {
+      continue;
+    }
     seenPackages[packageName] = true;
     requestedPackages.push(`${packageName}@latest`);
   }
 
   console.log(`Aktualisiere ${requestedPackages.length} direkte Dependencies...`);
-  var installArgs = ['install'].concat(requestedPackages);
-  var installResult = executeCommand('npm', installArgs, spawn, runtime);
-  var installExitCode = getExitCode(installResult, 'npm');
-  if (installExitCode !== 0) return installExitCode;
-
-  var checks = [
+  var npmCommands = [
+    ['install'].concat(requestedPackages),
     ['ls'],
     ['audit', '--omit=dev', '--audit-level=high'],
     ['test']
   ];
-
-  for (var checkIndex = 0; checkIndex < checks.length; checkIndex++) {
-    var checkResult = executeCommand('npm', checks[checkIndex], spawn, runtime);
-    var checkExitCode = getExitCode(checkResult, 'npm');
-    if (checkExitCode !== 0) return checkExitCode;
+  for (var commandIndex = 0; commandIndex < npmCommands.length; commandIndex++) {
+    var npmExitCode = runCommand('npm', npmCommands[commandIndex], 'npm', spawn, runtime);
+    if (npmExitCode !== 0) {
+      return npmExitCode;
+    }
   }
 
-  var modelScript = fileURLToPath(new URL('../src/codex-model.js', import.meta.url));
-  var modelResult = executeCommand('node', [modelScript], spawn, runtime);
-  var modelExitCode = getExitCode(modelResult, 'Codex Modellprüfung');
-  if (modelExitCode !== 0) return modelExitCode;
+  var modelExitCode = runCommand('node', [MODEL_SCRIPT_PATH], 'Codex Modellprüfung', spawn, runtime);
+  if (modelExitCode !== 0) {
+    return modelExitCode;
+  }
 
   var imageTag = `docsvault-dependency-check:${randomUUID()}`;
-  var buildArgs = [
-    'build',
-    '--platform',
-    'linux/amd64',
-    '-t',
-    imageTag,
-    '.'
-  ];
-  var buildResult = executeCommand('docker', buildArgs, spawn, runtime);
-  var buildExitCode = getExitCode(buildResult, 'docker');
-
-  var cleanupResult = executeCommand('docker', ['image', 'rm', imageTag], spawn, runtime);
-  var cleanupExitCode = getExitCode(cleanupResult, 'docker image rm');
-
-  if (buildExitCode !== 0) return buildExitCode;
-  if (cleanupExitCode !== 0) return cleanupExitCode;
+  var buildExitCode = runCommand('docker', ['build', '--platform', 'linux/amd64', '-t', imageTag, '.'], 'docker', spawn, runtime);
+  var cleanupExitCode = runCommand('docker', ['image', 'rm', imageTag], 'docker image rm', spawn, runtime);
+  if (buildExitCode !== 0) {
+    return buildExitCode;
+  }
+  if (cleanupExitCode !== 0) {
+    return cleanupExitCode;
+  }
 
   console.log('Dependency-Update geprüft. Prüfe jetzt package.json und package-lock.json vor dem Commit.');
   return 0;
 }
 
-function readDirectDependencies() {
-  var packagePath = fileURLToPath(new URL('../package.json', import.meta.url));
-  var packageJson = JSON.parse(readFileSync(packagePath, 'utf8'));
-  var directDependencies = {};
-  var groups = [packageJson.dependencies, packageJson.devDependencies];
-
-  for (var index = 0; index < groups.length; index++) {
-    var group = groups[index];
-    if (!group) continue;
-
-    for (var packageName in group) {
-      directDependencies[packageName] = true;
-    }
-  }
-
-  return directDependencies;
-}
-
-function executeCommand(command, args, spawn, runtime) {
+function runCommand(command, args, label, spawn, runtime) {
   var executable = command;
   var commandArgs = args;
-  if (command === 'node') executable = runtime.execPath;
-  if (runtime.platform === 'win32' && command === 'npm') {
-    var nodeDirectory = dirname(runtime.execPath);
-    var npmCliPath = resolve(nodeDirectory, 'node_modules', 'npm', 'bin', 'npm-cli.js');
+  if (command === 'node') {
     executable = runtime.execPath;
-    commandArgs = [npmCliPath].concat(args);
+  }
+  if (runtime.platform === 'win32' && command === 'npm') {
+    executable = runtime.execPath;
+    commandArgs = [resolve(dirname(runtime.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js')].concat(args);
   }
 
-  return spawn(executable, commandArgs, {
-    stdio: 'inherit'
-  });
-}
-
-function getExitCode(result, command) {
+  var result = spawn(executable, commandArgs, { stdio: 'inherit' });
   if (result.error) {
     console.error(result.error.message);
     return 1;
   }
-
   if (typeof result.status !== 'number') {
-    console.error(`${command} wurde ohne Exit-Code beendet.`);
+    console.error(`${label} wurde ohne Exit-Code beendet.`);
     return 1;
   }
-
   return result.status;
 }

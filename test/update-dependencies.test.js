@@ -10,20 +10,15 @@ test('updates unique direct dependencies in one install and runs every gate', fu
     '@openai/codex-sdk': '^0.153.4',
     zod: '^4.5.4'
   };
-
-  function spawn(command, args, options) {
-    calls.push([command, args, options]);
-    return { status: 0 };
-  }
-
   var runtime = {
     execPath: 'C:\\nodejs\\node.exe',
     platform: 'win32'
   };
+
   var exitCode = updateDependencies(
     ['@openai/codex-sdk', 'zod', '@openai/codex-sdk'],
     packages,
-    spawn,
+    createSpawn(calls, 0),
     runtime
   );
   var imageTag = calls[5][1][4];
@@ -67,12 +62,8 @@ test('updates unique direct dependencies in one install and runs every gate', fu
 test('rejects unknown packages before npm changes anything', function (t) {
   t.mock.method(console, 'error', function () {});
   var calls = [];
-  function spawn(command, args, options) {
-    calls.push([command, args, options]);
-    return { status: 0 };
-  }
 
-  var exitCode = updateDependencies(['express'], {}, spawn, process);
+  var exitCode = updateDependencies(['express'], {}, createSpawn(calls, 0), process);
 
   assert.equal(exitCode, 1);
   assert.deepEqual(calls, []);
@@ -81,14 +72,8 @@ test('rejects unknown packages before npm changes anything', function (t) {
 test('stops after a failed update', function (t) {
   t.mock.method(console, 'log', function () {});
   var calls = [];
-  var packages = { zod: '^4.5.4' };
 
-  function spawn(command, args, options) {
-    calls.push([command, args, options]);
-    return { status: 2 };
-  }
-
-  var exitCode = updateDependencies(['zod'], packages, spawn, process);
+  var exitCode = updateDependencies(['zod'], { zod: '^4.5.4' }, createSpawn(calls, 2), process);
 
   assert.equal(exitCode, 2);
   assert.equal(calls.length, 1);
@@ -97,15 +82,15 @@ test('stops after a failed update', function (t) {
 test('removes its temporary image after a failed build', function (t) {
   t.mock.method(console, 'log', function () {});
   var calls = [];
-  var packages = { zod: '^4.5.4' };
-
   function spawn(command, args, options) {
     calls.push([command, args, options]);
-    if (command === 'docker' && args[0] === 'build') return { status: 3 };
+    if (command === 'docker' && args[0] === 'build') {
+      return { status: 3 };
+    }
     return { status: 0 };
   }
 
-  var exitCode = updateDependencies(['zod'], packages, spawn, process);
+  var exitCode = updateDependencies(['zod'], { zod: '^4.5.4' }, spawn, process);
   var buildCall = calls[calls.length - 2];
   var cleanupCall = calls[calls.length - 1];
   var imageTag = buildCall[1][4];
@@ -120,14 +105,14 @@ test('removes its temporary image after a failed build', function (t) {
 
 test('fails when a successful build cannot be cleaned up', function (t) {
   t.mock.method(console, 'log', function () {});
-  var packages = { zod: '^4.5.4' };
-
   function spawn(command, args) {
-    if (command === 'docker' && args[0] === 'image') return { status: 4 };
+    if (command === 'docker' && args[0] === 'image') {
+      return { status: 4 };
+    }
     return { status: 0 };
   }
 
-  var exitCode = updateDependencies(['zod'], packages, spawn, process);
+  var exitCode = updateDependencies(['zod'], { zod: '^4.5.4' }, spawn, process);
 
   assert.equal(exitCode, 4);
 });
@@ -135,14 +120,8 @@ test('fails when a successful build cannot be cleaned up', function (t) {
 test('spawns npm without a shell on non-Windows platforms', function (t) {
   t.mock.method(console, 'log', function () {});
   var calls = [];
-  var packages = { zod: '^4.5.4' };
 
-  function spawn(command, args, options) {
-    calls.push([command, args, options]);
-    return { status: 0 };
-  }
-
-  updateDependencies(['zod'], packages, spawn, {
+  updateDependencies(['zod'], { zod: '^4.5.4' }, createSpawn(calls, 0), {
     execPath: '/usr/bin/node',
     platform: 'linux'
   });
@@ -154,47 +133,40 @@ test('spawns npm without a shell on non-Windows platforms', function (t) {
   ]);
 });
 
-test('rejects inherited toString before spawning commands', function (t) {
+test('rejects inherited object properties before spawning commands', function (t) {
   t.mock.method(console, 'error', function () {});
   t.mock.method(console, 'log', function () {});
-  var calls = [];
-  function spawn(command, args, options) {
-    calls.push([command, args, options]);
-    return { status: 0 };
+  var inheritedNames = ['toString', 'constructor'];
+
+  for (var nameIndex = 0; nameIndex < inheritedNames.length; nameIndex++) {
+    var calls = [];
+    var exitCode = updateDependencies([inheritedNames[nameIndex]], {}, createSpawn(calls, 0), process);
+
+    assert.equal(exitCode, 1);
+    assert.deepEqual(calls, []);
   }
-
-  var exitCode = updateDependencies(['toString'], {}, spawn, process);
-
-  assert.equal(exitCode, 1);
-  assert.deepEqual(calls, []);
-});
-
-test('rejects inherited constructor before spawning commands', function (t) {
-  t.mock.method(console, 'error', function () {});
-  t.mock.method(console, 'log', function () {});
-  var calls = [];
-  function spawn(command, args, options) {
-    calls.push([command, args, options]);
-    return { status: 0 };
-  }
-
-  var exitCode = updateDependencies(['constructor'], {}, spawn, process);
-
-  assert.equal(exitCode, 1);
-  assert.deepEqual(calls, []);
 });
 
 test('stops before Docker when the model check fails', function (t) {
   t.mock.method(console, 'log', function () {});
-  var calls = [];
+  var commands = [];
   function spawn(command, args) {
-    calls.push(command);
-    if (args[0].endsWith('codex-model.js')) return { status: 5 };
+    commands.push(command);
+    if (args[0].endsWith('codex-model.js')) {
+      return { status: 5 };
+    }
     return { status: 0 };
   }
 
   var exitCode = updateDependencies(['ws'], { ws: '^8.21.3' }, spawn, process);
 
   assert.equal(exitCode, 5);
-  assert.equal(calls.includes('docker'), false);
+  assert.equal(commands.includes('docker'), false);
 });
+
+function createSpawn(calls, status) {
+  return function (command, args, options) {
+    calls.push([command, args, options]);
+    return { status: status };
+  };
+}
