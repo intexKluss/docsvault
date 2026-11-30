@@ -18,9 +18,8 @@ export async function startMcpStdio(options = {}) {
   if (registry.length === 0) {
     console.error(`[mcp-stdio] WARNING: no vaults found under ${vaultsRoot}`);
   }
-  // kein index aufbau vor dem handshake. der dauert pro vault mehrere sekunden und
-  // clients wie codex geben einem mcp server nur ein kurzes startfenster. die
-  // erste suche baut den index dann selbst über den vault cache.
+  // den index baut erst die erste suche. vorher dauert er pro vault sekunden, und
+  // mcp clients geben einem server nur ein kurzes startfenster.
   var server = createServer(registry);
   var transport = new Transport();
   await server.connect(transport);
