@@ -1,13 +1,15 @@
-import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
+import { after, before, describe, it } from 'node:test';
 import { WebSocket } from 'ws';
 import { createServer } from '../src/server.js';
 import { clearVaultCache } from '../src/tools/vault-cache.js';
-import { createTempVaultsRoot } from './helpers/temp-vault.js';
+import { fakeBridge } from './helpers/fake-bridge.js';
+import { startTestServer } from './helpers/test-server.js';
+import { waitForOpen, waitForType } from './helpers/websocket.js';
 
-var TEST_VAULTS = createTempVaultsRoot({
-  'otris': {
+var SEARCH_VAULTS = {
+  otris: {
     meta: { name: 'otris', description: 'Test otris vault', toolPrefix: 'otris' },
     files: {
       'portalscript-api/DocFile.md': '# DocFile\n\nEine Klasse für Dateien.',
@@ -22,120 +24,111 @@ var TEST_VAULTS = createTempVaultsRoot({
       'portalscript-api/Long.md': '# Long\n\n' + 'Langer REST-Inhalt. '.repeat(2000),
     },
   },
-});
+};
+var SINGLE_VAULT = {
+  otris: { meta: { name: 'otris', description: 'otris', toolPrefix: 'otris' }, files: { 'x/a.md': '# A' } },
+};
 
-describe('Server', () => {
-  var server;
-  var port;
+describe('Server', function () {
+  var testServer;
   var baseUrl;
 
-  before(async () => {
-    process.env.ALLOW_NO_ORIGIN = 'true';
-    process.env.VAULTS_ROOT = TEST_VAULTS.root;
-    var result = await createServer({ port: 0 });
-    server = result.server;
-    port = result.port;
-    baseUrl = `http://127.0.0.1:${port}`;
+  before(async function () {
+    testServer = await startTestServer(SEARCH_VAULTS);
+    baseUrl = `http://127.0.0.1:${testServer.port}`;
   });
 
-  after(() => {
-    delete process.env.ALLOW_NO_ORIGIN;
-    delete process.env.VAULTS_ROOT;
-    TEST_VAULTS.cleanup();
-    server.close();
-    // der warm-up der echten bridge hält die event loop offen
-    setTimeout(() => process.exit(0), 500);
+  after(function () {
+    testServer.close();
+    // the warm-up of the real bridge keeps the event loop alive
+    setTimeout(function () {
+      process.exit(0);
+    }, 500);
   });
 
-  describe('Static files', () => {
-    it('serves index.html at root', async () => {
-      var res = await fetch(`${baseUrl}/`);
-      assert.equal(res.status, 200);
-      var text = await res.text();
-      assert.ok(text.includes('<!DOCTYPE html>'));
-      assert.ok(text.includes('docsvault'));
+  describe('Static files', function () {
+    it('serves index.html at root', async function () {
+      var response = await fetch(`${baseUrl}/`);
+      assert.equal(response.status, 200);
+      var html = await response.text();
+      assert.ok(html.includes('<!DOCTYPE html>'));
+      assert.ok(html.includes('docsvault'));
     });
 
-    it('sets CSP header', async () => {
-      var res = await fetch(`${baseUrl}/`);
-      var csp = res.headers.get('content-security-policy');
+    it('sets CSP header', async function () {
+      var response = await fetch(`${baseUrl}/`);
+      var csp = response.headers.get('content-security-policy');
       assert.ok(csp);
       assert.ok(csp.includes("default-src 'self'"));
     });
   });
 
-  it('builds the search index before createServer returns', async () => {
-    await new Promise(resolve => setImmediate(resolve));
-    clearVaultCache(join(TEST_VAULTS.root, 'otris'));
+  it('builds the search index before createServer returns', async function (testContext) {
+    await new Promise(function (resolve) {
+      setImmediate(resolve);
+    });
+    clearVaultCache(join(testServer.vaultsRoot, 'otris'));
 
-    var logs = [];
-    var originalLog = console.log;
-    console.log = function (message) {
-      logs.push(message);
-    };
+    var logMock = testContext.mock.method(console, 'log', function () {});
+    var started = await createServer({ port: 0, bridge: fakeBridge() });
+    started.server.close();
 
-    var result;
-    try {
-      result = await createServer({ port: 0, bridge: fakeBridge() });
-    } finally {
-      console.log = originalLog;
-    }
-
-    result.server.close();
     var sawIndex = false;
-    for (var logIndex = 0; logIndex < logs.length; logIndex++) {
-      if (logs[logIndex].startsWith('[server] otris: ')) {
+    for (var callIndex = 0; callIndex < logMock.mock.calls.length; callIndex++) {
+      if (logMock.mock.calls[callIndex].arguments[0].startsWith('[server] otris: ')) {
         sawIndex = true;
+        break;
       }
     }
     assert.ok(sawIndex);
   });
 
-  describe('REST API', () => {
-    it('GET /api/health returns ok', async () => {
-      var res = await fetch(`${baseUrl}/api/health`);
-      assert.equal(res.status, 200);
-      var data = await res.json();
-      assert.equal(data.status, 'ok');
+  describe('REST API', function () {
+    it('GET /api/health returns ok', async function () {
+      var response = await fetch(`${baseUrl}/api/health`);
+      assert.equal(response.status, 200);
+      var health = await response.json();
+      assert.equal(health.status, 'ok');
     });
 
-    it('GET /api/vaults lists available vaults', async () => {
-      var res = await fetch(`${baseUrl}/api/vaults`);
-      assert.equal(res.status, 200);
-      var data = await res.json();
-      assert.ok(Array.isArray(data.vaults));
+    it('GET /api/vaults lists available vaults', async function () {
+      var response = await fetch(`${baseUrl}/api/vaults`);
+      assert.equal(response.status, 200);
+      var vaultListing = await response.json();
+      assert.ok(Array.isArray(vaultListing.vaults));
 
       var listsOtris = false;
-      for (var vaultIndex = 0; vaultIndex < data.vaults.length; vaultIndex++) {
-        if (data.vaults[vaultIndex].toolPrefix === 'otris') {
+      for (var vaultIndex = 0; vaultIndex < vaultListing.vaults.length; vaultIndex++) {
+        if (vaultListing.vaults[vaultIndex].toolPrefix === 'otris') {
           listsOtris = true;
+          break;
         }
       }
       assert.ok(listsOtris);
     });
 
-    it('GET /api/otris/status returns vault status', async () => {
-      var res = await fetch(`${baseUrl}/api/otris/status`);
-      assert.equal(res.status, 200);
-      var data = await res.json();
-      assert.ok(data.status);
+    it('GET /api/otris/status returns vault status', async function () {
+      var response = await fetch(`${baseUrl}/api/otris/status`);
+      assert.equal(response.status, 200);
+      var vaultStatus = await response.json();
+      assert.ok(vaultStatus.status);
     });
 
-    it('GET /api/otris/search requires query param', async () => {
-      var res = await fetch(`${baseUrl}/api/otris/search`);
-      assert.equal(res.status, 400);
+    it('GET /api/otris/search requires query param', async function () {
+      var response = await fetch(`${baseUrl}/api/otris/search`);
+      assert.equal(response.status, 400);
     });
 
-    it('GET /api/otris/search works with valid query', async () => {
-      var res = await fetch(`${baseUrl}/api/otris/search?query=DocFile`);
-      assert.equal(res.status, 200);
-      var data = await res.json();
-      assert.ok(Array.isArray(data));
-      assert.ok(Array.isArray(data[0].matches));
-      assert.ok(data[0].matches.length >= 1, 'title-only detailed hit needs a synthetic match');
+    it('GET /api/otris/search works with valid query', async function () {
+      var response = await fetch(`${baseUrl}/api/otris/search?query=DocFile`);
+      assert.equal(response.status, 200);
+      var results = await response.json();
+      assert.ok(Array.isArray(results));
+      assert.ok(Array.isArray(results[0].matches));
+      assert.ok(results[0].matches.length >= 1, 'title-only detailed hit needs a synthetic match');
     });
 
-    it('keeps parent-folder path matches in the legacy detailed shape', async () => {
+    it('keeps parent-folder path matches in the legacy detailed shape', async function () {
       var response = await fetch(`${baseUrl}/api/otris/search?query=SpecialFolder`);
       assert.equal(response.status, 200);
       var page = findPage(await response.json(), 'SpecialFolder/Page');
@@ -146,7 +139,7 @@ describe('Server', () => {
       assert.match(page.matches[0].text, /SpecialFolder/);
     });
 
-    it('marks a mixed path and body query as a legacy titleMatch', async () => {
+    it('marks a mixed path and body query as a legacy titleMatch', async function () {
       var response = await fetch(`${baseUrl}/api/otris/search?query=SpecialFolder%20BodyNeedle`);
       assert.equal(response.status, 200);
       var page = findPage(await response.json(), 'SpecialFolder/Page');
@@ -157,12 +150,13 @@ describe('Server', () => {
       for (var matchIndex = 0; matchIndex < page.matches.length; matchIndex++) {
         if (/BodyNeedle/.test(page.matches[matchIndex].text)) {
           sawBodyNeedle = true;
+          break;
         }
       }
       assert.equal(sawBodyNeedle, true);
     });
 
-    it('does not mark partial path words as a legacy titleMatch', async () => {
+    it('does not mark partial path words as a legacy titleMatch', async function () {
       var response = await fetch(`${baseUrl}/api/otris/search?query=Special`);
       assert.equal(response.status, 200);
       var page = findPage(await response.json(), 'SpecialFolder/Page');
@@ -171,7 +165,7 @@ describe('Server', () => {
       assert.equal(page.titleMatch, false);
     });
 
-    it('returns a synthetic detailed match for a heading-only hit', async () => {
+    it('returns a synthetic detailed match for a heading-only hit', async function () {
       var response = await fetch(`${baseUrl}/api/otris/search?query=UniqueHeading`);
       assert.equal(response.status, 200);
       var page = findPage(await response.json(), 'portalscript-api/HeadingOnly');
@@ -183,7 +177,7 @@ describe('Server', () => {
       assert.equal(page.matches[0].heading, 'UniqueHeading');
     });
 
-    it('returns the structural H1 as a synthetic detailed match', async () => {
+    it('returns the structural H1 as a synthetic detailed match', async function () {
       var response = await fetch(`${baseUrl}/api/otris/search?query=UniqueTopHeading`);
       assert.equal(response.status, 200);
       var page = findPage(await response.json(), 'portalscript-api/TopHeading');
@@ -196,7 +190,7 @@ describe('Server', () => {
       assert.equal(page.matches[0].heading, 'UniqueTopHeading');
     });
 
-    it('prefers a concrete H2 match over the title fallback', async () => {
+    it('prefers a concrete H2 match over the title fallback', async function () {
       var response = await fetch(`${baseUrl}/api/otris/search?query=Guide%20UniqueHeading`);
       assert.equal(response.status, 200);
       var page = findPage(await response.json(), 'portalscript-api/Guide');
@@ -209,7 +203,7 @@ describe('Server', () => {
       assert.equal(page.matches[0].heading, 'UniqueHeading');
     });
 
-    it('returns a partially matched multi-token heading as the synthetic match', async () => {
+    it('returns a partially matched multi-token heading as the synthetic match', async function () {
       var response = await fetch(`${baseUrl}/api/otris/search?query=Unique`);
       assert.equal(response.status, 200);
       var page = findPage(await response.json(), 'portalscript-api/MultiHeading');
@@ -221,15 +215,15 @@ describe('Server', () => {
       assert.equal(page.matches[0].heading, 'Unique Heading Name');
     });
 
-    it('GET /api/otris/search returns concise snippets on request', async () => {
-      var res = await fetch(`${baseUrl}/api/otris/search?query=DocFile&response_format=concise`);
-      assert.equal(res.status, 200);
-      var data = await res.json();
-      assert.ok(typeof data[0].snippet === 'string');
-      assert.equal(data[0].matches, undefined);
+    it('GET /api/otris/search returns concise snippets on request', async function () {
+      var response = await fetch(`${baseUrl}/api/otris/search?query=DocFile&response_format=concise`);
+      assert.equal(response.status, 200);
+      var results = await response.json();
+      assert.ok(typeof results[0].snippet === 'string');
+      assert.equal(results[0].matches, undefined);
     });
 
-    it('chains a duplicate heading search result to the exact section', async () => {
+    it('chains a duplicate heading search result to the exact section', async function () {
       var searchResponse = await fetch(`${baseUrl}/api/otris/search?query=NestedLocatorNeedle&response_format=concise`);
       assert.equal(searchResponse.status, 200);
       var results = await searchResponse.json();
@@ -246,183 +240,181 @@ describe('Server', () => {
       assert.doesNotMatch(doc.content, /First section body/);
     });
 
-    it('GET /api/otris/search clamps max_results', async () => {
-      var res = await fetch(`${baseUrl}/api/otris/search?query=test&max_results=999999`);
-      assert.equal(res.status, 200);
+    it('GET /api/otris/search clamps max_results', async function () {
+      var response = await fetch(`${baseUrl}/api/otris/search?query=test&max_results=999999`);
+      assert.equal(response.status, 200);
     });
 
-    it('GET /api/otris/search handles non-numeric max_results', async () => {
-      var res = await fetch(`${baseUrl}/api/otris/search?query=test&max_results=abc`);
-      assert.equal(res.status, 200);
+    it('GET /api/otris/search handles non-numeric max_results', async function () {
+      var response = await fetch(`${baseUrl}/api/otris/search?query=test&max_results=abc`);
+      assert.equal(response.status, 200);
     });
 
-    it('GET /api/otris/search clamps fractional max_tokens to the minimum budget', async () => {
-      var res = await fetch(`${baseUrl}/api/otris/search?query=FileType&response_format=concise&max_tokens=0.1`);
-      assert.equal(res.status, 200);
-      var data = await res.json();
-      assert.equal(data.length, 1);
-      assert.ok(JSON.stringify(data).length <= 50 * 4);
+    it('GET /api/otris/search clamps fractional max_tokens to the minimum budget', async function () {
+      var response = await fetch(`${baseUrl}/api/otris/search?query=FileType&response_format=concise&max_tokens=0.1`);
+      assert.equal(response.status, 200);
+      var results = await response.json();
+      assert.equal(results.length, 1);
+      assert.ok(JSON.stringify(results).length <= 50 * 4);
     });
 
-    it('GET /api/otris/read requires path param', async () => {
-      var res = await fetch(`${baseUrl}/api/otris/read`);
-      assert.equal(res.status, 400);
+    it('GET /api/otris/read requires path param', async function () {
+      var response = await fetch(`${baseUrl}/api/otris/read`);
+      assert.equal(response.status, 400);
     });
 
-    it('GET /api/otris/read rejects repeated heading parameters', async () => {
+    it('GET /api/otris/read rejects repeated heading parameters', async function () {
       var response = await fetch(`${baseUrl}/api/otris/read?path=portalscript-api/Guide&heading=Guide&heading=UniqueHeading`);
       assert.equal(response.status, 400);
     });
 
-    it('GET /api/otris/read rejects repeated locator parameters', async () => {
+    it('GET /api/otris/read rejects repeated locator parameters', async function () {
       var response = await fetch(`${baseUrl}/api/otris/read?path=portalscript-api/Guide&locator=L1&locator=L5`);
       assert.equal(response.status, 400);
     });
 
-    it('GET /api/otris/read accepts a single heading parameter', async () => {
+    it('GET /api/otris/read accepts a single heading parameter', async function () {
       var response = await fetch(`${baseUrl}/api/otris/read?path=portalscript-api/Guide&heading=UniqueHeading`);
       assert.equal(response.status, 200);
-      var document = await response.json();
-      assert.equal(document.mode, 'heading');
-      assert.match(document.content, /Generic body/);
+      var doc = await response.json();
+      assert.equal(doc.mode, 'heading');
+      assert.match(doc.content, /Generic body/);
     });
 
-    it('GET /api/otris/read accepts a single locator parameter', async () => {
+    it('GET /api/otris/read accepts a single locator parameter', async function () {
       var response = await fetch(`${baseUrl}/api/otris/read?path=portalscript-api/Guide&locator=L5`);
       assert.equal(response.status, 200);
-      var document = await response.json();
-      assert.equal(document.mode, 'heading');
-      assert.match(document.content, /UniqueHeading/);
+      var doc = await response.json();
+      assert.equal(doc.mode, 'heading');
+      assert.match(doc.content, /UniqueHeading/);
     });
 
-    it('GET /api/otris/read returns 404 for missing doc', async () => {
-      var res = await fetch(`${baseUrl}/api/otris/read?path=nonexistent/doc`);
-      assert.equal(res.status, 404);
+    it('GET /api/otris/read returns 404 for missing doc', async function () {
+      var response = await fetch(`${baseUrl}/api/otris/read?path=nonexistent/doc`);
+      assert.equal(response.status, 404);
     });
 
-    it('GET /api/otris/read permits an explicit 200000 character REST read', async () => {
-      var res = await fetch(`${baseUrl}/api/otris/read?path=portalscript-api/Long&max_length=200000`);
-      assert.equal(res.status, 200);
-      var data = await res.json();
-      assert.ok(data.content.length > 25000);
+    it('GET /api/otris/read permits an explicit 200000 character REST read', async function () {
+      var response = await fetch(`${baseUrl}/api/otris/read?path=portalscript-api/Long&max_length=200000`);
+      assert.equal(response.status, 200);
+      var doc = await response.json();
+      assert.ok(doc.content.length > 25000);
     });
 
-    it('GET /api/otris/list requires section param', async () => {
-      var res = await fetch(`${baseUrl}/api/otris/list`);
-      assert.equal(res.status, 400);
+    it('GET /api/otris/list requires section param', async function () {
+      var response = await fetch(`${baseUrl}/api/otris/list`);
+      assert.equal(response.status, 400);
     });
 
-    it('GET /api/otris/overview works without params', async () => {
-      var res = await fetch(`${baseUrl}/api/otris/overview`);
-      assert.equal(res.status, 200);
-      var data = await res.json();
-      assert.ok(data.text);
+    it('GET /api/otris/overview works without params', async function () {
+      var response = await fetch(`${baseUrl}/api/otris/overview`);
+      assert.equal(response.status, 200);
+      var overview = await response.json();
+      assert.ok(overview.text);
     });
 
-    it('GET /api/otris/search rejects empty query', async () => {
-      var res = await fetch(`${baseUrl}/api/otris/search?query=`);
-      assert.equal(res.status, 400);
+    it('GET /api/otris/search rejects empty query', async function () {
+      var response = await fetch(`${baseUrl}/api/otris/search?query=`);
+      assert.equal(response.status, 400);
     });
 
-    it('GET /api/otris/search rejects whitespace query', async () => {
-      var res = await fetch(`${baseUrl}/api/otris/search?query=%20%20`);
-      assert.equal(res.status, 400);
+    it('GET /api/otris/search rejects whitespace query', async function () {
+      var response = await fetch(`${baseUrl}/api/otris/search?query=%20%20`);
+      assert.equal(response.status, 400);
     });
 
-    it('GET /api/otris/list returns array for valid section', async () => {
-      var res = await fetch(`${baseUrl}/api/otris/list?section=portalscript-api`);
-      assert.equal(res.status, 200);
-      var data = await res.json();
-      assert.ok(Array.isArray(data));
+    it('GET /api/otris/list returns array for valid section', async function () {
+      var response = await fetch(`${baseUrl}/api/otris/list?section=portalscript-api`);
+      assert.equal(response.status, 200);
+      var files = await response.json();
+      assert.ok(Array.isArray(files));
     });
   });
 
-  describe('WebSocket', () => {
-    it('accepts connections and sends session_init', async () => {
-      var ws = new WebSocket(`ws://127.0.0.1:${port}`);
-      var msg = await new Promise((resolve, reject) => {
-        ws.on('message', data => resolve(JSON.parse(data.toString())));
+  describe('WebSocket', function () {
+    it('accepts connections and sends session_init', async function () {
+      var ws = new WebSocket(`ws://127.0.0.1:${testServer.port}`);
+      var firstMessage = await new Promise(function (resolve, reject) {
+        ws.on('message', function (rawMessage) {
+          resolve(JSON.parse(rawMessage.toString()));
+        });
         ws.on('error', reject);
       });
-      assert.equal(msg.type, 'session_init');
+      assert.equal(firstMessage.type, 'session_init');
       ws.close();
     });
 
-    // seite über eine ip oder domain ohne ALLOWED_ORIGINS-eintrag, same origin muss trotzdem durchgehen
-    it('accepts same-origin connections for arbitrary hosts', async () => {
-      var ws = new WebSocket(`ws://127.0.0.1:${port}`, {
-        headers: { Host: `testserver.intern:${port}` },
-        origin: `http://testserver.intern:${port}`,
+    // a page opened through an ip or domain outside ALLOWED_ORIGINS still has to pass as same origin
+    it('accepts same-origin connections for arbitrary hosts', async function () {
+      var ws = new WebSocket(`ws://127.0.0.1:${testServer.port}`, {
+        headers: { Host: `testserver.intern:${testServer.port}` },
+        origin: `http://testserver.intern:${testServer.port}`,
       });
-      var msg = await new Promise((resolve, reject) => {
-        ws.on('message', data => resolve(JSON.parse(data.toString())));
+      var firstMessage = await new Promise(function (resolve, reject) {
+        ws.on('message', function (rawMessage) {
+          resolve(JSON.parse(rawMessage.toString()));
+        });
         ws.on('error', reject);
       });
-      assert.equal(msg.type, 'session_init');
+      assert.equal(firstMessage.type, 'session_init');
       ws.close();
     });
 
-    it('rejects cross-origin connections', async () => {
-      var ws = new WebSocket(`ws://127.0.0.1:${port}`, {
+    it('rejects cross-origin connections', async function () {
+      var ws = new WebSocket(`ws://127.0.0.1:${testServer.port}`, {
         origin: 'http://evil.example',
       });
-      var result = await new Promise((resolve) => {
-        ws.on('unexpected-response', (request, response) => resolve({ status: response.statusCode }));
-        ws.on('error', () => resolve({ status: 'error' }));
-        ws.on('open', () => resolve({ status: 'open' }));
+      var outcome = await new Promise(function (resolve) {
+        ws.on('unexpected-response', function (request, response) {
+          resolve({ status: response.statusCode });
+        });
+        ws.on('error', function () {
+          resolve({ status: 'error' });
+        });
+        ws.on('open', function () {
+          resolve({ status: 'open' });
+        });
       });
-      assert.notEqual(result.status, 'open');
+      assert.notEqual(outcome.status, 'open');
       ws.close();
     });
   });
 
-  describe('MCP endpoints', () => {
-    it('GET /mcp returns 405', async () => {
-      var res = await fetch(`${baseUrl}/mcp`);
-      assert.equal(res.status, 405);
+  describe('MCP endpoints', function () {
+    it('GET /mcp returns 405', async function () {
+      var response = await fetch(`${baseUrl}/mcp`);
+      assert.equal(response.status, 405);
     });
 
-    it('DELETE /mcp returns 405', async () => {
-      var res = await fetch(`${baseUrl}/mcp`, { method: 'DELETE' });
-      assert.equal(res.status, 405);
+    it('DELETE /mcp returns 405', async function () {
+      var response = await fetch(`${baseUrl}/mcp`, { method: 'DELETE' });
+      assert.equal(response.status, 405);
     });
   });
 
-  // zwei vaults, damit kein auto-warm-up läuft und select_vault gebraucht wird
-  describe('WebSocket select_vault + ordering', () => {
+  // two vaults so no auto warm-up runs and select_vault is needed
+  describe('WebSocket select_vault + ordering', function () {
     var selectServer;
-    var selectPort;
-    var selectVaults;
 
-    before(async () => {
-      selectVaults = createTempVaultsRoot({
-        'va': { meta: { name: 'va', description: 'Vault A', toolPrefix: 'va' }, files: { 'x/a.md': '# A' } },
-        'vb': { meta: { name: 'vb', description: 'Vault B', toolPrefix: 'vb' }, files: { 'x/b.md': '# B' } },
-      });
-      process.env.VAULTS_ROOT = selectVaults.root;
-      process.env.RATE_LIMIT_PER_MIN = '3';
-      var result = await createServer({ port: 0, bridge: fakeBridge() });
-      selectServer = result.server;
-      selectPort = result.port;
+    before(async function () {
+      selectServer = await startTestServer({
+        va: { meta: { name: 'va', description: 'Vault A', toolPrefix: 'va' }, files: { 'x/a.md': '# A' } },
+        vb: { meta: { name: 'vb', description: 'Vault B', toolPrefix: 'vb' }, files: { 'x/b.md': '# B' } },
+      }, fakeBridge(), { RATE_LIMIT_PER_MIN: '3' });
     });
 
-    after(() => {
-      delete process.env.RATE_LIMIT_PER_MIN;
-      process.env.VAULTS_ROOT = TEST_VAULTS.root;
-      selectVaults.cleanup();
+    after(function () {
       selectServer.close();
     });
 
-    function connect() {
-      return new Promise((resolve, reject) => {
-        var ws = new WebSocket(`ws://127.0.0.1:${selectPort}`);
-        ws.on('open', () => resolve(ws));
-        ws.on('error', reject);
-      });
+    async function connect() {
+      var ws = new WebSocket(`ws://127.0.0.1:${selectServer.port}`);
+      await waitForOpen(ws);
+      return ws;
     }
 
-    // muss vor dem spam-test laufen, solange das rate-limit pro ip noch budget hat
-    it('does not lock the vault selector after a rejected first message', async () => {
+    // has to run before the spam test while the per ip rate limit still has budget
+    it('does not lock the vault selector after a rejected first message', async function () {
       var ws = await connect();
       var errorWait = waitForType(ws, ['error']);
       ws.send(JSON.stringify({ type: 'message', content: '   ' }));
@@ -437,9 +429,9 @@ describe('Server', () => {
       ws.close();
     });
 
-    it('rate-limits select_vault spam', async () => {
+    it('rate-limits select_vault spam', async function () {
       var ws = await connect();
-      // abwechselnd va und vb, damit kein duplikat-drop greift
+      // alternate va and vb so the duplicate drop does not apply
       var throttled = false;
       for (var attempt = 0; attempt < 6; attempt++) {
         var toolPrefix = 'vb';
@@ -459,91 +451,34 @@ describe('Server', () => {
     });
   });
 
-  describe('WebSocket warm-up errors', () => {
-    it('sends a simple auth message to the frontend', async () => {
-      var vaults = createTempVaultsRoot({
-        'otris': { meta: { name: 'otris', description: 'otris', toolPrefix: 'otris' }, files: { 'x/a.md': '# A' } },
-      });
-      process.env.VAULTS_ROOT = vaults.root;
-      var result = await createServer({
-        port: 0,
-        bridge: fakeBridge('Your access token could not be refreshed because your refresh token was revoked.'),
-      });
-      var ws = new WebSocket(`ws://127.0.0.1:${result.port}`);
-      var errorWait = waitForType(ws, ['error']);
-      await new Promise((resolve, reject) => {
-        ws.on('open', resolve);
-        ws.on('error', reject);
-      });
-      var error = await errorWait;
+  describe('WebSocket warm-up errors', function () {
+    it('sends a simple auth message to the frontend', async function () {
+      var warmUpServer = await startTestServer(SINGLE_VAULT, fakeBridge('Your access token could not be refreshed because your refresh token was revoked.'));
+      var ws = new WebSocket(`ws://127.0.0.1:${warmUpServer.port}`);
+      try {
+        var error = await waitForType(ws, ['error']);
 
-      assert.equal(error.message, 'Die Anmeldung für den KI-Chat ist abgelaufen. Bitte informiere einen Administrator.');
-
-      ws.close();
-      result.server.close();
-      vaults.cleanup();
-      process.env.VAULTS_ROOT = TEST_VAULTS.root;
+        assert.equal(error.message, 'Die Anmeldung für den KI-Chat ist abgelaufen. Bitte informiere einen Administrator.');
+      } finally {
+        ws.close();
+        warmUpServer.close();
+      }
     });
 
-    it('tells the user when the chat cannot reach the docs', async () => {
-      var vaults = createTempVaultsRoot({
-        'otris': { meta: { name: 'otris', description: 'otris', toolPrefix: 'otris' }, files: { 'x/a.md': '# A' } },
-      });
-      process.env.VAULTS_ROOT = vaults.root;
-      var result = await createServer({
-        port: 0,
-        bridge: fakeBridge('Codex Exec exited with code 1: Error: required MCP servers failed to initialize: docsvault_chat: handshaking with MCP server failed'),
-      });
-      var ws = new WebSocket(`ws://127.0.0.1:${result.port}`);
+    it('tells the user when the chat cannot reach the docs', async function () {
+      var warmUpServer = await startTestServer(SINGLE_VAULT, fakeBridge('Codex Exec exited with code 1: Error: required MCP servers failed to initialize: docsvault_chat: handshaking with MCP server failed'));
+      var ws = new WebSocket(`ws://127.0.0.1:${warmUpServer.port}`);
       try {
-        var errorWait = waitForType(ws, ['error']);
-        await new Promise((resolve, reject) => {
-          ws.on('open', resolve);
-          ws.on('error', reject);
-        });
-        var error = await errorWait;
+        var error = await waitForType(ws, ['error']);
 
         assert.equal(error.message, 'Der KI-Chat erreicht die Dokumentation gerade nicht. Bitte informiere einen Administrator.');
       } finally {
         ws.close();
-        result.server.close();
-        vaults.cleanup();
-        process.env.VAULTS_ROOT = TEST_VAULTS.root;
+        warmUpServer.close();
       }
     });
   });
 });
-
-function fakeBridge(warmUpError) {
-  return {
-    async createSession(toolPrefix) {
-      var ready = false;
-      var destroyed = false;
-      return {
-        toolPrefix,
-        get ready() {
-          return ready;
-        },
-        get destroyed() {
-          return destroyed;
-        },
-        async warmUp() {
-          if (warmUpError) {
-            throw new Error(warmUpError);
-          }
-          ready = true;
-        },
-        async *send() {
-          yield { type: 'chunk', content: 'ok' };
-          yield { type: 'done' };
-        },
-        async destroy() {
-          destroyed = true;
-        },
-      };
-    },
-  };
-}
 
 function findPage(results, file) {
   for (var resultIndex = 0; resultIndex < results.length; resultIndex++) {
@@ -552,26 +487,4 @@ function findPage(results, file) {
     }
   }
   return undefined;
-}
-
-function waitForType(ws, wantedTypes) {
-  var seenTypes = [];
-  return new Promise((resolve, reject) => {
-    var timer = setTimeout(() => {
-      ws.off('message', onMessage);
-      reject(new Error(`timeout waiting for ${wantedTypes}, saw: ${seenTypes}`));
-    }, 3000);
-
-    function onMessage(data) {
-      var msg = JSON.parse(data.toString());
-      seenTypes.push(msg.type);
-      if (wantedTypes.includes(msg.type)) {
-        clearTimeout(timer);
-        ws.off('message', onMessage);
-        resolve(msg);
-      }
-    }
-
-    ws.on('message', onMessage);
-  });
 }

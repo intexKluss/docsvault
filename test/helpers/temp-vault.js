@@ -1,6 +1,6 @@
 import { mkdtempSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
-import { join, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
+import { join, dirname } from 'node:path';
 
 export function createTempVaultsRoot(vaults = {}) {
   var root = mkdtempSync(join(tmpdir(), 'otris-vaults-'));
@@ -26,6 +26,8 @@ export function createTempVaultsRoot(vaults = {}) {
 
   return {
     root,
-    cleanup: () => rmSync(root, { recursive: true, force: true }),
+    cleanup() {
+      rmSync(root, { recursive: true, force: true });
+    },
   };
 }

@@ -1,12 +1,13 @@
-import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync, utimesSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { after, before, describe, it } from 'node:test';
 import { WebSocket } from 'ws';
 import { readBurnRate } from '../src/codex-usage.js';
-import { createServer } from '../src/server.js';
-import { createTempVaultsRoot } from './helpers/temp-vault.js';
+import { fakeBridge } from './helpers/fake-bridge.js';
+import { startTestServer } from './helpers/test-server.js';
+import { waitForType } from './helpers/websocket.js';
 
 var RATE_LIMITS = {
   limit_id: 'codex',
@@ -29,10 +30,10 @@ describe('codex-usage readBurnRate', function () {
     rmSync(home, { recursive: true, force: true });
   });
 
-  it('liest primary + secondary aus dem rollout', async function () {
+  it('reads primary and secondary from the rollout', async function () {
     var burnRate = await readBurnRate({ force: true });
 
-    assert.ok(burnRate, 'burn-rate sollte daten liefern');
+    assert.ok(burnRate, 'burn rate should return data');
     assert.equal(burnRate.primary.usedPercent, 28);
     assert.equal(burnRate.primary.remainingPercent, 72);
     assert.equal(burnRate.primary.windowMinutes, 300);
@@ -40,14 +41,14 @@ describe('codex-usage readBurnRate', function () {
     assert.equal(burnRate.planType, 'team');
   });
 
-  it('binding = das fenster mit dem wenigsten rest', async function () {
+  it('binds to the window with the least remaining quota', async function () {
     var burnRate = await readBurnRate({ force: true });
 
     assert.equal(burnRate.binding.remainingPercent, 72);
     assert.equal(burnRate.binding.windowMinutes, 300);
   });
 
-  it('liefert null wenn kein rollout da ist', async function () {
+  it('returns null without a rollout', async function () {
     var emptyHome = mkdtempSync(join(tmpdir(), 'codex-empty-'));
     process.env.CODEX_HOME = emptyHome;
     try {
@@ -59,7 +60,7 @@ describe('codex-usage readBurnRate', function () {
     }
   });
 
-  it('fällt auf die nächstältere datei zurück wenn die neueste keine quote hat', async function () {
+  it('falls back to the next older file when the newest has no quota', async function () {
     var fallbackHome = mkdtempSync(join(tmpdir(), 'codex-fallback-'));
     var dayDir = join(fallbackHome, 'sessions', '2026', '06', '25');
     mkdirSync(dayDir, { recursive: true });
@@ -77,7 +78,7 @@ describe('codex-usage readBurnRate', function () {
     process.env.CODEX_HOME = fallbackHome;
     try {
       var burnRate = await readBurnRate({ force: true });
-      assert.ok(burnRate, 'fallback sollte die quote aus der älteren datei liefern');
+      assert.ok(burnRate, 'fallback should return the quota from the older file');
       assert.equal(burnRate.binding.remainingPercent, 72);
     } finally {
       process.env.CODEX_HOME = home;
@@ -87,58 +88,28 @@ describe('codex-usage readBurnRate', function () {
 });
 
 describe('Server burn_rate push', function () {
-  var server;
-  var port;
   var home;
-  var vaults;
+  var testServer;
 
   before(async function () {
     home = mkdtempSync(join(tmpdir(), 'codex-home-srv-'));
     writeRollout(home, RATE_LIMITS);
-    vaults = createTempVaultsRoot({
+    testServer = await startTestServer({
       otris: {
         meta: { name: 'otris', description: 'Test', toolPrefix: 'otris' },
         files: { 'howtos/x.md': '# X\n\ninhalt' },
       },
-    });
-    process.env.CODEX_HOME = home;
-    delete process.env.BRIDGE;
-    process.env.ALLOW_NO_ORIGIN = 'true';
-    process.env.VAULTS_ROOT = vaults.root;
-
-    var result = await createServer({ port: 0, bridge: createFakeBridge() });
-    server = result.server;
-    port = result.port;
+    }, fakeBridge(), { CODEX_HOME: home });
   });
 
   after(function () {
-    delete process.env.CODEX_HOME;
-    delete process.env.BRIDGE;
-    delete process.env.ALLOW_NO_ORIGIN;
-    delete process.env.VAULTS_ROOT;
-    vaults.cleanup();
+    testServer.close();
     rmSync(home, { recursive: true, force: true });
-    server.close();
-    setTimeout(function () {
-      process.exit(0);
-    }, 500);
   });
 
-  it('sendet ein burn_rate-event nach session_ready', async function () {
-    var ws = new WebSocket(`ws://127.0.0.1:${port}`);
-    var burnRate = await new Promise(function (resolve, reject) {
-      var timer = setTimeout(function () {
-        reject(new Error('kein burn_rate event empfangen'));
-      }, 4000);
-      ws.on('message', function (data) {
-        var msg = JSON.parse(data.toString());
-        if (msg.type === 'burn_rate') {
-          clearTimeout(timer);
-          resolve(msg);
-        }
-      });
-      ws.on('error', reject);
-    });
+  it('sends a burn_rate event after session_ready', async function () {
+    var ws = new WebSocket(`ws://127.0.0.1:${testServer.port}`);
+    var burnRate = await waitForType(ws, ['burn_rate']);
     ws.close();
 
     assert.equal(burnRate.binding.remainingPercent, 72);
@@ -155,34 +126,4 @@ function writeRollout(home, rateLimits) {
     payload: { type: 'token_count', info: null, rate_limits: rateLimits },
   });
   writeFileSync(join(dayDir, 'rollout-2026-06-25T10-00-00-test.jsonl'), line + '\n');
-}
-
-function createFakeBridge() {
-  return {
-    async createSession(toolPrefix) {
-      var ready = false;
-      return {
-        toolPrefix,
-
-        get ready() {
-          return ready;
-        },
-
-        get destroyed() {
-          return false;
-        },
-
-        async warmUp() {
-          ready = true;
-        },
-
-        async *send() {
-          yield { type: 'chunk', content: 'ok' };
-          yield { type: 'done' };
-        },
-
-        async destroy() {},
-      };
-    },
-  };
 }
