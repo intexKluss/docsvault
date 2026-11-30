@@ -21,6 +21,7 @@ var themeButton = document.getElementById('btn-theme');
 var token = readToken();
 var currentPrefix = '';
 var entriesRequestId = 0;
+var entryRequestId = 0;
 var currentEntry = null;
 var filterText = '';
 
@@ -224,8 +225,10 @@ function createChip(kind, icon, count) {
 
 function loadEntry(id) {
   var prefix = currentPrefix;
+  entryRequestId++;
+  var requestId = entryRequestId;
   apiGet('/api/' + prefix + '/changes/' + encodeURIComponent(id)).then(function (entry) {
-    if (!entry || prefix !== currentPrefix) {
+    if (!entry || prefix !== currentPrefix || requestId !== entryRequestId) {
       return;
     }
 
