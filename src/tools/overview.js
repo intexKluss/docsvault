@@ -7,10 +7,6 @@ var MAX_INLINE_TITLES = 40;
 
 export function handleOverview(vaultPath, params, vaultName = 'Documentation') {
   var section = normalizeSection(params.section);
-  if (section && !isVaultFolder(vaultPath, section)) {
-    return unknownSectionError(vaultPath, section);
-  }
-
   if (section) {
     return renderSectionOverview(vaultPath, section);
   }
@@ -64,6 +60,10 @@ export function handleOverview(vaultPath, params, vaultName = 'Documentation') {
 }
 
 function renderSectionOverview(vaultPath, section) {
+  if (!isVaultFolder(vaultPath, section)) {
+    return unknownSectionError(vaultPath, section);
+  }
+
   var files = listFiles(vaultPath, section);
   if (files.length === 0) {
     return `Section "${section}" not found or empty.`;

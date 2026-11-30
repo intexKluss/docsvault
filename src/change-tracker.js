@@ -1,5 +1,6 @@
 import { readFileSync, writeFileSync, mkdirSync, existsSync, rmSync, renameSync } from 'node:fs';
-import { join, dirname, relative, sep } from 'node:path';
+import { join, dirname, relative } from 'node:path';
+import { normalizeSlashes } from './tools/search-index.js';
 import { walkMarkdownTree } from './vault-registry.js';
 import { diffLines, buildHunks } from './line-diff.js';
 
@@ -101,7 +102,7 @@ function listMarkdownFiles(rootDir) {
   var files = walkMarkdownTree(rootDir).files;
   var paths = [];
   for (var fileIndex = 0; fileIndex < files.length; fileIndex++) {
-    paths.push(relative(rootDir, files[fileIndex]).replaceAll(sep, '/'));
+    paths.push(normalizeSlashes(relative(rootDir, files[fileIndex])));
   }
   paths.sort();
   return paths;
