@@ -2,90 +2,29 @@ import { describe, it, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { SessionManager } from '../src/session-manager.js';
 
-const mockBridge = {
+var MOCK_BRIDGE = {
   async createSession() {
     return {
       id: 'test-id',
       destroyed: false,
       ready: true,
       async warmUp() {},
-      async *send(content, mode) {
+      async *send() {
         yield { type: 'chunk', content: 'test' };
         yield { type: 'done' };
       },
-      async destroy() { this.destroyed = true; }
+      async destroy() {
+        this.destroyed = true;
+      },
     };
-  }
+  },
 };
 
-function failingBridge(error) {
-  return {
-    async createSession() {
-      return {
-        id: 'fail-id',
-        destroyed: false,
-        ready: false,
-        async warmUp() { throw new Error(error); },
-        async *send() {},
-        async destroy() { this.destroyed = true; }
-      };
-    }
-  };
-}
-
-// kontrollierbarer bridge: warmUp blockiert bis das zurückgegebene deferred
-// manuell aufgelöst wird. so lassen sich race-conditions deterministisch testen.
-function controllableBridge(opts = {}) {
-  const created = [];
-  // optionaler gate vor dem session-build, um den createSession-phase-abbruch zu testen.
-  let createReleased = !opts.gateCreate;
-  let releaseCreateFn;
-  const createGate = new Promise((res) => { releaseCreateFn = () => { createReleased = true; res(); }; });
-  // wartet bis der n-te build createSession durchlaufen hat und in warmUp blockiert.
-  async function waitForStart(n) {
-    while (created.length <= n) await Promise.resolve();
-    await created[n].startedPromise;
-    return created[n];
-  }
-  const bridge = {
-    created,
-    waitForStart,
-    releaseCreate: () => releaseCreateFn(),
-    async createSession(toolPrefix) {
-      if (opts.gateCreate && !createReleased) await createGate;
-      let release;
-      const gate = new Promise((res) => { release = res; });
-      let started;
-      const startedPromise = new Promise((res) => { started = res; });
-      const session = {
-        id: `sess-${created.length}`,
-        toolPrefix,
-        destroyed: false,
-        ready: false,
-        release,
-        // resolved sobald warmUp den gate erreicht hat (deterministisches timing).
-        startedPromise,
-        async warmUp() {
-          started();
-          await gate;
-          if (this.destroyed) throw new Error('destroyed during warmUp');
-          this.ready = true;
-        },
-        async *send() {},
-        async destroy() { this.destroyed = true; }
-      };
-      created.push(session);
-      return session;
-    }
-  };
-  return bridge;
-}
-
 describe('SessionManager', () => {
-  let manager;
+  var manager;
 
   beforeEach(() => {
-    manager = new SessionManager(mockBridge, {
+    manager = new SessionManager(MOCK_BRIDGE, {
       maxSessions: 3,
       rateLimitPerMin: 5,
       maxMessageLength: 100,
@@ -98,7 +37,7 @@ describe('SessionManager', () => {
 
   describe('createAndWarmUp', () => {
     it('creates a session and warms it up', async () => {
-      const session = await manager.createAndWarmUp('client-1');
+      var session = await manager.createAndWarmUp('client-1');
       assert.ok(session);
       assert.equal(session.ready, true);
       assert.equal(manager.sessionCount, 1);
@@ -115,24 +54,24 @@ describe('SessionManager', () => {
     });
 
     it('cleans up on warmUp failure', async () => {
-      const m = new SessionManager(failingBridge('warmup failed'), {
+      var failingManager = new SessionManager(failingBridge('warmup failed'), {
         maxSessions: 3,
         rateLimitPerMin: 5,
         maxMessageLength: 100,
       });
       await assert.rejects(
-        () => m.createAndWarmUp('fail-client'),
+        () => failingManager.createAndWarmUp('fail-client'),
         { message: 'warmup failed' }
       );
-      assert.equal(m.sessionCount, 0);
-      await m.shutdown();
+      assert.equal(failingManager.sessionCount, 0);
+      await failingManager.shutdown();
     });
   });
 
   describe('getSession', () => {
     it('returns session after warmup', async () => {
       await manager.createAndWarmUp('client-1');
-      const session = manager.getSession('client-1');
+      var session = manager.getSession('client-1');
       assert.ok(session);
       assert.equal(session.ready, true);
     });
@@ -144,7 +83,7 @@ describe('SessionManager', () => {
 
   describe('removeSession', () => {
     it('removes and destroys session', async () => {
-      const session = await manager.createAndWarmUp('client-1');
+      await manager.createAndWarmUp('client-1');
       assert.equal(manager.sessionCount, 1);
       await manager.removeSession('client-1');
       assert.equal(manager.sessionCount, 0);
@@ -207,13 +146,13 @@ describe('SessionManager', () => {
 
   describe('checkRateLimit', () => {
     it('allows up to limit', () => {
-      for (let i = 0; i < 5; i++) {
+      for (var attempt = 0; attempt < 5; attempt++) {
         assert.doesNotThrow(() => manager.checkRateLimit('192.168.1.1'));
       }
     });
 
     it('blocks after limit exceeded', () => {
-      for (let i = 0; i < 5; i++) {
+      for (var attempt = 0; attempt < 5; attempt++) {
         manager.checkRateLimit('192.168.1.1');
       }
       assert.throws(
@@ -223,7 +162,7 @@ describe('SessionManager', () => {
     });
 
     it('tracks IPs independently', () => {
-      for (let i = 0; i < 5; i++) {
+      for (var attempt = 0; attempt < 5; attempt++) {
         manager.checkRateLimit('192.168.1.1');
       }
       assert.doesNotThrow(() => manager.checkRateLimit('192.168.1.2'));
@@ -243,93 +182,160 @@ describe('SessionManager', () => {
 
   describe('vault-switch ownership guard', () => {
     it('does not clobber the selected session with a late-resolving build', async () => {
-      const bridge = controllableBridge();
-      const m = new SessionManager(bridge, { maxSessions: 5, rateLimitPerMin: 100, maxMessageLength: 100 });
+      var bridge = controllableBridge();
+      var controlledManager = new SessionManager(bridge, { maxSessions: 5, rateLimitPerMin: 100, maxMessageLength: 100 });
 
-      // build A startet und blockiert in warmUp.
-      const pA = m.createAndWarmUp('c', 'vaultA');
-      const sessionA = await bridge.waitForStart(0);
+      var buildA = controlledManager.createAndWarmUp('c', 'vaultA');
+      var sessionA = await bridge.waitForStart(0);
 
-      // user wechselt: removeSession (bricht A ab) und build B startet.
-      await m.removeSession('c');
-      const pB = m.createAndWarmUp('c', 'vaultB');
-      const sessionB = await bridge.waitForStart(1);
+      await controlledManager.removeSession('c');
+      var buildB = controlledManager.createAndWarmUp('c', 'vaultB');
+      var sessionB = await bridge.waitForStart(1);
 
-      // B wird fertig zuerst.
       sessionB.release();
-      await pB;
+      await buildB;
 
-      // jetzt löst A spät auf, darf B aber NICHT überschreiben.
       sessionA.release();
-      await assert.rejects(() => pA);
+      await assert.rejects(() => buildA);
 
-      const current = m.getSessionRaw('c');
+      var current = controlledManager.getSessionRaw('c');
       assert.equal(current, sessionB, 'selected vault B must still own the slot');
       assert.equal(current.toolPrefix, 'vaultB');
       assert.equal(sessionA.destroyed, true, 'orphaned session A must be destroyed');
-      await m.shutdown();
+      await controlledManager.shutdown();
     });
   });
 
   describe('removeSession abort', () => {
     it('aborts a build that is still in the createSession phase', async () => {
-      // createSession blockiert -> removeSession aktiviert den abort auf dem placeholder.
-      const bridge = controllableBridge({ gateCreate: true });
-      const m = new SessionManager(bridge, { maxSessions: 5, rateLimitPerMin: 100, maxMessageLength: 100 });
+      var bridge = controllableBridge({ gateCreate: true });
+      var controlledManager = new SessionManager(bridge, { maxSessions: 5, rateLimitPerMin: 100, maxMessageLength: 100 });
 
-      const p = m.createAndWarmUp('c', 'vaultA');
-      // placeholder steht im slot, createSession hängt noch.
-      assert.equal(m.sessionCount, 1);
+      var build = controlledManager.createAndWarmUp('c', 'vaultA');
+      assert.equal(controlledManager.sessionCount, 1);
 
-      // removeSession bricht den laufenden build ab und räumt den slot.
-      await m.removeSession('c');
-      assert.equal(m.sessionCount, 0);
+      await controlledManager.removeSession('c');
+      assert.equal(controlledManager.sessionCount, 0);
 
-      // createSession auflösen: ownership-guard sieht das abgebrochene signal
-      // und zerstört die frisch gebaute session, statt sie einzuhängen.
       bridge.releaseCreate();
-      await assert.rejects(() => p, { message: 'Session superseded' });
-      assert.equal(m.sessionCount, 0);
+      await assert.rejects(() => build, { message: 'Session superseded' });
+      assert.equal(controlledManager.sessionCount, 0);
       assert.equal(bridge.created[0].destroyed, true, 'orphaned session must be destroyed');
-      await m.shutdown();
+      await controlledManager.shutdown();
     });
 
     it('does not leak a session when removeSession races a warming-up build', async () => {
-      const bridge = controllableBridge();
-      const m = new SessionManager(bridge, { maxSessions: 5, rateLimitPerMin: 100, maxMessageLength: 100 });
+      var bridge = controllableBridge();
+      var controlledManager = new SessionManager(bridge, { maxSessions: 5, rateLimitPerMin: 100, maxMessageLength: 100 });
 
-      const p = m.createAndWarmUp('c', 'vaultA');
-      const sessionA = await bridge.waitForStart(0);
+      var build = controlledManager.createAndWarmUp('c', 'vaultA');
+      var sessionA = await bridge.waitForStart(0);
 
-      // build hängt in warmUp, removeSession zerstört die bereits eingehängte session.
-      await m.removeSession('c');
-      assert.equal(m.sessionCount, 0);
+      await controlledManager.removeSession('c');
+      assert.equal(controlledManager.sessionCount, 0);
       assert.equal(sessionA.destroyed, true);
 
       sessionA.release();
-      await assert.rejects(() => p);
-      assert.equal(m.sessionCount, 0);
-      await m.shutdown();
+      await assert.rejects(() => build);
+      assert.equal(controlledManager.sessionCount, 0);
+      await controlledManager.shutdown();
     });
   });
 
   describe('rate-limit reset window', () => {
     it('resets the counter after the window expires', async () => {
-      const realNow = Date.now;
-      let fakeNow = 1_000_000;
+      var realNow = Date.now;
+      var fakeNow = 1_000_000;
       Date.now = () => fakeNow;
-      const m = new SessionManager(mockBridge, { maxSessions: 3, rateLimitPerMin: 2, maxMessageLength: 100 });
+      var limitedManager = new SessionManager(MOCK_BRIDGE, { maxSessions: 3, rateLimitPerMin: 2, maxMessageLength: 100 });
       try {
-        m.checkRateLimit('ip');
-        m.checkRateLimit('ip');
-        assert.throws(() => m.checkRateLimit('ip'), { message: /zu schnell/i });
-        // fenster überschreiten -> counter wird zurückgesetzt.
+        limitedManager.checkRateLimit('ip');
+        limitedManager.checkRateLimit('ip');
+        assert.throws(() => limitedManager.checkRateLimit('ip'), { message: /zu schnell/i });
+
         fakeNow += 60001;
-        assert.doesNotThrow(() => m.checkRateLimit('ip'));
+        assert.doesNotThrow(() => limitedManager.checkRateLimit('ip'));
       } finally {
         Date.now = realNow;
-        await m.shutdown();
+        await limitedManager.shutdown();
       }
     });
   });
 });
+
+function failingBridge(errorMessage) {
+  return {
+    async createSession() {
+      return {
+        id: 'fail-id',
+        destroyed: false,
+        ready: false,
+        async warmUp() {
+          throw new Error(errorMessage);
+        },
+        async *send() {},
+        async destroy() {
+          this.destroyed = true;
+        },
+      };
+    },
+  };
+}
+
+function controllableBridge(options = {}) {
+  var created = [];
+  var releaseCreateGate;
+  var createGate = new Promise((resolve) => {
+    releaseCreateGate = resolve;
+  });
+
+  return {
+    created,
+    async waitForStart(sessionIndex) {
+      while (created.length <= sessionIndex) {
+        await Promise.resolve();
+      }
+      await created[sessionIndex].startedPromise;
+      return created[sessionIndex];
+    },
+    releaseCreate() {
+      releaseCreateGate();
+    },
+    async createSession(toolPrefix) {
+      if (options.gateCreate) {
+        await createGate;
+      }
+
+      var releaseWarmUp;
+      var warmUpGate = new Promise((resolve) => {
+        releaseWarmUp = resolve;
+      });
+      var markStarted;
+      var startedPromise = new Promise((resolve) => {
+        markStarted = resolve;
+      });
+      var session = {
+        id: `sess-${created.length}`,
+        toolPrefix,
+        destroyed: false,
+        ready: false,
+        release: releaseWarmUp,
+        startedPromise,
+        async warmUp() {
+          markStarted();
+          await warmUpGate;
+          if (this.destroyed) {
+            throw new Error('destroyed during warmUp');
+          }
+          this.ready = true;
+        },
+        async *send() {},
+        async destroy() {
+          this.destroyed = true;
+        },
+      };
+      created.push(session);
+      return session;
+    },
+  };
+}
