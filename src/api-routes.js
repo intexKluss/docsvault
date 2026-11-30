@@ -6,17 +6,19 @@ import { handleOverview } from './tools/overview.js';
 import { handleRead } from './tools/read.js';
 import { handleSearch } from './tools/search.js';
 import { handleStatus } from './tools/status.js';
-import { DEFAULT_READ_LENGTH } from './tools/vault.js';
+import {
+  DEFAULT_CONTEXT_LINES,
+  DEFAULT_READ_LENGTH,
+  MAX_CONTEXT_LINES,
+  MAX_READ_LENGTH,
+  MAX_RESULTS,
+  MAX_TOKEN_BUDGET,
+  MIN_TOKEN_BUDGET,
+} from './tools/vault.js';
 
 var API_RATE_LIMIT = readIntEnv('API_RATE_LIMIT_PER_MIN', 60);
 var RATE_LIMIT_WINDOW_MS = 60000;
 var REST_DEFAULT_MAX_RESULTS = 10;
-var MAX_RESULTS_LIMIT = 100;
-var DEFAULT_CONTEXT_LINES = 3;
-var MAX_CONTEXT_LINES = 20;
-var MIN_TOKEN_BUDGET = 50;
-var MAX_TOKEN_BUDGET = 50000;
-var MAX_READ_LENGTH = 200000;
 
 var apiRateCounts = new Map();
 
@@ -90,7 +92,7 @@ function registerVaultRoutes(router, vault, dataDir) {
     var results = handleSearch(vault.path, {
       query: query.trim(),
       section: req.query.section || undefined,
-      max_results: parseQueryInt(req.query.max_results, 1, MAX_RESULTS_LIMIT, REST_DEFAULT_MAX_RESULTS),
+      max_results: parseQueryInt(req.query.max_results, 1, MAX_RESULTS, REST_DEFAULT_MAX_RESULTS),
       context_lines: parseQueryInt(req.query.context_lines, 0, MAX_CONTEXT_LINES, DEFAULT_CONTEXT_LINES),
       response_format: responseFormat,
       max_tokens: parseQueryInt(req.query.max_tokens, MIN_TOKEN_BUDGET, MAX_TOKEN_BUDGET, undefined),
