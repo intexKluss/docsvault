@@ -117,6 +117,7 @@ var sessionReady = false;
 var currentAiMsg = null;
 var currentAiText = '';
 var isProcessing = false;
+var answerPending = false;
 var cancelled = false;
 var messageId = 0;
 var vaults = [];
@@ -367,6 +368,7 @@ function handleEvent(msg) {
       break;
 
     case 'done':
+      answerPending = false;
       clearTimeout(responseTimeoutTimer);
       var elapsedSeconds = ((Date.now() - responseStartTs) / 1000).toFixed(1);
       finishResponse(messageId, elapsedSeconds, 0);
@@ -392,7 +394,8 @@ function handleEvent(msg) {
       break;
 
     case 'error':
-      if (reportPending) {
+      // the server handles a report only after the running answer, so errors before that belong to the answer
+      if (reportPending && !answerPending) {
         reportPending = false;
         reportErrorEl.textContent = msg.message;
         reportErrorEl.classList.remove('hidden', 'success');
@@ -844,6 +847,7 @@ function appendNotice(className, text, wrapClass = 'msg-wrap') {
 }
 
 function finalizeActiveResponse() {
+  answerPending = false;
   clearTimeout(responseTimeoutTimer);
   flushTypewriter();
   if (currentAiMsg) {
@@ -951,6 +955,7 @@ function sendMessage(text) {
   responseStartTs = Date.now();
   logClient('frage senden (mode=' + mode + '): ' + question.slice(0, LOG_QUESTION_MAX));
   ws.send(JSON.stringify({ type: 'message', content: question, mode }));
+  answerPending = true;
 
   messageId++;
   currentAiMsg = appendAiMessage();
