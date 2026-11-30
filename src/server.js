@@ -306,6 +306,9 @@ function warmUpSession(ws, manager, clientId, toolPrefix) {
     if (err.message.includes('refresh token was revoked')) {
       userMessage = 'Die Anmeldung für den KI-Chat ist abgelaufen. Bitte informiere einen Administrator.';
     }
+    if (err.message.includes('required MCP servers failed to initialize')) {
+      userMessage = 'Der KI-Chat erreicht die Dokumentation gerade nicht. Bitte informiere einen Administrator.';
+    }
     console.error(`[server] warm-up failed for ${clientId}: ${err.message}`);
     if (ws.readyState === 1) {
       ws.send(JSON.stringify({ type: 'error', message: userMessage }));

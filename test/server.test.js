@@ -557,5 +557,31 @@ describe('Server', () => {
       vaults.cleanup();
       process.env.VAULTS_ROOT = TEST_VAULTS_ROOT;
     });
+
+    it('tells the user when the chat cannot reach the docs', async () => {
+      var vaults = createTempVaultsRoot({
+        'otris': { meta: { name: 'otris', description: 'otris', toolPrefix: 'otris' }, files: { 'x/a.md': '# A' } },
+      });
+      process.env.VAULTS_ROOT = vaults.root;
+      var result = await createServer({
+        port: 0,
+        bridge: fakeBridge('Codex Exec exited with code 1: Error: required MCP servers failed to initialize: docsvault_chat: handshaking with MCP server failed'),
+      });
+      var WebSocket = (await import('ws')).default;
+      var ws = new WebSocket(`ws://127.0.0.1:${result.port}`);
+      var errorResult = waitForType(ws, 'error');
+      await new Promise((resolve, reject) => {
+        ws.on('open', resolve);
+        ws.on('error', reject);
+      });
+      var waitResult = await errorResult;
+
+      assert.equal(waitResult.msg.message, 'Der KI-Chat erreicht die Dokumentation gerade nicht. Bitte informiere einen Administrator.');
+
+      ws.close();
+      result.server.close();
+      vaults.cleanup();
+      process.env.VAULTS_ROOT = TEST_VAULTS_ROOT;
+    });
   });
 });
