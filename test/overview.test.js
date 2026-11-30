@@ -80,6 +80,40 @@ describe('handleOverview', function () {
   });
 });
 
+describe('nested sections', function () {
+  it('groups pages by the subfolder below the requested section', function (testContext) {
+    var nestedVault = createTempVaultsRoot({
+      docs: {
+        files: {
+          'Scripting/TERAS API/Root.md': '# Root',
+          'Scripting/TERAS API/Gadget API/HTML.md': '# HTML',
+          'Scripting/TERAS API/Gadget API/Form.md': '# Form',
+          'Scripting/Other/X.md': '# X',
+        },
+      },
+    });
+    testContext.after(nestedVault.cleanup);
+
+    var output = handleOverview(join(nestedVault.root, 'docs'), { section: 'Scripting/TERAS API' }, 'Test');
+    assert.equal(output, '## Scripting/TERAS API (3 pages)\n\n### Gadget API\n- Form\n- HTML\n\n- Root\n\n');
+  });
+
+  it('suggests a list call that list accepts', function (testContext) {
+    var files = {};
+    for (var pageIndex = 1; pageIndex <= 41; pageIndex++) {
+      files[`Scripting/TERAS API/Gadget API/Page${pageIndex}.md`] = `# Page ${pageIndex}`;
+    }
+    var nestedVault = createTempVaultsRoot({ docs: { files } });
+    testContext.after(nestedVault.cleanup);
+    var vaultPath = join(nestedVault.root, 'docs');
+
+    var output = handleOverview(vaultPath, { section: 'Scripting/TERAS API' }, 'Test');
+    assert.match(output, /- Gadget API: 41 pages/);
+    assert.match(output, /list\(section="Scripting\/TERAS API", subfolder="Gadget API"\)/);
+    assert.equal(handleList(vaultPath, { section: 'Scripting/TERAS API', subfolder: 'Gadget API' }).length, 41);
+  });
+});
+
 describe('trailing slash on sections', function () {
   it('is ignored by list and overview', function () {
     assert.deepEqual(handleList(VAULT_PATH, { section: 'small/' }), handleList(VAULT_PATH, { section: 'small' }));

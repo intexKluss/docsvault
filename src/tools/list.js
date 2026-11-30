@@ -1,5 +1,4 @@
 import { isVaultFolder } from '../vault-registry.js';
-import { getCachedSections } from './vault-cache.js';
 import { listFiles, clampInt, normalizeSection, unknownSectionError } from './vault.js';
 
 export var DEFAULT_LIST_LIMIT = 50;
@@ -11,7 +10,7 @@ export function handleList(vaultPath, params) {
     return { error: 'section parameter required' };
   }
 
-  if (!getCachedSections(vaultPath).includes(section)) {
+  if (!isVaultFolder(vaultPath, section)) {
     return unknownSectionError(vaultPath, section);
   }
 

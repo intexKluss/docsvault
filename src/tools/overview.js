@@ -29,7 +29,7 @@ export function handleOverview(vaultPath, params, vaultName = 'Documentation') {
     var subfolderSet = new Set();
     var directPageCount = 0;
     for (var fileIndex = 0; fileIndex < files.length; fileIndex++) {
-      var subfolder = subfolderOf(files[fileIndex]);
+      var subfolder = subfolderOf(files[fileIndex], sectionName);
       if (!subfolder) {
         directPageCount++;
         continue;
@@ -76,7 +76,7 @@ function renderSectionOverview(vaultPath, section) {
   var pageCounts = new Map();
   var directPageCount = 0;
   for (var fileIndex = 0; fileIndex < files.length; fileIndex++) {
-    var subfolder = subfolderOf(files[fileIndex]);
+    var subfolder = subfolderOf(files[fileIndex], section);
     if (!subfolder) {
       directPageCount++;
       continue;
@@ -109,7 +109,7 @@ function renderSectionOverview(vaultPath, section) {
 function renderPageTitles(section, files) {
   var namesByGroup = new Map();
   for (var fileIndex = 0; fileIndex < files.length; fileIndex++) {
-    var group = subfolderOf(files[fileIndex]) || '_root';
+    var group = subfolderOf(files[fileIndex], section) || '_root';
     if (!namesByGroup.has(group)) {
       namesByGroup.set(group, []);
     }
@@ -134,11 +134,11 @@ function renderPageTitles(section, files) {
   return listing;
 }
 
-function subfolderOf(file) {
-  var pathParts = file.path.split('/');
-  if (pathParts.length <= 2) {
+function subfolderOf(file, section) {
+  var pathParts = file.path.slice(section.length + 1).split('/');
+  if (pathParts.length === 1) {
     return '';
   }
 
-  return pathParts[1];
+  return pathParts[0];
 }
