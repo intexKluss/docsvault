@@ -4,15 +4,13 @@ import { renderMarkdown } from '../public/markdown-renderer.js';
 
 describe('renderMarkdown', function () {
   it('renders raw placeholder tags as text instead of HTML', function () {
-    var markdown = 'Lies gadgetContext.formParams.<Feldname>.';
-    var html = renderMarkdown(markdown, createMarked(), createSanitizer());
+    var html = renderMarkdown('Lies gadgetContext.formParams.<Feldname>.', createMarked(), createSanitizer());
 
     assert.equal(html, 'Lies gadgetContext.formParams.&lt;Feldname&gt;.');
   });
 
   it('keeps HTML syntax inside fenced code blocks unchanged', function () {
-    var markdown = '```html\n<div>Inhalt</div>\n```';
-    var html = renderMarkdown(markdown, createMarked(), createSanitizer());
+    var html = renderMarkdown('```html\n<div>Inhalt</div>\n```', createMarked(), createSanitizer());
 
     assert.equal(html, '<pre><code>&lt;div&gt;Inhalt&lt;/div&gt;</code></pre>');
   });
@@ -23,7 +21,7 @@ function createMarked() {
     Renderer: function () {},
     parse: function (markdown, options) {
       var codeBlocks = [];
-      var html = markdown.replace(/```[^\n]*\n([\s\S]*?)```/g, function (_, code) {
+      var html = markdown.replace(/```[^\n]*\n([\s\S]*?)```/g, function (fence, code) {
         codeBlocks.push('<pre><code>' + escapeHtml(code.trim()) + '</code></pre>');
         return '@@CODE_BLOCK_' + (codeBlocks.length - 1) + '@@';
       });
@@ -32,17 +30,21 @@ function createMarked() {
         return options.renderer.html(rawHtml);
       });
 
-      return html.replace(/@@CODE_BLOCK_(\d+)@@/g, function (_, index) {
-        return codeBlocks[index];
+      return html.replace(/@@CODE_BLOCK_(\d+)@@/g, function (placeholder, blockIndex) {
+        return codeBlocks[blockIndex];
       });
     },
   };
 }
 
-function createSanitizer() {
-  return { sanitize: function (html) { return html; } };
-}
-
 function escapeHtml(value) {
   return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function createSanitizer() {
+  return {
+    sanitize: function (html) {
+      return html;
+    },
+  };
 }

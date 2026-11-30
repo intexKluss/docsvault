@@ -7,20 +7,10 @@ var SANITIZE_OPTIONS = {
 
 export function renderMarkdown(markdown, markedParser, sanitizer) {
   var renderer = new markedParser.Renderer();
-  renderer.html = function (rawHtml) {
-    return escapeHtml(getRawHtml(rawHtml));
-  };
+  renderer.html = escapeHtml;
 
   var html = markedParser.parse(markdown, { renderer: renderer });
   return sanitizer.sanitize(html, SANITIZE_OPTIONS);
-}
-
-function getRawHtml(token) {
-  if (typeof token === 'string') return token;
-  if (!token) return '';
-  if (typeof token.text === 'string') return token.text;
-  if (typeof token.raw === 'string') return token.raw;
-  return '';
 }
 
 function escapeHtml(value) {
