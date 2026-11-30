@@ -243,7 +243,7 @@ Zahlen müssen ganze Zahlen ab 1 sein (`1e3` gilt als 1000). Ist ein Wert ungül
 
 `<prefix>` ist der `toolPrefix` aus der `_meta.json` des jeweiligen Vaults (Beispiel oben: `docs`).
 
-Eine unbekannte Section beantworten `search`, `list` und `overview` mit 400 und `Section "x" not found. Valid sections: a, b, c. Use the overview tool for subfolders.` Groß- und Kleinschreibung zählt. Query Parameter müssen einfache Strings sein, ein wiederholter Parameter wie `?section=a&section=b` gibt 400.
+Eine unbekannte Section beantworten `search`, `list` und `overview` mit 400 und `Section "x" not found. Valid sections: a, b, c. Use the overview tool for subfolders.` Groß- und Kleinschreibung zählt, Leerzeichen und ein `/` am Ende werden ignoriert. Verschachtelte Sections wie `Scripting/TERAS API` nehmen alle drei an. Einen `subfolder`, den es in der Section nicht gibt, beantwortet `list` mit 400 und `Subfolder "x" not found in section "y". Use the overview tool for subfolders.` Das gilt auch für übersprungene Ordner, Symlinks und `..`. Unter `/api/<prefix>/` müssen alle Query Parameter einfache Strings sein, ein wiederholter Parameter wie `?section=a&section=b` gibt 400 mit `section parameter must be a string`.
 
 ## Sicherheit
 
