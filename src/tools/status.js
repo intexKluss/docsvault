@@ -1,5 +1,7 @@
-import { getManifest, getSections, listFiles } from './vault.js';
 import { existsSync } from 'fs';
+import { getManifest, getSections, listFiles } from './vault.js';
+
+var MS_PER_DAY = 1000 * 60 * 60 * 24;
 
 export function handleStatus(vaultPath) {
   if (!existsSync(vaultPath)) {
@@ -9,21 +11,10 @@ export function handleStatus(vaultPath) {
     };
   }
 
-  const manifest = getManifest(vaultPath);
-  const sections = getSections(vaultPath);
-
-  // pageCount aus dem Manifest bevorzugen statt den ganzen Baum zu walken
-  // (Punkt 15). Nur walken wenn das Manifest fehlt/unvollständig ist.
-  function walkPageCount() {
-    let total = 0;
-    for (const sec of sections) {
-      total += listFiles(vaultPath, sec).length;
-    }
-    return total;
-  }
-
+  var manifest = getManifest(vaultPath);
+  var sections = getSections(vaultPath);
   if (!manifest) {
-    const totalPages = walkPageCount();
+    var totalPages = countPages(vaultPath, sections);
     return {
       status: 'unknown',
       message: `Documentation found (${totalPages} pages, ${sections.length} sections) but no manifest.`,
@@ -32,22 +23,25 @@ export function handleStatus(vaultPath) {
     };
   }
 
-  const pages = manifest.pageCount != null ? manifest.pageCount : walkPageCount();
+  var pages = manifest.pageCount;
+  if (pages == null) {
+    pages = countPages(vaultPath, sections);
+  }
 
-  const crawledAt = new Date(manifest.crawledAt);
-  const now = new Date();
-  const daysOld = Math.floor((now - crawledAt) / (1000 * 60 * 60 * 24));
-
-  let status, message;
+  var daysOld = Math.floor((new Date() - new Date(manifest.crawledAt)) / MS_PER_DAY);
   if (daysOld <= 7) {
-    status = 'current';
-    message = `Documentation is up to date (updated ${daysOld === 0 ? 'today' : daysOld + ' days ago'}).`;
+    var age = `${daysOld} days ago`;
+    if (daysOld === 0) {
+      age = 'today';
+    }
+    var status = 'current';
+    var message = `Documentation is up to date (updated ${age}).`;
   } else if (daysOld <= 30) {
-    status = 'aging';
-    message = `Documentation is ${daysOld} days old.`;
+    var status = 'aging';
+    var message = `Documentation is ${daysOld} days old.`;
   } else {
-    status = 'stale';
-    message = `Documentation is ${daysOld} days old, may be outdated.`;
+    var status = 'stale';
+    var message = `Documentation is ${daysOld} days old, may be outdated.`;
   }
 
   return {
@@ -61,4 +55,12 @@ export function handleStatus(vaultPath) {
     sections: manifest.sections || sections,
     crawlerVersion: manifest.crawlerVersion || 'unknown'
   };
+}
+
+function countPages(vaultPath, sections) {
+  var total = 0;
+  for (var sectionIndex = 0; sectionIndex < sections.length; sectionIndex++) {
+    total += listFiles(vaultPath, sections[sectionIndex]).length;
+  }
+  return total;
 }

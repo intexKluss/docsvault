@@ -1,18 +1,20 @@
-import { searchDocs } from './vault.js';
 import { existsSync, statSync } from 'fs';
 import { join, normalize } from 'path';
+import { searchDocs } from './vault.js';
 import { isSkippedDir } from '../vault-registry.js';
 
 export var DEFAULT_MAX_RESULTS = 5;
 
 export function handleSearch(vaultPath, params) {
-  var query = params.query;
   var section = params.section;
   var maxResults = params.max_results;
-  if (maxResults === undefined) maxResults = DEFAULT_MAX_RESULTS;
+  if (maxResults === undefined) {
+    maxResults = DEFAULT_MAX_RESULTS;
+  }
   var contextLines = params.context_lines;
-  if (contextLines === undefined) contextLines = 3;
-  var responseFormat = params.response_format || 'concise';
+  if (contextLines === undefined) {
+    contextLines = 3;
+  }
 
   try {
     if (!existsSync(vaultPath) || !statSync(vaultPath).isDirectory()) {
@@ -23,7 +25,9 @@ export function handleSearch(vaultPath, params) {
       var rawParts = normalizedSection.split('/');
       var parts = [];
       for (var partIndex = 0; partIndex < rawParts.length; partIndex++) {
-        if (rawParts[partIndex]) parts.push(rawParts[partIndex]);
+        if (rawParts[partIndex]) {
+          parts.push(rawParts[partIndex]);
+        }
       }
       var sectionPath = join(vaultPath, ...parts);
       if (
@@ -36,11 +40,12 @@ export function handleSearch(vaultPath, params) {
         return { error: `Section "${section}" not found. Use the overview tool to see valid sections.` };
       }
     }
-    return searchDocs(vaultPath, query, {
+
+    return searchDocs(vaultPath, params.query, {
       section,
       maxResults,
       contextLines,
-      detailed: responseFormat === 'detailed',
+      detailed: params.response_format === 'detailed',
       maxTokens: params.max_tokens,
     });
   } catch (err) {

@@ -4,21 +4,24 @@ export var DEFAULT_LIST_LIMIT = 50;
 var MAX_LIST_LIMIT = 500;
 
 export function handleList(vaultPath, params) {
-  const { section, subfolder } = params;
-
+  var section = params.section;
   if (section && !getSections(vaultPath).includes(section)) {
     return { error: `Section "${section}" not found. Use the overview tool to see valid sections.` };
   }
 
-  return listFiles(vaultPath, section, subfolder);
+  return listFiles(vaultPath, section, params.subfolder);
 }
 
 export function handleListPaged(vaultPath, params) {
   var files = handleList(vaultPath, params);
-  if (!Array.isArray(files)) return files;
+  if (!Array.isArray(files)) {
+    return files;
+  }
 
   var limit = Number(params.max_results);
-  if (!Number.isFinite(limit)) limit = DEFAULT_LIST_LIMIT;
+  if (!Number.isFinite(limit)) {
+    limit = DEFAULT_LIST_LIMIT;
+  }
   limit = Math.max(1, Math.min(MAX_LIST_LIMIT, Math.trunc(limit)));
 
   var shown = files.slice(0, limit);
