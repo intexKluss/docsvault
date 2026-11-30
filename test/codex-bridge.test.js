@@ -113,6 +113,30 @@ test('points codex at the own /mcp endpoint as a required server', async functio
   await tokenSession.destroy();
 });
 
+test('keeps loopback calls of codex away from an http proxy', async function (t) {
+  t.mock.method(console, 'log', function () {});
+  var envs = [];
+  t.mock.method(Codex.prototype, 'startThread', function () {
+    envs.push(this.options.env);
+    return {};
+  });
+  var previousNoProxy = process.env.NO_PROXY;
+  t.after(function () {
+    if (previousNoProxy === undefined) delete process.env.NO_PROXY;
+    else process.env.NO_PROXY = previousNoProxy;
+  });
+
+  process.env.NO_PROXY = 'intern.example';
+  var session = await new CodexBridge([], 3000, async function () {
+    return { model: 'available-model', reasoningEffort: 'low' };
+  }).createSession();
+
+  assert.equal(envs[0].NO_PROXY, 'intern.example,127.0.0.1,localhost');
+  assert.equal(envs[0].no_proxy, 'intern.example,127.0.0.1,localhost');
+  assert.equal(envs[0].PATH, process.env.PATH);
+  await session.destroy();
+});
+
 test('does not report a counted reconnect attempt as an error', async function (t) {
   var result = await sendWithEvents(t, [
     { type: 'error', message: 'Reconnecting... 1/2 (stream disconnected)' },

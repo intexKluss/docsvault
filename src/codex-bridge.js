@@ -46,6 +46,10 @@ export class CodexBridge {
     var mcpServer = { url: `http://127.0.0.1:${mcpPort}/mcp`, required: true };
     if (process.env.API_TOKEN) mcpServer.bearer_token_env_var = 'API_TOKEN';
     this.codexConfig = { mcp_servers: { docsvault_chat: mcpServer } };
+    var noProxy = '127.0.0.1,localhost';
+    var existingNoProxy = process.env.NO_PROXY || process.env.no_proxy;
+    if (existingNoProxy) noProxy = existingNoProxy + ',' + noProxy;
+    this.codexEnv = { ...process.env, NO_PROXY: noProxy, no_proxy: noProxy };
   }
 
   async createSession(toolPrefix) {
@@ -75,6 +79,7 @@ export class CodexBridge {
     let codex = new Codex({
       codexPathOverride: process.env.CODEX_PATH,
       config: this.codexConfig,
+      env: this.codexEnv,
     });
     var model = selection.model;
     var reasoningEffort = selection.reasoningEffort;
