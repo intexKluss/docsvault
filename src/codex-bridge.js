@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { Codex } from '@openai/codex-sdk';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { Codex } from '@openai/codex-sdk';
 import { buildSystemPrompt } from './system-prompt.js';
 import { resolveCodexModel } from './codex-model.js';
 
@@ -35,10 +35,17 @@ export class CodexBridge {
     var id = randomUUID();
     var registry = this.vaultRegistry;
     if (toolPrefix) {
-      var scopedVault = registry.find(vault => vault.toolPrefix === toolPrefix);
+      var scopedVault = null;
+      for (var vaultIndex = 0; vaultIndex < registry.length; vaultIndex++) {
+        if (registry[vaultIndex].toolPrefix === toolPrefix) {
+          scopedVault = registry[vaultIndex];
+          break;
+        }
+      }
       if (!scopedVault) {
         throw new Error(`Unknown vault: ${toolPrefix}`);
       }
+
       registry = [scopedVault];
     }
 
@@ -49,11 +56,11 @@ export class CodexBridge {
     }
     try {
       var selection = await modelSelection;
-    } catch (error) {
+    } catch (err) {
       if (this.modelSelection === modelSelection) {
         this.modelSelection = null;
       }
-      throw error;
+      throw err;
     }
 
     var systemPrompt = buildSystemPrompt(registry);
@@ -61,16 +68,15 @@ export class CodexBridge {
     var warmedUp = false;
     var warmingUp = false;
     var activeAbort = null;
-    var model = selection.model;
-    var reasoningEffort = selection.reasoningEffort;
+
     var thread = new Codex({
       codexPathOverride: process.env.CODEX_PATH,
       config: this.codexConfig,
       env: this.codexEnv,
     }).startThread({
-      model,
-      modelReasoningEffort: reasoningEffort,
-      // reasoning effort 'minimal' bricht mit aktivem web_search ab
+      model: selection.model,
+      modelReasoningEffort: selection.reasoningEffort,
+      // reasoning effort 'minimal' fails while web_search is enabled
       webSearchEnabled: false,
       webSearchMode: 'disabled',
       workingDirectory: MCP_CWD,
@@ -80,13 +86,13 @@ export class CodexBridge {
     });
 
     var vaultPrefixes = '';
-    for (var vaultIndex = 0; vaultIndex < registry.length; vaultIndex++) {
-      if (vaultIndex > 0) {
+    for (var prefixIndex = 0; prefixIndex < registry.length; prefixIndex++) {
+      if (prefixIndex > 0) {
         vaultPrefixes += ',';
       }
-      vaultPrefixes += registry[vaultIndex].toolPrefix;
+      vaultPrefixes += registry[prefixIndex].toolPrefix;
     }
-    console.log(`[codex-sdk] session ${id} angelegt, model=${model} (reasoning=${reasoningEffort}), vaults=[${vaultPrefixes}]`);
+    console.log(`[codex-sdk] session ${id} angelegt, model=${selection.model} (reasoning=${selection.reasoningEffort}), vaults=[${vaultPrefixes}]`);
 
     return {
       id,
@@ -115,6 +121,7 @@ export class CodexBridge {
           if (destroyed) {
             return;
           }
+
           warmedUp = true;
           var elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
           console.log(`[codex-sdk] warm-up fertig in ${elapsed}s, thread=${thread.id}`);
@@ -123,6 +130,7 @@ export class CodexBridge {
             console.log('[codex-sdk] warm-up abgebrochen');
             return;
           }
+
           console.error(`[codex-sdk] ${id} warm-up error: ${err.message}`);
           throw err;
         } finally {
@@ -135,9 +143,11 @@ export class CodexBridge {
         if (destroyed) {
           throw new Error('Session destroyed');
         }
+
         if (!warmedUp) {
           throw new Error('Session not ready');
         }
+
         if (typeof content !== 'string' || !content.trim()) {
           throw new Error('Invalid content');
         }
@@ -147,7 +157,7 @@ export class CodexBridge {
           modePrefix = THOROUGH_MODE_PREFIX;
         }
 
-        console.log(`[codex-sdk] ${id} frage (mode=${mode}, model=${model}): "${truncate(content, 100)}"`);
+        console.log(`[codex-sdk] ${id} frage (mode=${mode}, model=${selection.model}): "${truncate(content, 100)}"`);
         var startTime = Date.now();
         var abort = new AbortController();
         activeAbort = abort;
@@ -215,27 +225,28 @@ export class CodexBridge {
 
             if (event.type === 'error') {
               if (/^Reconnecting\.\.\. \d+\/\d+/.test(event.message)) {
-                console.log(`[codex] ${id} ${truncate(event.message)}`);
+                console.log(`[codex-sdk] ${id} ${truncate(event.message)}`);
                 continue;
               }
 
               if (event.message.includes('waiting for network')) {
-                console.error(`[codex] ${id} keine verbindung zur ki: ${truncate(event.message)}`);
+                console.error(`[codex-sdk] ${id} keine verbindung zur ki: ${truncate(event.message)}`);
                 abort.abort();
                 yield { type: 'error', message: 'Der KI-Dienst ist gerade nicht erreichbar. Bitte versuche es später erneut.' };
                 return;
               }
 
-              console.error(`[codex] ${id} error-event:`, truncate(event.message));
+              console.error(`[codex-sdk] ${id} error-event: ${truncate(event.message)}`);
               errorYielded = true;
               yield buildErrorEvent(event.message, 'Fehler bei der Verarbeitung. Bitte versuche es erneut.');
             }
 
             if (event.type === 'turn.failed') {
-              console.error(`[codex] ${id} turn.failed:`, truncate(event.error.message));
+              console.error(`[codex-sdk] ${id} turn.failed: ${truncate(event.error.message)}`);
               if (errorYielded) {
                 continue;
               }
+
               errorYielded = true;
               yield buildErrorEvent(event.error.message, 'Anfrage fehlgeschlagen. Bitte versuche es erneut.');
             }
@@ -255,6 +266,7 @@ export class CodexBridge {
             console.log(`[codex-sdk] ${id} query abgebrochen nach ${toolCalls} tool-calls`);
             return;
           }
+
           console.error(`[codex-sdk] ${id} error nach ${toolCalls} tool-calls: ${err.message}`);
           if (!errorYielded) {
             yield buildErrorEvent(err.message, 'Fehler bei der Verarbeitung. Bitte versuche es erneut.');
@@ -271,7 +283,7 @@ export class CodexBridge {
         destroyed = true;
         warmedUp = false;
         console.log(`[codex-sdk] session ${id} destroyed`);
-      }
+      },
     };
   }
 }
@@ -284,9 +296,11 @@ function truncate(value, maxLength = 300) {
   if (!text) {
     return '';
   }
+
   if (text.length > maxLength) {
     return text.slice(0, maxLength) + '…';
   }
+
   return text;
 }
 
