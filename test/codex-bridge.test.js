@@ -113,6 +113,37 @@ test('points codex at the own /mcp endpoint as a required server', async functio
   await tokenSession.destroy();
 });
 
+test('does not report a transient reconnect notice as an error', async function (t) {
+  t.mock.method(console, 'log', function () {});
+  t.mock.method(Codex.prototype, 'startThread', function () {
+    return {
+      async run() {},
+      async runStreamed() {
+        return { events: createReconnectEvents() };
+      }
+    };
+  });
+  var bridge = new CodexBridge([], 3000, async function () {
+    return { model: 'available-model', reasoningEffort: 'low' };
+  });
+  var session = await bridge.createSession();
+  await session.warmUp();
+
+  var types = [];
+  for await (var event of session.send('Was ist ein FormGadget?', 'fast')) {
+    types.push(event.type);
+  }
+
+  assert.deepEqual(types, ['chunk', 'done']);
+  await session.destroy();
+});
+
+async function* createReconnectEvents() {
+  yield { type: 'error', message: 'Reconnecting... 1/5' };
+  yield { type: 'item.completed', item: { type: 'agent_message', text: 'Antwort' } };
+  yield { type: 'turn.completed' };
+}
+
 async function* createAnswerEvents() {
   yield { type: 'item.completed', item: { type: 'agent_message', text: 'Antwort' } };
   yield { type: 'turn.completed' };

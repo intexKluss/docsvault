@@ -201,6 +201,11 @@ export class CodexBridge {
               }
             }
 
+            if (event.type === 'error' && /^Reconnecting\b/.test(event.message || '')) {
+              console.log(`[codex] ${id} ${truncate(event.message)}`);
+              continue;
+            }
+
             if (event.type === 'error') {
               console.error(`[codex] ${id} error-event:`, truncate(event.message || event));
               const limit = rateLimitNotice(event.message || event);
