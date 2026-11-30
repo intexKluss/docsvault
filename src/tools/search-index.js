@@ -1,11 +1,12 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, relative, basename, sep } from 'node:path';
 import MiniSearch from 'minisearch';
-import { readdirSync, readFileSync } from 'fs';
-import { join, relative, basename, sep } from 'path';
 import { isSkippedDir } from '../vault-registry.js';
 
-export var FIELD_BOOSTS = { title: 2, heading: 3, path: 1, body: 1 };
+var FIELD_BOOSTS = { title: 2, heading: 3, path: 1, body: 1 };
 var INDEX_FIELDS = ['title', 'heading', 'path', 'body'];
 var TOKEN_SPLIT = /[^\p{L}\p{N}_$]+/u;
+var FRONTMATTER_FIELD = /^(\w+)\s*:\s*"?(.+?)"?\s*$/;
 
 export function foldText(text) {
   return String(text)
@@ -37,15 +38,11 @@ export function queryTerms(query) {
 }
 
 export function normalizeSlashes(filePath) {
-  var parts = filePath.split(sep);
-  var normalized = '';
-  for (var partIndex = 0; partIndex < parts.length; partIndex++) {
-    if (partIndex > 0) {
-      normalized += '/';
-    }
-    normalized += parts[partIndex];
-  }
-  return normalized;
+  return filePath.replaceAll(sep, '/');
+}
+
+export function toDocPath(vaultPath, fullPath) {
+  return normalizeSlashes(relative(vaultPath, fullPath).replace(/\.md$/, ''));
 }
 
 export function buildSearchIndex(vaultPath) {
@@ -60,13 +57,13 @@ export function buildSearchIndex(vaultPath) {
   for (var fileIndex = 0; fileIndex < files.length; fileIndex++) {
     var fullPath = files[fileIndex];
     try {
-      var raw = readFileSync(fullPath, 'utf-8');
+      var raw = readFileSync(fullPath, 'utf8');
     } catch (error) {
       throw new Error(`Failed to read Markdown file "${fullPath}": ${error.message}`);
     }
 
-    var relativePath = normalizeSlashes(relative(vaultPath, fullPath).replace(/\.md$/, ''));
-    var title = readTitle(raw, basename(fullPath, '.md'));
+    var relativePath = toDocPath(vaultPath, fullPath);
+    var title = readFrontmatter(raw.split(/\r?\n/)).fields.title || basename(fullPath, '.md');
     var pathWords = relativePath.replace(/\//g, ' ');
     var sections = splitIntoSections(raw);
     for (var sectionIndex = 0; sectionIndex < sections.length; sectionIndex++) {
@@ -102,14 +99,12 @@ export function buildSearchIndex(vaultPath) {
 
       var documentTokens = new Set();
       for (var fieldIndex = 0; fieldIndex < INDEX_FIELDS.length; fieldIndex++) {
-        var tokens = tokenize(document[INDEX_FIELDS[fieldIndex]]);
-        for (var tokenIndex = 0; tokenIndex < tokens.length; tokenIndex++) {
-          documentTokens.add(foldText(tokens[tokenIndex]));
+        var fieldTokens = tokenize(document[INDEX_FIELDS[fieldIndex]]);
+        for (var tokenIndex = 0; tokenIndex < fieldTokens.length; tokenIndex++) {
+          documentTokens.add(foldText(fieldTokens[tokenIndex]));
         }
       }
-      var uniqueTokens = Array.from(documentTokens);
-      for (var tokenIndex = 0; tokenIndex < uniqueTokens.length; tokenIndex++) {
-        var token = uniqueTokens[tokenIndex];
+      for (var token of documentTokens) {
         documentFrequency.set(token, (documentFrequency.get(token) || 0) + 1);
       }
     }
@@ -124,7 +119,7 @@ export function buildSearchIndex(vaultPath) {
   });
   miniSearch.addAll(documents);
 
-  var segmentCount = segments.size || 1;
+  var idfSegmentCount = segments.size || 1;
   return {
     mini: miniSearch,
     segments,
@@ -132,7 +127,7 @@ export function buildSearchIndex(vaultPath) {
     segmentCount: segments.size,
     idf: function (term) {
       var frequency = documentFrequency.get(term) || 0;
-      return Math.log(1 + (segmentCount - frequency + 0.5) / (frequency + 0.5));
+      return Math.log(1 + (idfSegmentCount - frequency + 0.5) / (frequency + 0.5));
     },
     hasTerm: function (term) {
       return documentFrequency.has(term);
@@ -142,17 +137,8 @@ export function buildSearchIndex(vaultPath) {
 }
 
 export function splitIntoSections(raw) {
-  var lines = raw.split('\n');
-  var start = 0;
-  if (lines.length && lines[0].replace(/\r$/, '').replace(/^﻿/, '') === '---') {
-    for (var lineIndex = 1; lineIndex < lines.length; lineIndex++) {
-      if (lines[lineIndex].replace(/\r$/, '') === '---') {
-        start = lineIndex + 1;
-        break;
-      }
-    }
-  }
-
+  var lines = raw.split(/\r?\n/);
+  var start = readFrontmatter(lines).bodyStart;
   var sections = [];
   var heading = '';
   var level = 0;
@@ -162,7 +148,7 @@ export function splitIntoSections(raw) {
   var fenceCharacter = '';
   var fenceLength = 0;
   for (var lineIndex = start; lineIndex < lines.length; lineIndex++) {
-    var line = lines[lineIndex].replace(/\r$/, '');
+    var line = lines[lineIndex];
     var fenceMatch = line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
     var headingMatch;
     if (fenceCharacter) {
@@ -208,20 +194,23 @@ export function splitIntoSections(raw) {
   return sections;
 }
 
-export function readTitle(raw, fallback) {
-  var frontmatter = raw.match(/^﻿?---\r?\n([\s\S]*?)\r?\n---/);
-  if (!frontmatter) {
-    return fallback;
+export function readFrontmatter(lines) {
+  if (lines[0].replace(/^\uFEFF/, '').replace(/\r$/, '') !== '---') {
+    return { fields: {}, bodyStart: 0 };
   }
 
-  var lines = frontmatter[1].split('\n');
-  for (var lineIndex = 0; lineIndex < lines.length; lineIndex++) {
-    var title = lines[lineIndex].match(/^title\s*:\s*"?(.+?)"?\s*$/);
-    if (title) {
-      return title[1];
+  var fields = {};
+  for (var lineIndex = 1; lineIndex < lines.length; lineIndex++) {
+    if (lines[lineIndex].replace(/\r$/, '') === '---') {
+      return { fields, bodyStart: lineIndex + 1 };
+    }
+
+    var fieldMatch = lines[lineIndex].match(FRONTMATTER_FIELD);
+    if (fieldMatch) {
+      fields[fieldMatch[1]] = fieldMatch[2];
     }
   }
-  return fallback;
+  return { fields: {}, bodyStart: 0 };
 }
 
 function collectMdFilePaths(directory, results) {
@@ -240,6 +229,7 @@ function collectMdFilePaths(directory, results) {
       }
       continue;
     }
+
     if (entry.isFile() && entry.name.endsWith('.md')) {
       results.push(fullPath);
     }
@@ -251,5 +241,6 @@ function processTerm(term) {
   if (folded.length < 2) {
     return null;
   }
+
   return folded;
 }
