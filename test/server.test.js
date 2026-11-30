@@ -503,7 +503,67 @@ describe('Server', function () {
       }
     });
   });
+
+  describe('WebSocket handler failures', function () {
+    it('answers a message whose handling throws and keeps serving', async function (testContext) {
+      var errorLogMock = testContext.mock.method(console, 'error', function () {});
+      var failingServer = await startTestServer(SINGLE_VAULT, bridgeWithFailingReadyCheck());
+      var ws = new WebSocket(`ws://127.0.0.1:${failingServer.port}`);
+      try {
+        await waitForType(ws, ['session_ready']);
+
+        var errorWait = waitForType(ws, ['error']);
+        ws.send(JSON.stringify({ type: 'message', content: 'hallo' }));
+        var error = await errorWait;
+        assert.equal(error.message, 'Fehler bei der Verarbeitung. Bitte versuche es erneut.');
+
+        var loggedThrow = false;
+        for (var callIndex = 0; callIndex < errorLogMock.mock.calls.length; callIndex++) {
+          if (String(errorLogMock.mock.calls[callIndex].arguments[0]).includes('ready check failed')) {
+            loggedThrow = true;
+            break;
+          }
+        }
+        assert.ok(loggedThrow, 'the thrown value must be logged');
+
+        var doneWait = waitForType(ws, ['done']);
+        ws.send(JSON.stringify({ type: 'message', content: 'hallo' }));
+        await doneWait;
+      } finally {
+        ws.close();
+        failingServer.close();
+      }
+    });
+  });
 });
+
+// throws a plain string to cover handlers that fail without an Error
+function bridgeWithFailingReadyCheck() {
+  return {
+    async createSession(toolPrefix) {
+      var warmedUp = false;
+      var failedOnce = false;
+      return {
+        toolPrefix,
+        get ready() {
+          if (warmedUp && !failedOnce) {
+            failedOnce = true;
+            throw 'ready check failed';
+          }
+
+          return warmedUp;
+        },
+        async warmUp() {
+          warmedUp = true;
+        },
+        async *send() {
+          yield { type: 'done' };
+        },
+        async destroy() {},
+      };
+    },
+  };
+}
 
 function findPage(results, file) {
   for (var resultIndex = 0; resultIndex < results.length; resultIndex++) {

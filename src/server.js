@@ -355,7 +355,8 @@ async function processQueue(ws, manager, req, vaultRegistry) {
     try {
       await handleMessage(ws, manager, req, ws.messageQueue.shift(), vaultRegistry);
     } catch (err) {
-      console.error(`[server] message handling error: ${err.message}`);
+      console.error(`[server] message handling error: ${err?.message ?? err}`);
+      sendJson(ws, { type: 'error', message: 'Fehler bei der Verarbeitung. Bitte versuche es erneut.' });
     }
   }
   ws.processing = false;
