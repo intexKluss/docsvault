@@ -569,19 +569,21 @@ describe('Server', () => {
       });
       var WebSocket = (await import('ws')).default;
       var ws = new WebSocket(`ws://127.0.0.1:${result.port}`);
-      var errorResult = waitForType(ws, 'error');
-      await new Promise((resolve, reject) => {
-        ws.on('open', resolve);
-        ws.on('error', reject);
-      });
-      var waitResult = await errorResult;
+      try {
+        var errorResult = waitForType(ws, 'error');
+        await new Promise((resolve, reject) => {
+          ws.on('open', resolve);
+          ws.on('error', reject);
+        });
+        var waitResult = await errorResult;
 
-      assert.equal(waitResult.msg.message, 'Der KI-Chat erreicht die Dokumentation gerade nicht. Bitte informiere einen Administrator.');
-
-      ws.close();
-      result.server.close();
-      vaults.cleanup();
-      process.env.VAULTS_ROOT = TEST_VAULTS_ROOT;
+        assert.equal(waitResult.msg.message, 'Der KI-Chat erreicht die Dokumentation gerade nicht. Bitte informiere einen Administrator.');
+      } finally {
+        ws.close();
+        result.server.close();
+        vaults.cleanup();
+        process.env.VAULTS_ROOT = TEST_VAULTS_ROOT;
+      }
     });
   });
 });
