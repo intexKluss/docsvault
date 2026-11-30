@@ -534,6 +534,23 @@ describe('Server', function () {
         failingServer.close();
       }
     });
+
+    it('reports a warm-up that rejects without an Error and keeps answering', async function () {
+      var failingServer = await startTestServer(SINGLE_VAULT, bridgeRejectingWarmUpWithNull());
+      var ws = new WebSocket(`ws://127.0.0.1:${failingServer.port}`);
+      try {
+        var warmUpError = await waitForType(ws, ['error']);
+        assert.equal(warmUpError.message, 'Die KI konnte nicht vorbereitet werden. Bitte versuche es später erneut oder informiere einen Administrator.');
+
+        var answerWait = waitForType(ws, ['error']);
+        ws.send(JSON.stringify({ type: 'message', content: 'hallo' }));
+        var answer = await answerWait;
+        assert.equal(answer.message, 'Gleich gehts los, wird noch vorbereitet.');
+      } finally {
+        ws.close();
+        failingServer.close();
+      }
+    });
   });
 });
 
@@ -559,6 +576,22 @@ function bridgeWithFailingReadyCheck() {
         async *send() {
           yield { type: 'done' };
         },
+        async destroy() {},
+      };
+    },
+  };
+}
+
+function bridgeRejectingWarmUpWithNull() {
+  return {
+    async createSession(toolPrefix) {
+      return {
+        toolPrefix,
+        ready: false,
+        async warmUp() {
+          throw null;
+        },
+        async *send() {},
         async destroy() {},
       };
     },

@@ -302,18 +302,19 @@ function warmUpSession(ws, manager, toolPrefix) {
     sendJson(ws, { type: 'session_ready', toolPrefix });
     sendBurnRate(ws);
   }).catch(function (err) {
-    if (err.message === 'Session superseded') {
+    var errorText = err?.message ?? String(err);
+    if (errorText === 'Session superseded') {
       return;
     }
 
     var userMessage = 'Die KI konnte nicht vorbereitet werden. Bitte versuche es später erneut oder informiere einen Administrator.';
-    if (err.message.includes('refresh token was revoked')) {
+    if (errorText.includes('refresh token was revoked')) {
       userMessage = 'Die Anmeldung für den KI-Chat ist abgelaufen. Bitte informiere einen Administrator.';
     }
-    if (err.message.includes('required MCP servers failed to initialize')) {
+    if (errorText.includes('required MCP servers failed to initialize')) {
       userMessage = 'Der KI-Chat erreicht die Dokumentation gerade nicht. Bitte informiere einen Administrator.';
     }
-    console.error(`[server] warm-up failed for ${ws.clientId}: ${err.message}`);
+    console.error(`[server] warm-up failed for ${ws.clientId}: ${errorText}`);
     sendJson(ws, { type: 'error', message: userMessage });
   }).finally(function () {
     if (ws.warmUp && ws.warmUp.promise === warmUpPromise) {
