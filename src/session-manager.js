@@ -1,3 +1,5 @@
+var RATE_LIMIT_WINDOW_MS = 60000;
+
 export class SessionManager {
   #sessions = new Map();
   #rateCounts = new Map();
@@ -5,13 +7,9 @@ export class SessionManager {
   #config;
   #cleanupInterval;
 
-  constructor(bridge, config = {}) {
+  constructor(bridge, config) {
     this.#bridge = bridge;
-    this.#config = {
-      maxSessions: config.maxSessions ?? 50,
-      rateLimitPerMin: config.rateLimitPerMin ?? 10,
-      maxMessageLength: config.maxMessageLength ?? 2000,
-    };
+    this.#config = config;
 
     this.#cleanupInterval = setInterval(() => {
       var now = Date.now();
@@ -20,7 +18,7 @@ export class SessionManager {
           this.#rateCounts.delete(ip);
         }
       }
-    }, 60000);
+    }, RATE_LIMIT_WINDOW_MS);
   }
 
   get sessionCount() {
@@ -32,7 +30,7 @@ export class SessionManager {
       throw new Error('Max sessions reached');
     }
 
-    // der platzhalter belegt den slot synchron, damit parallele aufrufe gegen maxSessions zählen
+    // the placeholder takes the slot synchronously so parallel calls count against maxSessions
     var abortController = new AbortController();
     var placeholder = { ready: false, destroyed: false, toolPrefix, abortController };
     this.#sessions.set(clientId, placeholder);
@@ -50,6 +48,7 @@ export class SessionManager {
       if (this.#sessions.get(clientId) !== session) {
         throw new Error('Session superseded');
       }
+
       return session;
     } catch (err) {
       var current = this.#sessions.get(clientId);
@@ -59,14 +58,11 @@ export class SessionManager {
       if (session) {
         try {
           await session.destroy();
-        } catch {}
+        } catch {
+        }
       }
       throw err;
     }
-  }
-
-  hasSession(clientId) {
-    return this.#sessions.has(clientId);
   }
 
   getSessionRaw(clientId) {
@@ -101,12 +97,15 @@ export class SessionManager {
     if (content == null) {
       throw new Error('Nachricht darf nicht leer sein');
     }
+
     if (typeof content !== 'string') {
       throw new Error('Nachricht muss ein String sein');
     }
+
     if (content.trim().length === 0) {
       throw new Error('Nachricht darf nicht leer sein');
     }
+
     if (content.length > this.#config.maxMessageLength) {
       throw new Error(`Nachricht zu lang (max ${this.#config.maxMessageLength} Zeichen)`);
     }
@@ -116,7 +115,7 @@ export class SessionManager {
     var now = Date.now();
     var entry = this.#rateCounts.get(ip);
     if (!entry || now > entry.resetAt) {
-      entry = { count: 0, resetAt: now + 60000 };
+      entry = { count: 0, resetAt: now + RATE_LIMIT_WINDOW_MS };
       this.#rateCounts.set(ip, entry);
     }
 
@@ -129,10 +128,9 @@ export class SessionManager {
   async shutdown() {
     clearInterval(this.#cleanupInterval);
 
-    var clientIds = Array.from(this.#sessions.keys());
     var removals = [];
-    for (var clientIndex = 0; clientIndex < clientIds.length; clientIndex++) {
-      removals.push(this.removeSession(clientIds[clientIndex]));
+    for (var clientId of this.#sessions.keys()) {
+      removals.push(this.removeSession(clientId));
     }
     await Promise.allSettled(removals);
   }
