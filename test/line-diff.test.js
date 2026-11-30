@@ -4,36 +4,35 @@ import { diffLines, buildHunks } from '../src/line-diff.js';
 
 describe('diffLines', () => {
   it('marks only the changed line', () => {
-    const ops = diffLines('a\nb\nc', 'a\nB\nc');
-    assert.deepEqual(ops.map(op => op.type + op.line), [' a', '-b', '+B', ' c']);
+    assert.deepEqual(formatOps(diffLines('a\nb\nc', 'a\nB\nc')), [' a', '-b', '+B', ' c']);
   });
 
   it('handles insertions and deletions in the middle', () => {
-    const ops = diffLines('a\nb\nc\nd', 'a\nc\nx\nd');
-    assert.deepEqual(ops.map(op => op.type + op.line), [' a', '-b', ' c', '+x', ' d']);
+    assert.deepEqual(formatOps(diffLines('a\nb\nc\nd', 'a\nc\nx\nd')), [' a', '-b', ' c', '+x', ' d']);
   });
 
   it('treats an empty old text as pure additions', () => {
-    const ops = diffLines('', 'a\nb');
-    assert.deepEqual(ops.map(op => op.type + op.line), ['+a', '+b']);
+    assert.deepEqual(formatOps(diffLines('', 'a\nb')), ['+a', '+b']);
   });
 
   it('ignores CRLF versus LF', () => {
-    const ops = diffLines('a\r\nb', 'a\nb');
-    assert.ok(ops.every(op => op.type === ' '));
+    var ops = diffLines('a\r\nb', 'a\nb');
+    for (var opIndex = 0; opIndex < ops.length; opIndex++) {
+      assert.equal(ops[opIndex].type, ' ');
+    }
   });
 });
 
 describe('buildHunks', () => {
   it('returns no lines and zero counts when nothing differs', () => {
-    const result = buildHunks(diffLines('a\nb', 'a\nb'), 100);
+    var result = buildHunks(diffLines('a\nb', 'a\nb'), 100);
     assert.deepEqual(result, { lines: [], additions: 0, deletions: 0, truncated: false });
   });
 
   it('counts changes and adds a hunk header with context', () => {
-    const oldText = 'l1\nl2\nl3\nl4\nl5\nl6\nl7\nl8';
-    const newText = 'l1\nl2\nl3\nl4\nCHANGED\nl6\nl7\nl8';
-    const result = buildHunks(diffLines(oldText, newText), 100);
+    var oldText = 'l1\nl2\nl3\nl4\nl5\nl6\nl7\nl8';
+    var newText = 'l1\nl2\nl3\nl4\nCHANGED\nl6\nl7\nl8';
+    var result = buildHunks(diffLines(oldText, newText), 100);
     assert.equal(result.additions, 1);
     assert.equal(result.deletions, 1);
     assert.equal(result.lines[0], '@@ -2 +2 @@');
@@ -42,22 +41,42 @@ describe('buildHunks', () => {
   });
 
   it('splits distant changes into separate hunks', () => {
-    const base = [];
-    for (let i = 1; i <= 30; i++) base.push('line' + i);
-    const changed = base.slice();
-    changed[1] = 'first';
-    changed[27] = 'last';
-    const result = buildHunks(diffLines(base.join('\n'), changed.join('\n')), 100);
-    const headers = result.lines.filter(line => line.startsWith('@@'));
-    assert.equal(headers.length, 2);
+    var oldText = 'line1';
+    for (var lineNumber = 2; lineNumber <= 30; lineNumber++) {
+      oldText += '\nline' + lineNumber;
+    }
+    var newText = oldText.replace('\nline2\n', '\nfirst\n').replace('\nline28\n', '\nlast\n');
+
+    var result = buildHunks(diffLines(oldText, newText), 100);
+    var headerCount = 0;
+    for (var lineIndex = 0; lineIndex < result.lines.length; lineIndex++) {
+      if (result.lines[lineIndex].startsWith('@@')) {
+        headerCount++;
+      }
+    }
+    assert.equal(headerCount, 2);
   });
 
   it('truncates when the line budget is exceeded', () => {
-    const oldText = Array.from({ length: 100 }, (_, i) => 'old' + i).join('\n');
-    const newText = Array.from({ length: 100 }, (_, i) => 'new' + i).join('\n');
-    const result = buildHunks(diffLines(oldText, newText), 20);
+    var oldText = 'old0';
+    var newText = 'new0';
+    for (var lineNumber = 1; lineNumber < 100; lineNumber++) {
+      oldText += '\nold' + lineNumber;
+      newText += '\nnew' + lineNumber;
+    }
+
+    var result = buildHunks(diffLines(oldText, newText), 20);
     assert.equal(result.truncated, true);
     assert.equal(result.additions, 100);
     assert.equal(result.deletions, 100);
   });
 });
+
+function formatOps(ops) {
+  var formatted = [];
+  for (var opIndex = 0; opIndex < ops.length; opIndex++) {
+    formatted.push(ops[opIndex].type + ops[opIndex].line);
+  }
+
+  return formatted;
+}

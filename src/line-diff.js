@@ -1,69 +1,70 @@
-// largest middle section (old lines * new lines) that gets an exact diff.
-// above that the whole middle counts as replaced, which keeps memory bounded.
-const MAX_DIFF_CELLS = 4_000_000;
-const CONTEXT_LINES = 3;
+var MAX_DIFF_CELLS = 4_000_000;
+var CONTEXT_LINES = 3;
 
 export function diffLines(oldText, newText) {
-  const oldLines = splitLines(oldText);
-  const newLines = splitLines(newText);
+  var oldLines = splitLines(oldText);
+  var newLines = splitLines(newText);
 
-  let start = 0;
+  var start = 0;
   while (start < oldLines.length && start < newLines.length && oldLines[start] === newLines[start]) {
     start++;
   }
 
-  let oldEnd = oldLines.length;
-  let newEnd = newLines.length;
+  var oldEnd = oldLines.length;
+  var newEnd = newLines.length;
   while (oldEnd > start && newEnd > start && oldLines[oldEnd - 1] === newLines[newEnd - 1]) {
     oldEnd--;
     newEnd--;
   }
 
-  const ops = [];
-  for (let i = 0; i < start; i++) ops.push({ type: ' ', line: oldLines[i] });
+  var ops = [];
+  for (var prefixIndex = 0; prefixIndex < start; prefixIndex++) {
+    ops.push({ type: ' ', line: oldLines[prefixIndex] });
+  }
+  appendMiddleDiff(oldLines.slice(start, oldEnd), newLines.slice(start, newEnd), ops);
+  for (var suffixIndex = oldEnd; suffixIndex < oldLines.length; suffixIndex++) {
+    ops.push({ type: ' ', line: oldLines[suffixIndex] });
+  }
 
-  const oldMiddle = oldLines.slice(start, oldEnd);
-  const newMiddle = newLines.slice(start, newEnd);
-  for (const op of diffMiddle(oldMiddle, newMiddle)) ops.push(op);
-
-  for (let i = oldEnd; i < oldLines.length; i++) ops.push({ type: ' ', line: oldLines[i] });
   return ops;
 }
 
-// compact unified style output: hunk headers start with '@@', other lines
-// start with ' ', '+' or '-'. stops after maxLines and reports it.
 export function buildHunks(ops, maxLines) {
-  const changed = [];
-  for (let i = 0; i < ops.length; i++) {
-    if (ops[i].type !== ' ') changed.push(i);
-  }
-
-  const result = { lines: [], additions: 0, deletions: 0, truncated: false };
-  for (const op of ops) {
-    if (op.type === '+') result.additions++;
-    if (op.type === '-') result.deletions++;
-  }
-  if (changed.length === 0) return result;
-
-  let oldNumber = 1;
-  let newNumber = 1;
-  const oldNumbers = [];
-  const newNumbers = [];
-  for (const op of ops) {
+  var result = { lines: [], additions: 0, deletions: 0, truncated: false };
+  var changedIndexes = [];
+  var oldNumbers = [];
+  var newNumbers = [];
+  var oldNumber = 1;
+  var newNumber = 1;
+  for (var opIndex = 0; opIndex < ops.length; opIndex++) {
     oldNumbers.push(oldNumber);
     newNumbers.push(newNumber);
-    if (op.type !== '+') oldNumber++;
-    if (op.type !== '-') newNumber++;
+
+    var type = ops[opIndex].type;
+    if (type === ' ') {
+      oldNumber++;
+      newNumber++;
+      continue;
+    }
+
+    changedIndexes.push(opIndex);
+    if (type === '+') {
+      result.additions++;
+      newNumber++;
+    } else {
+      result.deletions++;
+      oldNumber++;
+    }
   }
 
-  let index = 0;
-  while (index < changed.length) {
-    const hunkStart = Math.max(0, changed[index] - CONTEXT_LINES);
-    let hunkEnd = Math.min(ops.length - 1, changed[index] + CONTEXT_LINES);
-    index++;
-    while (index < changed.length && changed[index] - CONTEXT_LINES <= hunkEnd + 1) {
-      hunkEnd = Math.min(ops.length - 1, changed[index] + CONTEXT_LINES);
-      index++;
+  var changeIndex = 0;
+  while (changeIndex < changedIndexes.length) {
+    var hunkStart = Math.max(0, changedIndexes[changeIndex] - CONTEXT_LINES);
+    var hunkEnd = Math.min(ops.length - 1, changedIndexes[changeIndex] + CONTEXT_LINES);
+    changeIndex++;
+    while (changeIndex < changedIndexes.length && changedIndexes[changeIndex] - CONTEXT_LINES <= hunkEnd + 1) {
+      hunkEnd = Math.min(ops.length - 1, changedIndexes[changeIndex] + CONTEXT_LINES);
+      changeIndex++;
     }
 
     if (result.lines.length + (hunkEnd - hunkStart + 2) > maxLines) {
@@ -72,55 +73,67 @@ export function buildHunks(ops, maxLines) {
     }
 
     result.lines.push(`@@ -${oldNumbers[hunkStart]} +${newNumbers[hunkStart]} @@`);
-    for (let i = hunkStart; i <= hunkEnd; i++) {
-      result.lines.push(ops[i].type + ops[i].line);
+    for (var hunkIndex = hunkStart; hunkIndex <= hunkEnd; hunkIndex++) {
+      result.lines.push(ops[hunkIndex].type + ops[hunkIndex].line);
     }
   }
+
   return result;
 }
 
 function splitLines(text) {
-  if (text === '') return [];
+  if (text === '') {
+    return [];
+  }
+
   return text.split(/\r?\n/);
 }
 
-function diffMiddle(oldLines, newLines) {
-  const ops = [];
-  if (oldLines.length === 0 || newLines.length === 0 || oldLines.length * newLines.length > MAX_DIFF_CELLS) {
-    for (const line of oldLines) ops.push({ type: '-', line });
-    for (const line of newLines) ops.push({ type: '+', line });
-    return ops;
+function appendMiddleDiff(oldLines, newLines, ops) {
+  if (oldLines.length * newLines.length > MAX_DIFF_CELLS) {
+    for (var removedIndex = 0; removedIndex < oldLines.length; removedIndex++) {
+      ops.push({ type: '-', line: oldLines[removedIndex] });
+    }
+    for (var addedIndex = 0; addedIndex < newLines.length; addedIndex++) {
+      ops.push({ type: '+', line: newLines[addedIndex] });
+    }
+    return;
   }
 
-  // lcs[i][j] = length of the common subsequence of oldLines[i..] and newLines[j..]
-  const width = newLines.length + 1;
-  const lcs = new Uint32Array((oldLines.length + 1) * width);
-  for (let i = oldLines.length - 1; i >= 0; i--) {
-    for (let j = newLines.length - 1; j >= 0; j--) {
-      if (oldLines[i] === newLines[j]) {
-        lcs[i * width + j] = lcs[(i + 1) * width + j + 1] + 1;
+  var rowWidth = newLines.length + 1;
+  var commonLengths = new Uint32Array((oldLines.length + 1) * rowWidth);
+  for (var oldRow = oldLines.length - 1; oldRow >= 0; oldRow--) {
+    for (var newColumn = newLines.length - 1; newColumn >= 0; newColumn--) {
+      var tableCell = oldRow * rowWidth + newColumn;
+      if (oldLines[oldRow] === newLines[newColumn]) {
+        commonLengths[tableCell] = commonLengths[tableCell + rowWidth + 1] + 1;
       } else {
-        lcs[i * width + j] = Math.max(lcs[(i + 1) * width + j], lcs[i * width + j + 1]);
+        commonLengths[tableCell] = Math.max(commonLengths[tableCell + rowWidth], commonLengths[tableCell + 1]);
       }
     }
   }
 
-  let i = 0;
-  let j = 0;
-  while (i < oldLines.length && j < newLines.length) {
-    if (oldLines[i] === newLines[j]) {
-      ops.push({ type: ' ', line: oldLines[i] });
-      i++;
-      j++;
-    } else if (lcs[(i + 1) * width + j] >= lcs[i * width + j + 1]) {
-      ops.push({ type: '-', line: oldLines[i] });
-      i++;
+  var oldIndex = 0;
+  var newIndex = 0;
+  while (oldIndex < oldLines.length && newIndex < newLines.length) {
+    var currentCell = oldIndex * rowWidth + newIndex;
+    if (oldLines[oldIndex] === newLines[newIndex]) {
+      ops.push({ type: ' ', line: oldLines[oldIndex] });
+      oldIndex++;
+      newIndex++;
+    } else if (commonLengths[currentCell + rowWidth] >= commonLengths[currentCell + 1]) {
+      ops.push({ type: '-', line: oldLines[oldIndex] });
+      oldIndex++;
     } else {
-      ops.push({ type: '+', line: newLines[j] });
-      j++;
+      ops.push({ type: '+', line: newLines[newIndex] });
+      newIndex++;
     }
   }
-  while (i < oldLines.length) ops.push({ type: '-', line: oldLines[i++] });
-  while (j < newLines.length) ops.push({ type: '+', line: newLines[j++] });
-  return ops;
+
+  for (; oldIndex < oldLines.length; oldIndex++) {
+    ops.push({ type: '-', line: oldLines[oldIndex] });
+  }
+  for (; newIndex < newLines.length; newIndex++) {
+    ops.push({ type: '+', line: newLines[newIndex] });
+  }
 }
