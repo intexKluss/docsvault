@@ -3,16 +3,19 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { updateDependencies } from '../scripts/update-dependencies.js';
 
-test('updates unique direct dependencies in one install and runs every gate', function (t) {
-  t.mock.method(console, 'log', function () {});
+var NPM_CLI_PATH = 'C:\\nodejs\\node_modules\\npm\\bin\\npm-cli.js';
+var INHERIT_STDIO = { stdio: 'inherit' };
+
+test('updates unique direct dependencies in one install and runs every gate', function (testContext) {
+  testContext.mock.method(console, 'log', function () {});
   var calls = [];
   var packages = {
     '@openai/codex-sdk': '^0.153.4',
-    zod: '^4.5.4'
+    zod: '^4.5.4',
   };
   var runtime = {
     execPath: 'C:\\nodejs\\node.exe',
-    platform: 'win32'
+    platform: 'win32',
   };
 
   var exitCode = updateDependencies(
@@ -26,41 +29,18 @@ test('updates unique direct dependencies in one install and runs every gate', fu
   assert.equal(exitCode, 0);
   assert.match(imageTag, /^docsvault-dependency-check:[0-9a-f-]{36}$/);
   assert.deepEqual(calls, [
-    [runtime.execPath, [
-      'C:\\nodejs\\node_modules\\npm\\bin\\npm-cli.js',
-      'install',
-      '@openai/codex-sdk@latest',
-      'zod@latest'
-    ], { stdio: 'inherit' }],
-    [runtime.execPath, [
-      'C:\\nodejs\\node_modules\\npm\\bin\\npm-cli.js',
-      'ls'
-    ], { stdio: 'inherit' }],
-    [runtime.execPath, [
-      'C:\\nodejs\\node_modules\\npm\\bin\\npm-cli.js',
-      'audit',
-      '--omit=dev',
-      '--audit-level=high'
-    ], { stdio: 'inherit' }],
-    [runtime.execPath, [
-      'C:\\nodejs\\node_modules\\npm\\bin\\npm-cli.js',
-      'test'
-    ], { stdio: 'inherit' }],
-    [runtime.execPath, [fileURLToPath(new URL('../src/codex-model.js', import.meta.url))], { stdio: 'inherit' }],
-    ['docker', [
-      'build',
-      '--platform',
-      'linux/amd64',
-      '-t',
-      imageTag,
-      '.'
-    ], { stdio: 'inherit' }],
-    ['docker', ['image', 'rm', imageTag], { stdio: 'inherit' }]
+    [runtime.execPath, [NPM_CLI_PATH, 'install', '@openai/codex-sdk@latest', 'zod@latest'], INHERIT_STDIO],
+    [runtime.execPath, [NPM_CLI_PATH, 'ls'], INHERIT_STDIO],
+    [runtime.execPath, [NPM_CLI_PATH, 'audit', '--omit=dev', '--audit-level=high'], INHERIT_STDIO],
+    [runtime.execPath, [NPM_CLI_PATH, 'test'], INHERIT_STDIO],
+    [runtime.execPath, [fileURLToPath(new URL('../src/codex-model.js', import.meta.url))], INHERIT_STDIO],
+    ['docker', ['build', '--platform', 'linux/amd64', '-t', imageTag, '.'], INHERIT_STDIO],
+    ['docker', ['image', 'rm', imageTag], INHERIT_STDIO],
   ]);
 });
 
-test('rejects unknown packages before npm changes anything', function (t) {
-  t.mock.method(console, 'error', function () {});
+test('rejects unknown packages before npm changes anything', function (testContext) {
+  testContext.mock.method(console, 'error', function () {});
   var calls = [];
 
   var exitCode = updateDependencies(['express'], {}, createSpawn(calls, 0), process);
@@ -69,8 +49,8 @@ test('rejects unknown packages before npm changes anything', function (t) {
   assert.deepEqual(calls, []);
 });
 
-test('stops after a failed update', function (t) {
-  t.mock.method(console, 'log', function () {});
+test('stops after a failed update', function (testContext) {
+  testContext.mock.method(console, 'log', function () {});
   var calls = [];
 
   var exitCode = updateDependencies(['zod'], { zod: '^4.5.4' }, createSpawn(calls, 2), process);
@@ -79,14 +59,15 @@ test('stops after a failed update', function (t) {
   assert.equal(calls.length, 1);
 });
 
-test('removes its temporary image after a failed build', function (t) {
-  t.mock.method(console, 'log', function () {});
+test('removes its temporary image after a failed build', function (testContext) {
+  testContext.mock.method(console, 'log', function () {});
   var calls = [];
   function spawn(command, args, options) {
     calls.push([command, args, options]);
     if (command === 'docker' && args[0] === 'build') {
       return { status: 3 };
     }
+
     return { status: 0 };
   }
 
@@ -96,19 +77,16 @@ test('removes its temporary image after a failed build', function (t) {
   var imageTag = buildCall[1][4];
 
   assert.equal(exitCode, 3);
-  assert.deepEqual(cleanupCall, [
-    'docker',
-    ['image', 'rm', imageTag],
-    { stdio: 'inherit' }
-  ]);
+  assert.deepEqual(cleanupCall, ['docker', ['image', 'rm', imageTag], INHERIT_STDIO]);
 });
 
-test('fails when a successful build cannot be cleaned up', function (t) {
-  t.mock.method(console, 'log', function () {});
+test('fails when a successful build cannot be cleaned up', function (testContext) {
+  testContext.mock.method(console, 'log', function () {});
   function spawn(command, args) {
     if (command === 'docker' && args[0] === 'image') {
       return { status: 4 };
     }
+
     return { status: 0 };
   }
 
@@ -117,44 +95,41 @@ test('fails when a successful build cannot be cleaned up', function (t) {
   assert.equal(exitCode, 4);
 });
 
-test('spawns npm without a shell on non-Windows platforms', function (t) {
-  t.mock.method(console, 'log', function () {});
+test('spawns npm without a shell on non-Windows platforms', function (testContext) {
+  testContext.mock.method(console, 'log', function () {});
   var calls = [];
 
   updateDependencies(['zod'], { zod: '^4.5.4' }, createSpawn(calls, 0), {
     execPath: '/usr/bin/node',
-    platform: 'linux'
+    platform: 'linux',
   });
 
-  assert.deepEqual(calls[0], [
-    'npm',
-    ['install', 'zod@latest'],
-    { stdio: 'inherit' }
-  ]);
+  assert.deepEqual(calls[0], ['npm', ['install', 'zod@latest'], INHERIT_STDIO]);
 });
 
-test('rejects inherited object properties before spawning commands', function (t) {
-  t.mock.method(console, 'error', function () {});
-  t.mock.method(console, 'log', function () {});
+test('rejects inherited object properties before spawning commands', function (testContext) {
+  testContext.mock.method(console, 'error', function () {});
+  testContext.mock.method(console, 'log', function () {});
   var inheritedNames = ['toString', 'constructor'];
 
   for (var nameIndex = 0; nameIndex < inheritedNames.length; nameIndex++) {
     var calls = [];
     var exitCode = updateDependencies([inheritedNames[nameIndex]], {}, createSpawn(calls, 0), process);
 
-    assert.equal(exitCode, 1);
-    assert.deepEqual(calls, []);
+    assert.equal(exitCode, 1, inheritedNames[nameIndex]);
+    assert.deepEqual(calls, [], inheritedNames[nameIndex]);
   }
 });
 
-test('stops before Docker when the model check fails', function (t) {
-  t.mock.method(console, 'log', function () {});
+test('stops before Docker when the model check fails', function (testContext) {
+  testContext.mock.method(console, 'log', function () {});
   var commands = [];
   function spawn(command, args) {
     commands.push(command);
     if (args[0].endsWith('codex-model.js')) {
       return { status: 5 };
     }
+
     return { status: 0 };
   }
 
@@ -167,6 +142,6 @@ test('stops before Docker when the model check fails', function (t) {
 function createSpawn(calls, status) {
   return function (command, args, options) {
     calls.push([command, args, options]);
-    return { status: status };
+    return { status };
   };
 }

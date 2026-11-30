@@ -8,12 +8,6 @@ var SCRIPT_PATH = fileURLToPath(import.meta.url);
 var PACKAGE_JSON_PATH = fileURLToPath(new URL('../package.json', import.meta.url));
 var MODEL_SCRIPT_PATH = fileURLToPath(new URL('../src/codex-model.js', import.meta.url));
 
-if (process.argv[1] === SCRIPT_PATH) {
-  var packageJson = JSON.parse(readFileSync(PACKAGE_JSON_PATH, 'utf8'));
-  var directDependencies = { ...packageJson.dependencies, ...packageJson.devDependencies };
-  process.exitCode = updateDependencies(process.argv.slice(2), directDependencies, spawnSync, process);
-}
-
 export function updateDependencies(packageNames, directDependencies, spawn, runtime) {
   if (packageNames.length === 0) {
     console.error('Usage: npm run deps:update -- <direct dependency> [...]');
@@ -21,17 +15,19 @@ export function updateDependencies(packageNames, directDependencies, spawn, runt
   }
 
   var requestedPackages = [];
-  var seenPackages = Object.create(null);
+  var seenPackages = new Set();
   for (var packageIndex = 0; packageIndex < packageNames.length; packageIndex++) {
     var packageName = packageNames[packageIndex];
     if (!Object.hasOwn(directDependencies, packageName)) {
       console.error(`'${packageName}' ist keine direkte Dependency in package.json.`);
       return 1;
     }
-    if (seenPackages[packageName]) {
+
+    if (seenPackages.has(packageName)) {
       continue;
     }
-    seenPackages[packageName] = true;
+
+    seenPackages.add(packageName);
     requestedPackages.push(`${packageName}@latest`);
   }
 
@@ -40,7 +36,7 @@ export function updateDependencies(packageNames, directDependencies, spawn, runt
     ['install'].concat(requestedPackages),
     ['ls'],
     ['audit', '--omit=dev', '--audit-level=high'],
-    ['test']
+    ['test'],
   ];
   for (var commandIndex = 0; commandIndex < npmCommands.length; commandIndex++) {
     var npmExitCode = runCommand('npm', npmCommands[commandIndex], 'npm', spawn, runtime);
@@ -60,6 +56,7 @@ export function updateDependencies(packageNames, directDependencies, spawn, runt
   if (buildExitCode !== 0) {
     return buildExitCode;
   }
+
   if (cleanupExitCode !== 0) {
     return cleanupExitCode;
   }
@@ -84,9 +81,17 @@ function runCommand(command, args, label, spawn, runtime) {
     console.error(result.error.message);
     return 1;
   }
+
   if (typeof result.status !== 'number') {
     console.error(`${label} wurde ohne Exit-Code beendet.`);
     return 1;
   }
+
   return result.status;
+}
+
+if (process.argv[1] === SCRIPT_PATH) {
+  var packageJson = JSON.parse(readFileSync(PACKAGE_JSON_PATH, 'utf8'));
+  var directDependencies = { ...packageJson.dependencies, ...packageJson.devDependencies };
+  process.exitCode = updateDependencies(process.argv.slice(2), directDependencies, spawnSync, process);
 }
