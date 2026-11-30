@@ -126,7 +126,7 @@ var sessionStatusHideTimer = null;
 var textBuffer = '';
 var typewriterTimer = null;
 var lastRenderTs = 0;
-var intentionalClose = false;
+var reloading = false;
 var reconnectAttempts = 0;
 var reconnectTimer = null;
 var reconnectNoticeEl = null;
@@ -183,7 +183,7 @@ installButtonEl.addEventListener('click', function () {
 });
 
 newChatButtonEl.addEventListener('click', function () {
-  intentionalClose = true;
+  reloading = true;
   location.reload();
 });
 
@@ -248,21 +248,21 @@ function updateThemeButtons() {
 
 function connect() {
   var protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
-  ws = new WebSocket(protocol + '//' + location.host);
+  var socket = new WebSocket(protocol + '//' + location.host);
+  ws = socket;
 
-  ws.onmessage = function (event) {
+  socket.onmessage = function (event) {
     handleEvent(JSON.parse(event.data));
   };
 
-  ws.onopen = function () {
+  socket.onopen = function () {
     reconnectAttempts = 0;
     logClient('ws open');
   };
 
-  ws.onclose = function () {
-    if (intentionalClose) {
+  socket.onclose = function () {
+    if (socket !== ws || reloading) {
       logClient('ws close (gewollt)');
-      intentionalClose = false;
       return;
     }
 
@@ -272,7 +272,11 @@ function connect() {
     attemptReconnect();
   };
 
-  ws.onerror = function () {
+  socket.onerror = function () {
+    if (socket !== ws) {
+      return;
+    }
+
     logClient('ws error');
     console.warn('[ws] connection error');
   };
@@ -1005,7 +1009,8 @@ function cancelRequest() {
   cancelled = true;
   messageId++;
   finalizeActiveResponse();
-  intentionalClose = true;
+  clearTimeout(reconnectTimer);
+  reconnectTimer = null;
   ws.close();
   sessionReady = false;
   connect();
