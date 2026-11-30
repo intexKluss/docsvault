@@ -3,7 +3,9 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 
 var CACHE_TTL_MS = 5000;
+var MAX_DAY_DIRS = 5;
 var MAX_CANDIDATES = 10;
+var MAX_TAIL_BYTES = 2 * 1024 * 1024;
 var cache = { at: 0, value: null };
 var inFlight = null;
 
@@ -12,6 +14,7 @@ export async function readBurnRate({ force = false } = {}) {
   if (!force && cache.value !== null && now - cache.at < CACHE_TTL_MS) {
     return cache.value;
   }
+
   if (inFlight) {
     return inFlight;
   }
@@ -22,12 +25,12 @@ export async function readBurnRate({ force = false } = {}) {
 
 async function refreshBurnRate() {
   try {
-    var value = await computeBurnRate();
-    cache = { at: Date.now(), value };
-    return value;
+    var burnRate = await computeBurnRate();
+    cache = { at: Date.now(), value: burnRate };
+    return burnRate;
   } catch (err) {
     console.error(`[codex-usage] burn-rate read error: ${err.message}`);
-    // letzten bekannten Stand behalten, damit die Anzeige nicht flackert
+    // keep the last known value so the display does not flicker
     return cache.value;
   } finally {
     inFlight = null;
@@ -35,7 +38,7 @@ async function refreshBurnRate() {
 }
 
 async function computeBurnRate() {
-  // codex exec schreibt die account-globalen rate_limits nur in seine Rollout-Dateien, der SDK-Stream liefert sie nicht
+  // codex exec writes the account-wide rate_limits only to its rollout files, the sdk stream does not carry them
   var rolloutFiles = await newestRolloutFiles();
   var rateLimits = null;
   for (var fileIndex = 0; fileIndex < rolloutFiles.length; fileIndex++) {
@@ -44,6 +47,7 @@ async function computeBurnRate() {
     } catch {
       continue;
     }
+
     if (rateLimits) {
       break;
     }
@@ -66,7 +70,7 @@ async function computeBurnRate() {
     primary,
     secondary,
     binding,
-    planType: rateLimits.plan_type ?? null,
+    planType: typedOrNull(rateLimits.plan_type, 'string'),
     capturedAt: Date.now(),
   };
 }
@@ -74,9 +78,9 @@ async function computeBurnRate() {
 async function newestRolloutFiles() {
   var sessionsDir = join(process.env.CODEX_HOME || join(homedir(), '.codex'), 'sessions');
   var dayDirs = await collectDayDirs(sessionsDir);
-  // YYYY/MM/DD ist nullgepadded, lexikalisch sortiert heißt also chronologisch
+  // YYYY/MM/DD is zero padded, so lexical order is chronological
   dayDirs.sort();
-  var newestDayDirs = dayDirs.slice(-5);
+  var newestDayDirs = dayDirs.slice(-MAX_DAY_DIRS);
 
   var files = [];
   for (var dirIndex = 0; dirIndex < newestDayDirs.length; dirIndex++) {
@@ -99,6 +103,7 @@ async function newestRolloutFiles() {
       } catch {
         continue;
       }
+
       files.push({ path: filePath, mtimeMs: fileStat.mtimeMs });
     }
   }
@@ -136,6 +141,7 @@ async function listSubdirectories(parentDir) {
     if (!entries[entryIndex].isDirectory()) {
       continue;
     }
+
     subdirectories.push(join(parentDir, entries[entryIndex].name));
   }
   return subdirectories;
@@ -144,9 +150,9 @@ async function listSubdirectories(parentDir) {
 async function lastRateLimits(path) {
   var fileHandle = await open(path, 'r');
   try {
-    // Rollouts langer Sessions werden groß, die Quote steht nach jedem Turn nah am Ende
+    // rollouts of long sessions grow large, the quota is written near the end after every turn
     var { size } = await fileHandle.stat();
-    var length = Math.min(size, 2 * 1024 * 1024);
+    var length = Math.min(size, MAX_TAIL_BYTES);
     var buffer = Buffer.alloc(length);
     await fileHandle.read(buffer, 0, length, size - length);
 
@@ -157,13 +163,17 @@ async function lastRateLimits(path) {
         continue;
       }
 
-      var entry = null;
       try {
-        entry = JSON.parse(line);
+        var entry = JSON.parse(line);
       } catch {
-        // die erste Zeile kann am Rand des gelesenen Stücks abgeschnitten sein
+        // the first line can be cut off at the start of the read chunk
         continue;
       }
+
+      if (!entry.payload) {
+        continue;
+      }
+
       var rateLimits = entry.payload.rate_limits;
       if (rateLimits && (rateLimits.primary || rateLimits.secondary)) {
         return rateLimits;
@@ -184,7 +194,15 @@ function normalizeWindow(rateWindow) {
   return {
     usedPercent: Math.round(used * 10) / 10,
     remainingPercent: Math.round((100 - used) * 10) / 10,
-    windowMinutes: rateWindow.window_minutes ?? null,
-    resetsAt: rateWindow.resets_at ?? null,
+    windowMinutes: typedOrNull(rateWindow.window_minutes, 'number'),
+    resetsAt: typedOrNull(rateWindow.resets_at, 'number'),
   };
+}
+
+function typedOrNull(value, type) {
+  if (typeof value !== type) {
+    return null;
+  }
+
+  return value;
 }
