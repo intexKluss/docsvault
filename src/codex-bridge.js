@@ -43,13 +43,17 @@ export class CodexBridge {
     this.vaultRegistry = (vaultRegistry || []).filter(
       v => v && typeof v.toolPrefix === 'string' && v.toolPrefix.length > 0
     );
-    var mcpServer = { url: `http://127.0.0.1:${mcpPort}/mcp`, required: true };
-    if (process.env.API_TOKEN) mcpServer.bearer_token_env_var = 'API_TOKEN';
-    this.codexConfig = { mcp_servers: { docsvault_chat: mcpServer } };
     var noProxy = '127.0.0.1,localhost';
     var existingNoProxy = process.env.NO_PROXY || process.env.no_proxy;
     if (existingNoProxy) noProxy = existingNoProxy + ',' + noProxy;
     this.codexEnv = { ...process.env, NO_PROXY: noProxy, no_proxy: noProxy };
+    var mcpServer = { url: `http://127.0.0.1:${mcpPort}/mcp`, required: true };
+    var apiToken = (process.env.API_TOKEN || '').trim();
+    if (apiToken) {
+      mcpServer.bearer_token_env_var = 'API_TOKEN';
+      this.codexEnv.API_TOKEN = apiToken;
+    }
+    this.codexConfig = { mcp_servers: { docsvault_chat: mcpServer } };
   }
 
   async createSession(toolPrefix) {

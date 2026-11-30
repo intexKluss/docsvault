@@ -1,8 +1,8 @@
 // opt-in token auth. ist API_TOKEN nicht gesetzt, ist alles offen (default-verhalten).
 
 function configuredToken() {
-  const t = process.env.API_TOKEN;
-  return typeof t === 'string' && t.length > 0 ? t : null;
+  const t = (process.env.API_TOKEN || '').trim();
+  return t.length > 0 ? t : null;
 }
 
 // extrahiert das präsentierte token aus Authorization-Header oder ?token= query.

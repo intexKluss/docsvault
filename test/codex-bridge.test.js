@@ -83,8 +83,10 @@ test('repeats the vault research rules for every user question', async function 
 test('points codex at the own /mcp endpoint as a required server', async function (t) {
   t.mock.method(console, 'log', function () {});
   var configs = [];
+  var envs = [];
   t.mock.method(Codex.prototype, 'startThread', function () {
     configs.push(this.options.config);
+    envs.push(this.options.env);
     return {};
   });
   var resolveModel = async function () {
@@ -98,8 +100,10 @@ test('points codex at the own /mcp endpoint as a required server', async functio
 
   delete process.env.API_TOKEN;
   var openSession = await new CodexBridge([], 3123, resolveModel).createSession();
-  process.env.API_TOKEN = 'secret';
+  process.env.API_TOKEN = 'secret \n';
   var tokenSession = await new CodexBridge([], 3123, resolveModel).createSession();
+  process.env.API_TOKEN = '   ';
+  var blankTokenSession = await new CodexBridge([], 3123, resolveModel).createSession();
 
   assert.deepEqual(configs[0], {
     mcp_servers: { docsvault_chat: { url: 'http://127.0.0.1:3123/mcp', required: true } },
@@ -109,8 +113,11 @@ test('points codex at the own /mcp endpoint as a required server', async functio
       docsvault_chat: { url: 'http://127.0.0.1:3123/mcp', required: true, bearer_token_env_var: 'API_TOKEN' },
     },
   });
+  assert.equal(envs[1].API_TOKEN, 'secret');
+  assert.deepEqual(configs[2], configs[0]);
   await openSession.destroy();
   await tokenSession.destroy();
+  await blankTokenSession.destroy();
 });
 
 test('keeps loopback calls of codex away from an http proxy', async function (t) {
