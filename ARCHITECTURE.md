@@ -81,6 +81,7 @@ Die Bridge hält einen Codex Thread pro Session. Vor der ersten Session prüft `
 { type: 'tool_use', tool: 'docs_search', status: 'done' }     // Tool fertig
 { type: 'done' }                                             // Antwort komplett
 { type: 'error', message: '...' }                            // Fehler
+{ type: 'error', source: 'report', message: '...' }          // Fehler zum Bug-Report (Validierung, Rate Limit, Speichern)
 { type: 'report_saved' }                                     // Bug-Report gespeichert
 ```
 

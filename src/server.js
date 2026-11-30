@@ -386,6 +386,11 @@ async function handleMessage(ws, manager, req, rawMessage, vaultRegistry) {
     }
     manager.checkRateLimit(getClientIp(req));
   } catch (err) {
+    if (msg.type === 'report') {
+      sendReportError(ws, err.message);
+      return;
+    }
+
     sendJson(ws, { type: 'error', message: err.message });
     return;
   }
@@ -459,10 +464,14 @@ function getClientIp(req) {
   return forwardedChain[0];
 }
 
+function sendReportError(ws, message) {
+  sendJson(ws, { type: 'error', source: 'report', message });
+}
+
 async function handleReport(ws, msg, manager) {
   var description = typeof msg.description === 'string' ? msg.description.trim() : '';
   if (!description || description.length > MAX_REPORT_DESCRIPTION_LENGTH) {
-    sendJson(ws, { type: 'error', message: 'Ungültiger Bug-Report.' });
+    sendReportError(ws, 'Ungültiger Bug-Report.');
     return;
   }
 
@@ -486,7 +495,7 @@ async function handleReport(ws, msg, manager) {
     sendJson(ws, { type: 'report_saved' });
   } catch (err) {
     console.error(`[server] report save error: ${err.message}`);
-    sendJson(ws, { type: 'error', message: 'Report konnte nicht gespeichert werden.' });
+    sendReportError(ws, 'Report konnte nicht gespeichert werden.');
   }
 }
 

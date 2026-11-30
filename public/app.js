@@ -117,7 +117,6 @@ var sessionReady = false;
 var currentAiMsg = null;
 var currentAiText = '';
 var isProcessing = false;
-var answerPending = false;
 var cancelled = false;
 var messageId = 0;
 var vaults = [];
@@ -270,6 +269,12 @@ function connect() {
     logClient('ws close (unerwartet)');
     finalizeActiveResponse();
     setInputEnabled(false);
+    if (reportPending) {
+      reportPending = false;
+      reportErrorEl.textContent = 'Die Verbindung wurde unterbrochen. Bitte sende den Bug-Report erneut.';
+      reportErrorEl.classList.remove('hidden', 'success');
+      reportSendButtonEl.disabled = !reportTextEl.value.trim();
+    }
     attemptReconnect();
   };
 
@@ -368,7 +373,6 @@ function handleEvent(msg) {
       break;
 
     case 'done':
-      answerPending = false;
       clearTimeout(responseTimeoutTimer);
       var elapsedSeconds = ((Date.now() - responseStartTs) / 1000).toFixed(1);
       finishResponse(messageId, elapsedSeconds, 0);
@@ -394,9 +398,13 @@ function handleEvent(msg) {
       break;
 
     case 'error':
-      // the server handles a report only after the running answer, so errors before that belong to the answer
-      if (reportPending && !answerPending) {
+      if (msg.source === 'report') {
         reportPending = false;
+        if (reportOverlayEl.classList.contains('hidden')) {
+          appendNotice('msg-error', msg.message);
+          break;
+        }
+
         reportErrorEl.textContent = msg.message;
         reportErrorEl.classList.remove('hidden', 'success');
         reportSendButtonEl.disabled = !reportTextEl.value.trim();
@@ -847,7 +855,6 @@ function appendNotice(className, text, wrapClass = 'msg-wrap') {
 }
 
 function finalizeActiveResponse() {
-  answerPending = false;
   clearTimeout(responseTimeoutTimer);
   flushTypewriter();
   if (currentAiMsg) {
@@ -955,7 +962,6 @@ function sendMessage(text) {
   responseStartTs = Date.now();
   logClient('frage senden (mode=' + mode + '): ' + question.slice(0, LOG_QUESTION_MAX));
   ws.send(JSON.stringify({ type: 'message', content: question, mode }));
-  answerPending = true;
 
   messageId++;
   currentAiMsg = appendAiMessage();
