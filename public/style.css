@@ -85,31 +85,6 @@ button {
   color: inherit;
 }
 
-.theme-toggle-floating {
-  position: absolute;
-  right: 16px;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--text-muted);
-  transition: color 0.2s, background 0.2s;
-}
-
-.theme-toggle-floating:hover {
-  background: var(--bg-elevated);
-  color: var(--text);
-}
-
-.theme-toggle-floating svg {
-  width: 18px;
-  height: 18px;
-}
-
 #landing {
   position: relative;
   display: flex;
@@ -130,6 +105,42 @@ button {
   margin-bottom: 28px;
 }
 
+.logo-img {
+  width: 80px;
+  height: 80px;
+  border-radius: 50%;
+}
+
+.landing-content h1 {
+  font-size: 28px;
+  font-weight: 600;
+  color: var(--text-heading);
+  margin-bottom: 12px;
+  line-height: 1.3;
+}
+
+.subtitle {
+  font-size: 16px;
+  color: var(--text-muted);
+  margin-bottom: 20px;
+}
+
+.help-link {
+  display: inline-block;
+  padding: 8px 20px;
+  border: 1px solid var(--border-mid);
+  border-radius: 20px;
+  font-size: 14px;
+  color: var(--text-muted);
+  transition: border-color 0.2s, color 0.2s;
+}
+
+.help-link:hover {
+  border-color: var(--bg-hover);
+  color: var(--text);
+  text-decoration: none;
+}
+
 .landing-header {
   position: absolute;
   top: 0;
@@ -143,6 +154,33 @@ button {
   z-index: 2;
 }
 
+.theme-toggle-floating {
+  position: absolute;
+  right: 16px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  transition: color 0.2s, background 0.2s;
+}
+
+.theme-toggle-floating:hover {
+  background: var(--bg-elevated);
+  color: var(--text);
+}
+
+.theme-toggle-floating svg,
+.scroll-to-bottom svg,
+.send-btn svg {
+  width: 18px;
+  height: 18px;
+}
+
 .vault-selector {
   display: inline-flex;
   padding: 3px;
@@ -154,7 +192,11 @@ button {
   gap: 2px;
 }
 
-.vault-selector.hidden {
+.vault-selector.hidden,
+.vault-badge.hidden,
+.burn-rate.hidden,
+.overlay.hidden,
+.overlay-error.hidden {
   display: none;
 }
 
@@ -201,52 +243,12 @@ button {
   white-space: nowrap;
 }
 
-.vault-badge.hidden {
-  display: none;
-}
-
 .vault-badge-dot {
   width: 6px;
   height: 6px;
   border-radius: 50%;
   background: var(--green);
   flex-shrink: 0;
-}
-
-.logo-img {
-  width: 80px;
-  height: 80px;
-  border-radius: 50%;
-}
-
-.landing-content h1 {
-  font-size: 28px;
-  font-weight: 600;
-  color: var(--text-heading);
-  margin-bottom: 12px;
-  line-height: 1.3;
-}
-
-.subtitle {
-  font-size: 16px;
-  color: var(--text-muted);
-  margin-bottom: 20px;
-}
-
-.help-link {
-  display: inline-block;
-  padding: 8px 20px;
-  border: 1px solid var(--border-mid);
-  border-radius: 20px;
-  font-size: 14px;
-  color: var(--text-muted);
-  transition: border-color 0.2s, color 0.2s;
-}
-
-.help-link:hover {
-  border-color: var(--bg-hover);
-  color: var(--text);
-  text-decoration: none;
 }
 
 .session-status {
@@ -264,13 +266,16 @@ button {
   pointer-events: none;
 }
 
-.session-status svg {
+.session-status svg,
+.tool-block-header svg {
   width: 16px;
   height: 16px;
   flex-shrink: 0;
 }
 
-.session-status.loading svg {
+.session-status.loading svg,
+.tool-block-header > svg:first-child,
+.tool-detail.running svg {
   animation: spin 1.5s linear infinite;
   color: var(--accent);
 }
@@ -332,11 +337,6 @@ button {
   box-shadow: 0 2px 8px var(--shadow);
 }
 
-.scroll-to-bottom svg {
-  width: 18px;
-  height: 18px;
-}
-
 .scroll-to-bottom:hover {
   background: var(--btn-bg);
   color: #fff;
@@ -356,11 +356,6 @@ button {
   font-size: 11px;
   color: var(--text-muted);
   font-family: monospace;
-  transition: opacity 0.3s;
-}
-
-.burn-rate.hidden {
-  display: none;
 }
 
 .burn-rate-track {
@@ -376,7 +371,7 @@ button {
   height: 100%;
   width: 0%;
   border-radius: 3px;
-  background: var(--burn, #4f8ff7);
+  background: var(--burn);
   transition: width 0.5s ease, background-color 0.5s ease;
 }
 
@@ -473,9 +468,9 @@ button {
   background: var(--accent-hover);
 }
 
-.send-btn svg {
-  width: 18px;
-  height: 18px;
+.send-btn.stop-btn,
+.send-btn.stop-btn:hover {
+  background: var(--red);
 }
 
 body.chat #landing {
@@ -736,17 +731,6 @@ body.landing #chat {
   background: var(--bg-tool-hover);
 }
 
-.tool-block-header svg {
-  width: 16px;
-  height: 16px;
-  flex-shrink: 0;
-}
-
-.tool-block-header > svg:first-child {
-  animation: spin 1.5s linear infinite;
-  color: var(--accent);
-}
-
 .tool-block.finished .tool-block-header > svg:first-child {
   animation: none;
   color: var(--green-dim);
@@ -798,11 +782,6 @@ body.landing #chat {
   width: 14px;
   height: 14px;
   flex-shrink: 0;
-}
-
-.tool-detail.running svg {
-  animation: spin 1.5s linear infinite;
-  color: var(--accent);
 }
 
 .tool-detail.done svg {
@@ -870,10 +849,6 @@ body.landing #chat {
   backdrop-filter: blur(2px);
 }
 
-.overlay.hidden {
-  display: none;
-}
-
 .overlay-box {
   background: var(--overlay-box);
   border: 1px solid var(--bg-hover);
@@ -917,10 +892,6 @@ body.landing #chat {
   margin-top: 12px;
   font-size: 13px;
   color: var(--red);
-}
-
-.overlay-error.hidden {
-  display: none;
 }
 
 .overlay-error.success {
@@ -987,11 +958,6 @@ body.landing #chat {
   background: var(--bg-hover);
   color: var(--text-faint);
   cursor: default;
-}
-
-.send-btn.stop-btn,
-.send-btn.stop-btn:hover {
-  background: var(--red);
 }
 
 .msg-error {

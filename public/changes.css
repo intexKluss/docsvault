@@ -154,18 +154,6 @@ body.changes-page {
   height: 12px;
 }
 
-.chip.added {
-  color: var(--green);
-}
-
-.chip.changed {
-  color: var(--accent);
-}
-
-.chip.removed {
-  color: var(--red);
-}
-
 .entry.active .chip {
   background: var(--bg-elevated);
 }
@@ -219,18 +207,6 @@ body.changes-page {
 .tile .icon-wrap .icon {
   width: 18px;
   height: 18px;
-}
-
-.tile.added .icon-wrap {
-  color: var(--green);
-}
-
-.tile.changed .icon-wrap {
-  color: var(--accent);
-}
-
-.tile.removed .icon-wrap {
-  color: var(--red);
 }
 
 .tile-count {
@@ -299,18 +275,6 @@ body.changes-page {
   color: var(--text-muted);
 }
 
-.group-title.added .icon {
-  color: var(--green);
-}
-
-.group-title.changed .icon {
-  color: var(--accent);
-}
-
-.group-title.removed .icon {
-  color: var(--red);
-}
-
 .path-row {
   display: flex;
   align-items: center;
@@ -327,17 +291,29 @@ body.changes-page {
   background: var(--bg-elevated);
 }
 
+.path-row.removed span {
+  text-decoration: line-through;
+  color: var(--text-muted);
+}
+
+.chip.added,
+.tile.added .icon-wrap,
+.group-title.added .icon,
 .path-row.added .icon {
   color: var(--green);
 }
 
-.path-row.removed .icon {
-  color: var(--red);
+.chip.changed,
+.tile.changed .icon-wrap,
+.group-title.changed .icon {
+  color: var(--accent);
 }
 
-.path-row.removed span {
-  text-decoration: line-through;
-  color: var(--text-muted);
+.chip.removed,
+.tile.removed .icon-wrap,
+.group-title.removed .icon,
+.path-row.removed .icon {
+  color: var(--red);
 }
 
 details.file {
