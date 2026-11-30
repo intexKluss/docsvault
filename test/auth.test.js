@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import { test } from 'node:test';
 import { wsAuthOk } from '../src/auth.js';
 
@@ -13,6 +14,15 @@ test('treats a whitespace only API_TOKEN as not set', function (testContext) {
   useApiToken(testContext, '   ');
 
   assert.equal(wsAuthOk({ headers: {} }), true);
+});
+
+test('compares tokens of any length in constant time', function (testContext) {
+  useApiToken(testContext, 'secret');
+  var compareMock = testContext.mock.method(crypto, 'timingSafeEqual');
+
+  assert.equal(wsAuthOk({ headers: { authorization: 'Bearer a-much-longer-secret' } }), false);
+  assert.equal(wsAuthOk({ headers: { authorization: 'Bearer s' } }), false);
+  assert.equal(compareMock.mock.callCount(), 2);
 });
 
 function useApiToken(testContext, token) {

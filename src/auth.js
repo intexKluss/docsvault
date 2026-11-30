@@ -1,3 +1,5 @@
+import crypto from 'node:crypto';
+
 export function wsAuthOk(req) {
   var expectedToken = (process.env.API_TOKEN || '').trim();
   if (!expectedToken) {
@@ -38,15 +40,13 @@ function extractToken(req) {
   return new URLSearchParams(req.url.slice(queryStart + 1)).get('token');
 }
 
-// constant time against timing attacks
+// equal length hashes keep the comparison from leaking content or length
 function tokensMatch(presentedToken, expectedToken) {
-  if (!presentedToken || presentedToken.length !== expectedToken.length) {
+  if (!presentedToken) {
     return false;
   }
 
-  var difference = 0;
-  for (var charIndex = 0; charIndex < expectedToken.length; charIndex++) {
-    difference |= presentedToken.charCodeAt(charIndex) ^ expectedToken.charCodeAt(charIndex);
-  }
-  return difference === 0;
+  var presentedHash = crypto.createHash('sha256').update(presentedToken).digest();
+  var expectedHash = crypto.createHash('sha256').update(expectedToken).digest();
+  return crypto.timingSafeEqual(presentedHash, expectedHash);
 }
