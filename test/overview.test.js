@@ -17,8 +17,8 @@ var smallFiles = {
   'small/beta/b.md': '# B\n\nbody',
 };
 var directFiles = {};
-for (var pageIndex = 1; pageIndex <= 41; pageIndex++) {
-  directFiles[`direct/page${pageIndex}.md`] = `# Direct Page ${pageIndex}\n\nbody`;
+for (var directIndex = 1; directIndex <= 41; directIndex++) {
+  directFiles[`direct/page${directIndex}.md`] = `# Direct Page ${directIndex}\n\nbody`;
 }
 var testVault = createTempVaultsRoot({
   ov: {
@@ -29,32 +29,32 @@ var testVault = createTempVaultsRoot({
 var VAULT_PATH = join(testVault.root, 'ov');
 after(testVault.cleanup);
 
-describe('handleOverview', () => {
-  it('caps inline subfolders for large sections', () => {
+describe('handleOverview', function () {
+  it('caps inline subfolders for large sections', function () {
     var output = handleOverview(VAULT_PATH, {}, 'Test');
     assert.match(output, /\+4 weitere, nutze overview\(big\)/);
     assert.match(output, /sub08/);
     assert.doesNotMatch(output, /sub09/);
   });
 
-  it('lists small sections fully', () => {
+  it('lists small sections fully', function () {
     var output = handleOverview(VAULT_PATH, {}, 'Test');
     assert.match(output, /small: 2 pages \(alpha, beta\)/);
   });
 
-  it('returns a detailed listing for a given section', () => {
+  it('returns a detailed listing for a given section', function () {
     var output = handleOverview(VAULT_PATH, { section: 'small' }, 'Test');
     assert.match(output, /## small/);
     assert.match(output, /### alpha/);
     assert.match(output, /### beta/);
   });
 
-  it('reports not-found for an empty/unknown section', () => {
+  it('reports not-found for an empty/unknown section', function () {
     var output = handleOverview(VAULT_PATH, { section: 'ghost' }, 'Test');
     assert.match(output, /not found or empty/);
   });
 
-  it('returns subfolder counts instead of page titles for large sections', () => {
+  it('returns subfolder counts instead of page titles for large sections', function () {
     var output = handleOverview(VAULT_PATH, { section: 'big' }, 'Test');
     assert.match(output, /## big \(72 pages, 12 subfolders\)/);
     assert.match(output, /- sub01: 6 pages/);
@@ -63,7 +63,7 @@ describe('handleOverview', () => {
     assert.match(output, /list\(section="big", subfolder="sub01"\)/);
   });
 
-  it('counts more than 40 direct pages without exposing _root as a subfolder', () => {
+  it('counts more than 40 direct pages without exposing _root as a subfolder', function () {
     var output = handleOverview(VAULT_PATH, { section: 'direct' }, 'Test');
     assert.match(output, /## direct \(41 pages, 0 subfolders\)/);
     assert.match(output, /\(direkt in direct\): 41 pages/);
@@ -77,12 +77,8 @@ describe('handleOverview', () => {
   });
 });
 
-describe('handleListPaged', () => {
-  it('exports the default list limit', () => {
-    assert.equal(typeof DEFAULT_LIST_LIMIT, 'number');
-  });
-
-  it('caps the listing and reports how many are left', () => {
+describe('handleListPaged', function () {
+  it('caps the listing and reports how many are left', function () {
     var result = handleListPaged(VAULT_PATH, { section: 'big' });
     assert.equal(result.files.length, DEFAULT_LIST_LIMIT);
     assert.equal(result.total, 72);
@@ -91,25 +87,25 @@ describe('handleListPaged', () => {
     assert.match(result.note, /subfolder=/);
   });
 
-  it('does not truncate a small listing', () => {
+  it('does not truncate a small listing', function () {
     var result = handleListPaged(VAULT_PATH, { section: 'small' });
     assert.equal(result.truncated, false);
     assert.equal(result.note, '');
     assert.equal(result.files.length, 2);
   });
 
-  it('honors max_results', () => {
+  it('honors max_results', function () {
     var result = handleListPaged(VAULT_PATH, { section: 'big', max_results: 3 });
     assert.equal(result.files.length, 3);
     assert.equal(result.truncated, true);
   });
 
-  it('passes the unknown-section error through', () => {
+  it('passes the unknown-section error through', function () {
     var result = handleListPaged(VAULT_PATH, { section: 'ghost' });
     assert.ok(result.error);
   });
 
-  it('leaves handleList returning a plain uncapped array', () => {
+  it('leaves handleList returning a plain uncapped array', function () {
     var files = handleList(VAULT_PATH, { section: 'big' });
     assert.ok(Array.isArray(files));
     assert.equal(files.length, 72);

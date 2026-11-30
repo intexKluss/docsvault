@@ -16,7 +16,7 @@ var testVault = createTempVaultsRoot({
 var VAULT_PATH = join(testVault.root, 'docs');
 after(testVault.cleanup);
 
-it('indexes Markdown files in stable path order', async () => {
+it('indexes Markdown files in stable path order', async function () {
   var originalReaddirSync = fs.readdirSync;
   fs.readdirSync = function (directory, options) {
     var entries = originalReaddirSync(directory, options);
@@ -36,10 +36,9 @@ it('indexes Markdown files in stable path order', async () => {
   }
 
   var files = [];
-  var segments = Array.from(index.segments.values());
-  for (var segmentIndex = 0; segmentIndex < segments.length; segmentIndex++) {
-    if (!files.includes(segments[segmentIndex].file)) {
-      files.push(segments[segmentIndex].file);
+  for (var segment of index.segments.values()) {
+    if (!files.includes(segment.file)) {
+      files.push(segment.file);
     }
   }
   assert.deepEqual(files, ['stable/alpha', 'stable/zeta']);

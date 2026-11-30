@@ -1,11 +1,12 @@
-import { listFiles, getSections } from './vault.js';
+import { getCachedSections } from './vault-cache.js';
+import { listFiles, clampInt } from './vault.js';
 
 export var DEFAULT_LIST_LIMIT = 50;
-var MAX_LIST_LIMIT = 500;
+export var MAX_LIST_LIMIT = 500;
 
 export function handleList(vaultPath, params) {
   var section = params.section;
-  if (section && !getSections(vaultPath).includes(section)) {
+  if (section && !getCachedSections(vaultPath).includes(section)) {
     return { error: `Section "${section}" not found. Use the overview tool to see valid sections.` };
   }
 
@@ -18,12 +19,7 @@ export function handleListPaged(vaultPath, params) {
     return files;
   }
 
-  var limit = Number(params.max_results);
-  if (!Number.isFinite(limit)) {
-    limit = DEFAULT_LIST_LIMIT;
-  }
-  limit = Math.max(1, Math.min(MAX_LIST_LIMIT, Math.trunc(limit)));
-
+  var limit = clampInt(params.max_results, 1, MAX_LIST_LIMIT, DEFAULT_LIST_LIMIT);
   var shown = files.slice(0, limit);
   var rest = files.length - shown.length;
   var note = '';

@@ -1,25 +1,16 @@
-import { existsSync, statSync } from 'fs';
-import { join, normalize } from 'path';
-import { searchDocs } from './vault.js';
+import { existsSync, statSync } from 'node:fs';
+import { join, normalize } from 'node:path';
 import { isSkippedDir } from '../vault-registry.js';
-
-export var DEFAULT_MAX_RESULTS = 5;
+import { searchDocs } from './vault.js';
 
 export function handleSearch(vaultPath, params) {
-  var section = params.section;
-  var maxResults = params.max_results;
-  if (maxResults === undefined) {
-    maxResults = DEFAULT_MAX_RESULTS;
-  }
-  var contextLines = params.context_lines;
-  if (contextLines === undefined) {
-    contextLines = 3;
+  if (!existsSync(vaultPath) || !statSync(vaultPath).isDirectory()) {
+    console.error('[search] index unavailable: Vault path is not a directory');
+    return { error: 'Search index unavailable.' };
   }
 
+  var section = params.section;
   try {
-    if (!existsSync(vaultPath) || !statSync(vaultPath).isDirectory()) {
-      throw new Error('Vault path is not a directory');
-    }
     if (section) {
       var normalizedSection = normalize(section).replace(/\\/g, '/');
       var rawParts = normalizedSection.split('/');
@@ -43,8 +34,8 @@ export function handleSearch(vaultPath, params) {
 
     return searchDocs(vaultPath, params.query, {
       section,
-      maxResults,
-      contextLines,
+      maxResults: params.max_results,
+      contextLines: params.context_lines,
       detailed: params.response_format === 'detailed',
       maxTokens: params.max_tokens,
     });

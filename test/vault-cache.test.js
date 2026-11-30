@@ -24,8 +24,8 @@ var VAULT_PATH = join(testVault.root, 'cache');
 var BROKEN_VAULT_PATH = join(testVault.root, 'broken');
 after(testVault.cleanup);
 
-describe('vault cache', () => {
-  it('invalidates a manifestless index when nested Markdown content changes', async () => {
+describe('vault cache', function () {
+  it('invalidates a manifestless index when nested Markdown content changes', async function () {
     clearVaultCache(VAULT_PATH);
     var first = handleSearch(VAULT_PATH, { query: 'OriginalCacheNeedle' });
     assert.equal(first.length, 1);
@@ -40,7 +40,7 @@ describe('vault cache', () => {
     assert.equal(second[0].file, 'nested/Page');
   });
 
-  it('throws directory read failures with path context', () => {
+  it('throws directory read failures with path context', function () {
     var missingPath = join(testVault.root, 'missing-vault');
     assert.throws(
       function () {
@@ -52,30 +52,20 @@ describe('vault cache', () => {
     );
   });
 
-  it('exposes Markdown read failures through the search error result', () => {
+  it('exposes Markdown read failures through the search error result', function (testContext) {
     clearVaultCache(BROKEN_VAULT_PATH);
     var first = handleSearch(BROKEN_VAULT_PATH, { query: 'MissingMarkdownNeedle' });
     assert.equal(first.length, 1);
 
-    var brokenPath = join(BROKEN_VAULT_PATH, 'nested', 'Broken.md');
-    unlinkSync(brokenPath);
+    unlinkSync(join(BROKEN_VAULT_PATH, 'nested', 'Broken.md'));
+    var errorLog = testContext.mock.method(console, 'error', function () {});
 
-    var loggedError = '';
-    var originalError = console.error;
-    console.error = function (message) {
-      loggedError += message;
-    };
-    try {
-      var second = handleSearch(BROKEN_VAULT_PATH, { query: 'MissingMarkdownNeedle' });
-    } finally {
-      console.error = originalError;
-    }
-
+    var second = handleSearch(BROKEN_VAULT_PATH, { query: 'MissingMarkdownNeedle' });
     assert.equal(second.error, 'Search index unavailable.');
-    assert.match(loggedError, /Broken\.md/);
+    assert.match(errorLog.mock.calls[0].arguments[0], /Broken\.md/);
   });
 
-  it('counts every successfully read Markdown file', () => {
+  it('counts every successfully read Markdown file', function () {
     var index = buildSearchIndex(VAULT_PATH);
     assert.equal(index.fileCount, 1);
   });

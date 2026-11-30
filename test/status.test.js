@@ -5,7 +5,7 @@ import { handleStatus } from '../src/tools/status.js';
 import { createTempVaultsRoot } from './helpers/temp-vault.js';
 
 var testVault = createTempVaultsRoot({
-  'withmanifest': {
+  withmanifest: {
     meta: { toolPrefix: 'withmanifest' },
     files: {
       'api/A.md': '# A\n\nbody',
@@ -20,7 +20,7 @@ var testVault = createTempVaultsRoot({
       }),
     },
   },
-  'nomanifest': {
+  nomanifest: {
     meta: { toolPrefix: 'nomanifest' },
     files: {
       'api/A.md': '# A\n\nbody',
@@ -29,21 +29,21 @@ var testVault = createTempVaultsRoot({
 });
 after(testVault.cleanup);
 
-describe('handleStatus', () => {
-  it('uses manifest.pageCount without walking the tree', () => {
+describe('handleStatus', function () {
+  it('uses manifest.pageCount without walking the tree', function () {
     var result = handleStatus(join(testVault.root, 'withmanifest'));
     assert.equal(result.pages, 999, 'pageCount aus manifest muss gewinnen, nicht der walk (=2)');
     assert.equal(result.status, 'current');
     assert.equal(result.crawlerVersion, '1.2.3');
   });
 
-  it('falls back to walking when manifest is missing', () => {
+  it('falls back to walking when manifest is missing', function () {
     var result = handleStatus(join(testVault.root, 'nomanifest'));
     assert.equal(result.status, 'unknown');
     assert.equal(result.pages, 1);
   });
 
-  it('reports not_installed for a missing vault', () => {
+  it('reports not_installed for a missing vault', function () {
     var result = handleStatus(join(testVault.root, 'does-not-exist'));
     assert.equal(result.status, 'not_installed');
   });

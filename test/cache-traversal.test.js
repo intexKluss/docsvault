@@ -15,7 +15,7 @@ var testVault = createTempVaultsRoot({
 var VAULT_PATH = join(testVault.root, 'traversal');
 after(testVault.cleanup);
 
-it('reuses the manifestless change signature during the validation interval', async () => {
+it('reuses the manifestless change signature during the validation interval', async function () {
   var originalReaddirSync = fs.readdirSync;
   var originalNow = Date.now;
   var rootReads = 0;

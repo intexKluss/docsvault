@@ -1,4 +1,5 @@
-import { getSections, listFiles, getManifest } from './vault.js';
+import { getCachedManifest, getCachedSections } from './vault-cache.js';
+import { listFiles } from './vault.js';
 
 var MAX_INLINE_SUBFOLDERS = 8;
 var MAX_INLINE_TITLES = 40;
@@ -8,26 +9,27 @@ export function handleOverview(vaultPath, params, vaultName = 'Documentation') {
     return renderSectionOverview(vaultPath, params.section);
   }
 
-  var manifest = getManifest(vaultPath);
+  var manifest = getCachedManifest(vaultPath);
   var output = `# ${vaultName}`;
   if (manifest?.crawledAt) {
     output += ` (updated: ${manifest.crawledAt.split('T')[0]})`;
   }
   output += '\n\n';
 
-  var sections = getSections(vaultPath);
+  var sections = getCachedSections(vaultPath);
   for (var sectionIndex = 0; sectionIndex < sections.length; sectionIndex++) {
     var sectionName = sections[sectionIndex];
     var files = listFiles(vaultPath, sectionName);
     var subfolderSet = new Set();
     var directPageCount = 0;
     for (var fileIndex = 0; fileIndex < files.length; fileIndex++) {
-      var pathParts = files[fileIndex].path.split('/');
-      if (pathParts.length <= 2) {
+      var subfolder = subfolderOf(files[fileIndex]);
+      if (!subfolder) {
         directPageCount++;
         continue;
       }
-      subfolderSet.add(pathParts[1]);
+
+      subfolderSet.add(subfolder);
     }
     var subfolders = Array.from(subfolderSet);
     subfolders.sort();
@@ -62,64 +64,75 @@ function renderSectionOverview(vaultPath, section) {
   }
 
   if (files.length <= MAX_INLINE_TITLES) {
-    var namesByGroup = new Map();
-    for (var fileIndex = 0; fileIndex < files.length; fileIndex++) {
-      var pathParts = files[fileIndex].path.split('/');
-      var group = '_root';
-      if (pathParts.length > 2) {
-        group = pathParts[1];
-      }
-      if (!namesByGroup.has(group)) {
-        namesByGroup.set(group, []);
-      }
-      namesByGroup.get(group).push(files[fileIndex].name);
-    }
-
-    var listing = `## ${section} (${files.length} pages)\n\n`;
-    var groupEntries = Array.from(namesByGroup.entries());
-    groupEntries.sort();
-    for (var entryIndex = 0; entryIndex < groupEntries.length; entryIndex++) {
-      var names = groupEntries[entryIndex][1];
-      names.sort();
-      if (groupEntries[entryIndex][0] !== '_root') {
-        listing += `### ${groupEntries[entryIndex][0]}\n`;
-      }
-      for (var nameIndex = 0; nameIndex < names.length; nameIndex++) {
-        listing += `- ${names[nameIndex]}\n`;
-      }
-      listing += '\n';
-    }
-    return listing;
+    return renderPageTitles(section, files);
   }
 
   var pageCounts = new Map();
   var directPageCount = 0;
   for (var fileIndex = 0; fileIndex < files.length; fileIndex++) {
-    var pathParts = files[fileIndex].path.split('/');
-    if (pathParts.length <= 2) {
+    var subfolder = subfolderOf(files[fileIndex]);
+    if (!subfolder) {
       directPageCount++;
       continue;
     }
-    pageCounts.set(pathParts[1], (pageCounts.get(pathParts[1]) || 0) + 1);
+
+    pageCounts.set(subfolder, (pageCounts.get(subfolder) || 0) + 1);
   }
-  var subfolders = Array.from(pageCounts.entries());
-  subfolders.sort(function (first, second) {
-    return first[0].localeCompare(second[0]);
+  var subfolderNames = Array.from(pageCounts.keys());
+  subfolderNames.sort(function (first, second) {
+    return first.localeCompare(second);
   });
 
-  var summary = `## ${section} (${files.length} pages, ${subfolders.length} subfolders)\n\n`;
+  var summary = `## ${section} (${files.length} pages, ${subfolderNames.length} subfolders)\n\n`;
   if (directPageCount > 0) {
     summary += `- (direkt in ${section}): ${directPageCount} pages\n`;
   }
-  for (var subfolderIndex = 0; subfolderIndex < subfolders.length; subfolderIndex++) {
-    summary += `- ${subfolders[subfolderIndex][0]}: ${subfolders[subfolderIndex][1]} pages\n`;
+  for (var nameIndex = 0; nameIndex < subfolderNames.length; nameIndex++) {
+    summary += `- ${subfolderNames[nameIndex]}: ${pageCounts.get(subfolderNames[nameIndex])} pages\n`;
   }
 
-  if (subfolders.length > 0) {
-    summary += `\nSeitentitel: list(section="${section}", subfolder="${subfolders[0][0]}").`;
+  if (subfolderNames.length > 0) {
+    summary += `\nSeitentitel: list(section="${section}", subfolder="${subfolderNames[0]}").`;
   } else {
     summary += `\nSeitentitel: list(section="${section}").`;
   }
   summary += '\nDirekt suchen ist meist schneller als durchblättern.';
   return summary;
+}
+
+function renderPageTitles(section, files) {
+  var namesByGroup = new Map();
+  for (var fileIndex = 0; fileIndex < files.length; fileIndex++) {
+    var group = subfolderOf(files[fileIndex]) || '_root';
+    if (!namesByGroup.has(group)) {
+      namesByGroup.set(group, []);
+    }
+    namesByGroup.get(group).push(files[fileIndex].name);
+  }
+
+  var listing = `## ${section} (${files.length} pages)\n\n`;
+  var groupEntries = Array.from(namesByGroup.entries());
+  groupEntries.sort();
+  for (var entryIndex = 0; entryIndex < groupEntries.length; entryIndex++) {
+    var groupName = groupEntries[entryIndex][0];
+    var names = groupEntries[entryIndex][1];
+    names.sort();
+    if (groupName !== '_root') {
+      listing += `### ${groupName}\n`;
+    }
+    for (var nameIndex = 0; nameIndex < names.length; nameIndex++) {
+      listing += `- ${names[nameIndex]}\n`;
+    }
+    listing += '\n';
+  }
+  return listing;
+}
+
+function subfolderOf(file) {
+  var pathParts = file.path.split('/');
+  if (pathParts.length <= 2) {
+    return '';
+  }
+
+  return pathParts[1];
 }

@@ -1,5 +1,6 @@
-import { existsSync } from 'fs';
-import { getManifest, getSections, listFiles } from './vault.js';
+import { existsSync } from 'node:fs';
+import { getCachedManifest, getCachedSections } from './vault-cache.js';
+import { listFiles } from './vault.js';
 
 var MS_PER_DAY = 1000 * 60 * 60 * 24;
 
@@ -7,19 +8,19 @@ export function handleStatus(vaultPath) {
   if (!existsSync(vaultPath)) {
     return {
       status: 'not_installed',
-      message: 'No documentation found. Vault directory is missing.'
+      message: 'No documentation found. Vault directory is missing.',
     };
   }
 
-  var manifest = getManifest(vaultPath);
-  var sections = getSections(vaultPath);
+  var manifest = getCachedManifest(vaultPath);
+  var sections = getCachedSections(vaultPath);
   if (!manifest) {
     var totalPages = countPages(vaultPath, sections);
     return {
       status: 'unknown',
       message: `Documentation found (${totalPages} pages, ${sections.length} sections) but no manifest.`,
       pages: totalPages,
-      sections: sections.length
+      sections: sections.length,
     };
   }
 
@@ -29,19 +30,18 @@ export function handleStatus(vaultPath) {
   }
 
   var daysOld = Math.floor((new Date() - new Date(manifest.crawledAt)) / MS_PER_DAY);
+  var status = 'stale';
+  var message = `Documentation is ${daysOld} days old, may be outdated.`;
   if (daysOld <= 7) {
     var age = `${daysOld} days ago`;
     if (daysOld === 0) {
       age = 'today';
     }
-    var status = 'current';
-    var message = `Documentation is up to date (updated ${age}).`;
+    status = 'current';
+    message = `Documentation is up to date (updated ${age}).`;
   } else if (daysOld <= 30) {
-    var status = 'aging';
-    var message = `Documentation is ${daysOld} days old.`;
-  } else {
-    var status = 'stale';
-    var message = `Documentation is ${daysOld} days old, may be outdated.`;
+    status = 'aging';
+    message = `Documentation is ${daysOld} days old.`;
   }
 
   return {
@@ -53,7 +53,7 @@ export function handleStatus(vaultPath) {
     pdfs: manifest.pdfCount || 0,
     errors: manifest.errorCount || 0,
     sections: manifest.sections || sections,
-    crawlerVersion: manifest.crawlerVersion || 'unknown'
+    crawlerVersion: manifest.crawlerVersion || 'unknown',
   };
 }
 

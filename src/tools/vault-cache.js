@@ -1,7 +1,7 @@
-import { readdirSync, readFileSync, existsSync, statSync } from 'fs';
-import { join, relative, basename } from 'path';
+import { readdirSync, readFileSync, existsSync, statSync } from 'node:fs';
+import { join, basename } from 'node:path';
 import { isSkippedDir } from '../vault-registry.js';
-import { buildSearchIndex, normalizeSlashes, readTitle } from './search-index.js';
+import { buildSearchIndex, readFrontmatter, toDocPath } from './search-index.js';
 
 var MANIFESTLESS_VALIDATION_INTERVAL_MS = 1000;
 
@@ -11,7 +11,7 @@ export function getCachedManifest(vaultPath) {
   var entry = getEntry(vaultPath);
   if (entry.manifest === undefined) {
     try {
-      entry.manifest = JSON.parse(readFileSync(join(vaultPath, '_manifest.json'), 'utf-8'));
+      entry.manifest = JSON.parse(readFileSync(join(vaultPath, '_manifest.json'), 'utf8'));
     } catch {
       entry.manifest = null;
     }
@@ -99,12 +99,13 @@ function getEntry(vaultPath) {
   return entry;
 }
 
-// Gecrawlte Vaults ändern sich nur zusammen mit ihrem _manifest.json.
+// crawled vaults only change together with their _manifest.json
 function vaultChangeKey(vaultPath, hasManifest) {
   if (hasManifest) {
     var manifestStats = statSync(join(vaultPath, '_manifest.json'));
     return `manifest:${manifestStats.mtimeMs}:${manifestStats.size}`;
   }
+
   if (!existsSync(vaultPath)) {
     return 'missing';
   }
@@ -132,6 +133,7 @@ function collectVaultChanges(directory, changes) {
       }
       continue;
     }
+
     if (!entry.isFile() || !entry.name.endsWith('.md')) {
       continue;
     }
@@ -157,19 +159,20 @@ function collectTitleEntries(vaultPath, directory, titleIndex) {
       }
       continue;
     }
+
     if (!entry.isFile() || !entry.name.endsWith('.md')) {
       continue;
     }
 
     try {
-      var raw = readFileSync(fullPath, 'utf-8');
+      var raw = readFileSync(fullPath, 'utf8');
     } catch {
       raw = '';
     }
     titleIndex.push({
-      path: normalizeSlashes(relative(vaultPath, fullPath).replace(/\.md$/, '')),
+      path: toDocPath(vaultPath, fullPath),
       name: basename(entry.name, '.md'),
-      title: readTitle(raw, ''),
+      title: readFrontmatter(raw.split(/\r?\n/)).fields.title || '',
     });
   }
 }
