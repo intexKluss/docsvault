@@ -11,7 +11,7 @@ test('uses the selected model and shares one check across concurrent sessions', 
     return {};
   });
   var checks = 0;
-  var bridge = new CodexBridge([], async function () {
+  var bridge = new CodexBridge([], 3000, async function () {
     checks++;
     return { model: 'available-model', reasoningEffort: 'high' };
   });
@@ -33,7 +33,7 @@ test('retries the model check after login or connection failure', async function
   t.mock.method(console, 'log', function () {});
   t.mock.method(Codex.prototype, 'startThread', function () { return {}; });
   var checks = 0;
-  var bridge = new CodexBridge([], async function () {
+  var bridge = new CodexBridge([], 3000, async function () {
     checks++;
     if (checks === 1) throw new Error('Codex Login fehlt');
     return { model: 'available-model', reasoningEffort: 'low' };
@@ -64,7 +64,7 @@ test('repeats the vault research rules for every user question', async function 
   });
   var bridge = new CodexBridge([
     { name: 'otris DOCUMENTS API', description: 'otris Doku.', toolPrefix: 'otris', path: '/x' }
-  ], async function () {
+  ], 3000, async function () {
     return { model: 'available-model', reasoningEffort: 'high' };
   });
   var session = await bridge.createSession();
@@ -78,6 +78,39 @@ test('repeats the vault research rules for every user question', async function 
   assert.match(prompts[1], /Code nur, wenn der Nutzer ausdrücklich danach fragt/);
   assert.match(prompts[1], /Was ist ein FormGadget\?/);
   await session.destroy();
+});
+
+test('points codex at the own /mcp endpoint as a required server', async function (t) {
+  t.mock.method(console, 'log', function () {});
+  var configs = [];
+  t.mock.method(Codex.prototype, 'startThread', function () {
+    configs.push(this.options.config);
+    return {};
+  });
+  var resolveModel = async function () {
+    return { model: 'available-model', reasoningEffort: 'low' };
+  };
+  var previousToken = process.env.API_TOKEN;
+  t.after(function () {
+    if (previousToken === undefined) delete process.env.API_TOKEN;
+    else process.env.API_TOKEN = previousToken;
+  });
+
+  delete process.env.API_TOKEN;
+  var openSession = await new CodexBridge([], 3123, resolveModel).createSession();
+  process.env.API_TOKEN = 'secret';
+  var tokenSession = await new CodexBridge([], 3123, resolveModel).createSession();
+
+  assert.deepEqual(configs[0], {
+    mcp_servers: { docsvault_chat: { url: 'http://127.0.0.1:3123/mcp', required: true } },
+  });
+  assert.deepEqual(configs[1], {
+    mcp_servers: {
+      docsvault_chat: { url: 'http://127.0.0.1:3123/mcp', required: true, bearer_token_env_var: 'API_TOKEN' },
+    },
+  });
+  await openSession.destroy();
+  await tokenSession.destroy();
 });
 
 async function* createAnswerEvents() {

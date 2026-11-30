@@ -38,11 +38,14 @@ function rateLimitNotice(raw) {
 }
 
 export class CodexBridge {
-  constructor(vaultRegistry, resolveModel = resolveCodexModel) {
+  constructor(vaultRegistry, mcpPort, resolveModel = resolveCodexModel) {
     this.resolveModel = resolveModel;
     this.vaultRegistry = (vaultRegistry || []).filter(
       v => v && typeof v.toolPrefix === 'string' && v.toolPrefix.length > 0
     );
+    var mcpServer = { url: `http://127.0.0.1:${mcpPort}/mcp`, required: true };
+    if (process.env.API_TOKEN) mcpServer.bearer_token_env_var = 'API_TOKEN';
+    this.codexConfig = { mcp_servers: { docsvault_chat: mcpServer } };
   }
 
   async createSession(toolPrefix) {
@@ -71,6 +74,7 @@ export class CodexBridge {
     let activeAbort = null;
     let codex = new Codex({
       codexPathOverride: process.env.CODEX_PATH,
+      config: this.codexConfig,
     });
     var model = selection.model;
     var reasoningEffort = selection.reasoningEffort;

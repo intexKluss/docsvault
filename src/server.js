@@ -76,7 +76,7 @@ export async function createServer(opts = {}) {
   }
 
   // opts.bridge erlaubt tests einen kontrollierbaren fake-bridge zu injizieren.
-  var bridge = opts.bridge ?? new CodexBridge(vaultRegistry);
+  var bridge = opts.bridge ?? new CodexBridge(vaultRegistry, config.port);
   const manager = new SessionManager(bridge, config);
 
   const app = express();
