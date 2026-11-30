@@ -105,13 +105,15 @@ Die Tools liegen in `src/tools/` und sind über diese Schnittstellen erreichbar:
 
 ### MCP im Web Chat
 
-Das Codex SDK startet für jede Frage einen neuen `codex exec` Prozess. Die Bridge gibt jedem Prozess per SDK Option `config` den MCP Server `docsvault_chat` mit: `http://127.0.0.1:<PORT>/mcp`, `required = true` und bei gesetztem `API_TOKEN` zusätzlich `bearer_token_env_var = "API_TOKEN"`. Die Konfiguration hängt damit am Prozess, nicht an der `config.toml` im geteilten Codex Volume.
+Das Codex SDK startet für jede Frage einen neuen `codex exec` Prozess. Die Bridge gibt jedem Prozess per SDK Option `config` den MCP Server `docsvault_chat` mit: `http://127.0.0.1:<PORT>/mcp`, `required = true` und bei gesetztem `API_TOKEN` zusätzlich `bearer_token_env_var = "API_TOKEN"`. `127.0.0.1` und `localhost` stehen dabei immer in `NO_PROXY`, damit ein gesetzter `HTTP_PROXY` den Aufruf nicht samt Token umleitet.
+
+Nur `docsvault_chat` hängt am Prozess. Andere Einträge unter `[mcp_servers]` in `config.toml` lädt Codex zusätzlich. Das Docker Entrypoint Script entfernt deshalb beim Start einen `[mcp_servers.docsvault]` Block, wie ihn ältere Versionen als stdio Server eingetragen haben. Wer den Chat lokal mit `npm run dev` startet, sollte in der eigenen `~/.codex/config.toml` keinen docsvault Eintrag haben, sonst sieht der Chat die Tools doppelt.
 
 Gründe für diesen Weg:
 - Der Index liegt im Server schon im Speicher. Ein eigener stdio Server pro Frage hat ihn jedes Mal neu gebaut, gemessen rund 10 Sekunden und 100 MB pro Codex Prozess.
-- `required = true` lässt eine Frage scheitern, wenn der Server nicht erreichbar ist. Sonst antwortet das Modell ohne Doku Tools. Beim Warm-up zeigt die Startseite dann eine Fehlermeldung.
+- `required = true` lässt eine Frage scheitern, wenn der Server nicht erreichbar ist. Sonst antwortet das Modell ohne Doku Tools. Scheitert schon der Warm-up, zeigt die Startseite die Fehlermeldung und sperrt die Eingabe.
 
-Das Docker Entrypoint Script entfernt beim Start einen alten `[mcp_servers.docsvault]` Block aus `config.toml`. Ein solcher stdio Block aus älteren Versionen würde sonst parallel als zweiter, langsamer Server laufen.
+Erreicht Codex die KI selbst nicht ("waiting for network"), bricht die Bridge die Frage ab und meldet das. Gezählte Wiederholungen wie `Reconnecting... 1/2` gelten nicht als Fehler.
 
 | Tool | Zweck |
 |---|---|
@@ -134,7 +136,7 @@ Gerankt wird in zwei Stufen:
 1. **Abschnitt**: BM25 Score, gewichtet mit der IDF Masse die dieser Abschnitt selbst abdeckt, plus Boost wenn die Überschrift komplett aus Query Tokens besteht (`## hasInvoicePlugin`).
 2. **Datei**: bester Abschnitt mal der quadrierten IDF Abdeckung der ganzen Datei. Damit schlägt eine Datei die den seltenen Token trifft eine Datei die nur häufige Tokens oft trifft.
 
-Die Registry sortiert Vaults nach `toolPrefix`. Der HTTP Startup baut deren Indizes anschließend nacheinander mit `warmSearchIndex()` auf, bevor die Bridge verbunden wird. Damit hängt die erste Suche im Web Chat nicht von einem Lazy Aufbau ab. Der stdio Startup verbindet sich sofort und überlässt den Aufbau der ersten Suche, weil MCP Clients wie Codex einem Server nur ein kurzes Startfenster geben. Der Cache invalidiert über mtime und Größe von `_manifest.json`. Ohne Manifest verwendet er eine rekursive Änderungskennung aus Pfad, mtime und Größe aller Markdown Dateien. Diese teure Prüfung läuft höchstens einmal pro Sekunde; Änderungen in manifestlosen Vaults werden daher mit maximal einer Sekunde Verzögerung erkannt. Ein gemessener Vault mit etwa 1800 Seiten benötigt ungefähr 2 bis 8 Sekunden und 100 MB Heap.
+Die Registry sortiert Vaults nach `toolPrefix`. Der HTTP Startup baut deren Indizes anschließend nacheinander mit `warmSearchIndex()` auf, bevor die Bridge verbunden wird. Damit hängt die erste Suche im Web Chat nicht von einem Lazy Aufbau ab. Der stdio Startup verbindet sich sofort und überlässt den Aufbau der ersten Suche, damit der Handshake nicht vom Indexaufbau abhängt. Der Cache invalidiert über mtime und Größe von `_manifest.json`. Ohne Manifest verwendet er eine rekursive Änderungskennung aus Pfad, mtime und Größe aller Markdown Dateien. Diese teure Prüfung läuft höchstens einmal pro Sekunde; Änderungen in manifestlosen Vaults werden daher mit maximal einer Sekunde Verzögerung erkannt. Ein gemessener Vault mit etwa 1800 Seiten benötigt ungefähr 2 bis 8 Sekunden und 100 MB Heap.
 
 ### Antwortbudgets und REST Kompatibilität
 
