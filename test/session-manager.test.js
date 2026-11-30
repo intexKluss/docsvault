@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { SessionManager } from '../src/session-manager.js';
 import { fakeBridge } from './helpers/fake-bridge.js';
@@ -34,11 +35,10 @@ describe('SessionManager', function () {
       await assert.rejects(manager.createAndWarmUp('c4'), { message: 'Max sessions reached' });
     });
 
-    it('cleans up on warmUp failure', async function () {
-      var failingManager = new SessionManager(fakeBridge('warmup failed'), TEST_CONFIG);
+    it('cleans up on warmUp failure', async function (testContext) {
+      var failingManager = createManager(testContext, fakeBridge('warmup failed'), TEST_CONFIG);
       await assert.rejects(failingManager.createAndWarmUp('fail-client'), { message: 'warmup failed' });
       assert.equal(failingManager.sessionCount, 0);
-      await failingManager.shutdown();
     });
   });
 
@@ -169,9 +169,9 @@ describe('SessionManager', function () {
   });
 
   describe('vault-switch ownership guard', function () {
-    it('does not clobber the selected session with a late-resolving build', async function () {
+    it('does not clobber the selected session with a late-resolving build', async function (testContext) {
       var controlledBridge = controllableBridge();
-      var controlledManager = new SessionManager(controlledBridge, RACE_CONFIG);
+      var controlledManager = createManager(testContext, controlledBridge, RACE_CONFIG);
 
       var buildA = controlledManager.createAndWarmUp('c', 'vaultA');
       var sessionA = await controlledBridge.waitForStart(0);
@@ -190,14 +190,13 @@ describe('SessionManager', function () {
       assert.equal(current, sessionB, 'selected vault B must still own the slot');
       assert.equal(current.toolPrefix, 'vaultB');
       assert.equal(sessionA.destroyed, true, 'orphaned session A must be destroyed');
-      await controlledManager.shutdown();
     });
   });
 
   describe('removeSession abort', function () {
-    it('aborts a build that is still in the createSession phase', async function () {
+    it('aborts a build that is still in the createSession phase', async function (testContext) {
       var controlledBridge = controllableBridge({ gateCreate: true });
-      var controlledManager = new SessionManager(controlledBridge, RACE_CONFIG);
+      var controlledManager = createManager(testContext, controlledBridge, RACE_CONFIG);
 
       var build = controlledManager.createAndWarmUp('c', 'vaultA');
       assert.equal(controlledManager.sessionCount, 1);
@@ -209,12 +208,11 @@ describe('SessionManager', function () {
       await assert.rejects(build, { message: 'Session superseded' });
       assert.equal(controlledManager.sessionCount, 0);
       assert.equal(controlledBridge.created[0].destroyed, true, 'orphaned session must be destroyed');
-      await controlledManager.shutdown();
     });
 
-    it('does not leak a session when removeSession races a warming-up build', async function () {
+    it('does not leak a session when removeSession races a warming-up build', async function (testContext) {
       var controlledBridge = controllableBridge();
-      var controlledManager = new SessionManager(controlledBridge, RACE_CONFIG);
+      var controlledManager = createManager(testContext, controlledBridge, RACE_CONFIG);
 
       var build = controlledManager.createAndWarmUp('c', 'vaultA');
       var sessionA = await controlledBridge.waitForStart(0);
@@ -226,18 +224,17 @@ describe('SessionManager', function () {
       sessionA.release();
       await assert.rejects(build);
       assert.equal(controlledManager.sessionCount, 0);
-      await controlledManager.shutdown();
     });
   });
 
   describe('rate-limit reset window', function () {
-    it('resets the counter after the window expires', async function () {
+    it('resets the counter after the window expires', function (testContext) {
       var realNow = Date.now;
       var fakeNow = 1_000_000;
       Date.now = function () {
         return fakeNow;
       };
-      var limitedManager = new SessionManager(fakeBridge(), { ...TEST_CONFIG, rateLimitPerMin: 2 });
+      var limitedManager = createManager(testContext, fakeBridge(), { ...TEST_CONFIG, rateLimitPerMin: 2 });
       try {
         limitedManager.checkRateLimit('ip');
         limitedManager.checkRateLimit('ip');
@@ -251,11 +248,31 @@ describe('SessionManager', function () {
         });
       } finally {
         Date.now = realNow;
-        await limitedManager.shutdown();
       }
     });
   });
+
+  describe('cleanup interval', function () {
+    it('does not keep the process alive without shutdown', function () {
+      var moduleUrl = new URL('../src/session-manager.js', import.meta.url).href;
+      var result = spawnSync(process.execPath, [
+        '--input-type=module',
+        '--eval',
+        `import { SessionManager } from '${moduleUrl}'; new SessionManager(null, {});`,
+      ], { timeout: 5000 });
+
+      assert.equal(result.status, 0);
+    });
+  });
 });
+
+function createManager(testContext, bridge, config) {
+  var sessionManager = new SessionManager(bridge, config);
+  testContext.after(function () {
+    return sessionManager.shutdown();
+  });
+  return sessionManager;
+}
 
 function controllableBridge(options = {}) {
   var created = [];

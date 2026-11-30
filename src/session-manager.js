@@ -19,6 +19,7 @@ export class SessionManager {
         }
       }
     }, RATE_LIMIT_WINDOW_MS);
+    this.#cleanupInterval.unref();
   }
 
   get sessionCount() {
