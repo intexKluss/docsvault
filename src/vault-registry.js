@@ -1,5 +1,5 @@
-import { readdirSync, readFileSync, existsSync, statSync, realpathSync } from 'node:fs';
-import { join, resolve, relative, normalize, isAbsolute, sep } from 'node:path';
+import { readdirSync, readFileSync, existsSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 
 var SKIP_DIRS = new Set(['crawl', 'node_modules', 'otris-teras', 'otris-teras-build']);
 var TOOL_PREFIX_PATTERN = /^[a-z][a-z0-9_]*$/;
@@ -122,6 +122,19 @@ export function slugify(name) {
     .replace(/^_+|_+$/g, '');
 }
 
+export function isVaultFolder(vaultDir, folderPath) {
+  var parts = folderPath.split('/');
+  var directory = vaultDir;
+  for (var partIndex = 0; partIndex < parts.length; partIndex++) {
+    if (isSkippedDir(parts[partIndex]) || !hasSubdirectory(directory, parts[partIndex])) {
+      return false;
+    }
+
+    directory = join(directory, parts[partIndex]);
+  }
+  return true;
+}
+
 export function walkMarkdownTree(rootDir) {
   try {
     var rootEntries = readdirSync(rootDir, { withFileTypes: true });
@@ -169,33 +182,26 @@ function findTechnicalSection(vaultDir, meta) {
     section = String(meta.technicalSection).trim();
   }
 
-  var normalizedSection = normalize(section).replace(/\\/g, '/');
-  if (!section || normalizedSection !== section) {
+  if (!isVaultFolder(vaultDir, section)) {
     return undefined;
   }
 
-  var sectionPath = resolve(vaultDir, normalizedSection);
-  if (isOutside(relative(vaultDir, sectionPath))) {
-    return undefined;
-  }
-
-  try {
-    if (!statSync(sectionPath).isDirectory()) {
-      return undefined;
-    }
-
-    if (isOutside(relative(realpathSync(vaultDir), realpathSync(sectionPath)))) {
-      return undefined;
-    }
-  } catch {
-    return undefined;
-  }
-
-  return normalizedSection;
+  return section;
 }
 
-function isOutside(relativePath) {
-  return !relativePath || isAbsolute(relativePath) || relativePath === '..' || relativePath.startsWith('..' + sep);
+function hasSubdirectory(directory, name) {
+  try {
+    var entries = readdirSync(directory, { withFileTypes: true });
+  } catch {
+    return false;
+  }
+
+  for (var entryIndex = 0; entryIndex < entries.length; entryIndex++) {
+    if (entries[entryIndex].name === name && entries[entryIndex].isDirectory()) {
+      return true;
+    }
+  }
+  return false;
 }
 
 function collectMarkdownEntries(directory, entries, tree) {

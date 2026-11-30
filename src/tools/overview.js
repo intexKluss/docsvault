@@ -1,11 +1,12 @@
+import { isVaultFolder } from '../vault-registry.js';
 import { getCachedManifest, getCachedSections } from './vault-cache.js';
-import { listFiles, isKnownSection, unknownSectionError } from './vault.js';
+import { listFiles, unknownSectionError } from './vault.js';
 
 var MAX_INLINE_SUBFOLDERS = 8;
 var MAX_INLINE_TITLES = 40;
 
 export function handleOverview(vaultPath, params, vaultName = 'Documentation') {
-  if (params.section && !isKnownSection(vaultPath, params.section)) {
+  if (params.section && !isVaultFolder(vaultPath, params.section)) {
     return unknownSectionError(vaultPath, params.section);
   }
 

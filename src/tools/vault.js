@@ -1,6 +1,6 @@
-import { readdirSync, readFileSync, existsSync, statSync } from 'node:fs';
+import { readFileSync, existsSync, statSync } from 'node:fs';
 import { join, basename, sep, resolve } from 'node:path';
-import { isSkippedDir, walkMarkdownTree } from '../vault-registry.js';
+import { walkMarkdownTree } from '../vault-registry.js';
 import { getCachedSections, getCachedTitleIndex, getCachedSearchIndex } from './vault-cache.js';
 import { foldText, tokenize, queryTerms, splitIntoSections, normalizeSlashes, toDocPath, readFrontmatter } from './search-index.js';
 
@@ -322,23 +322,6 @@ export function clampInt(value, min, max, fallback) {
   return Math.max(min, Math.min(max, Math.trunc(number)));
 }
 
-export function isKnownSection(vaultPath, section) {
-  var parts = section.split('/');
-  if (!getCachedSections(vaultPath).includes(parts[0])) {
-    return false;
-  }
-
-  var directory = join(vaultPath, parts[0]);
-  for (var partIndex = 1; partIndex < parts.length; partIndex++) {
-    if (isSkippedDir(parts[partIndex]) || !hasSubdirectory(directory, parts[partIndex])) {
-      return false;
-    }
-
-    directory = join(directory, parts[partIndex]);
-  }
-  return true;
-}
-
 export function unknownSectionError(vaultPath, section) {
   var sections = getCachedSections(vaultPath);
   var validSections = '';
@@ -355,16 +338,6 @@ export function isInsideDirectory(directory, targetPath) {
   var resolvedDirectory = resolve(directory);
   var resolvedTarget = resolve(targetPath);
   return resolvedTarget.startsWith(resolvedDirectory + sep) || resolvedTarget === resolvedDirectory;
-}
-
-function hasSubdirectory(directory, name) {
-  var entries = readdirSync(directory, { withFileTypes: true });
-  for (var entryIndex = 0; entryIndex < entries.length; entryIndex++) {
-    if (entries[entryIndex].name === name && entries[entryIndex].isDirectory()) {
-      return true;
-    }
-  }
-  return false;
 }
 
 function healDocPath(vaultPath, docPath) {

@@ -177,6 +177,24 @@ describe('loadVaultRegistry: basic scan', function () {
     assert.equal(findVault(registry, 'duplicate').technicalSection, undefined);
   });
 
+  it('accepts a technical section only when the search accepts it as a section', function (testContext) {
+    var { root, cleanup } = createTempVaultsRoot({
+      'wrong-case': { files: { 'Reference/API/Doc.md': '# Doc' } },
+      'trailing-slash': { files: { 'Reference/API/Doc.md': '# Doc' } },
+      'skipped-part': { files: { '_internal/API/Doc.md': '# Doc', 'Guide.md': '# Guide' } },
+    });
+    testContext.after(cleanup);
+
+    writeFileSync(join(root, 'wrong-case', '_meta.json'), JSON.stringify({ toolPrefix: 'wrong_case', technicalSection: 'reference/api' }));
+    writeFileSync(join(root, 'trailing-slash', '_meta.json'), JSON.stringify({ toolPrefix: 'trailing_slash', technicalSection: 'Reference/API/' }));
+    writeFileSync(join(root, 'skipped-part', '_meta.json'), JSON.stringify({ toolPrefix: 'skipped_part', technicalSection: '_internal/API' }));
+
+    var registry = loadVaultRegistry(root);
+    assert.equal(findVault(registry, 'wrong_case').technicalSection, undefined);
+    assert.equal(findVault(registry, 'trailing_slash').technicalSection, undefined);
+    assert.equal(findVault(registry, 'skipped_part').technicalSection, undefined);
+  });
+
   it('rejects a technical section that escapes through a symbolic link', function (testContext) {
     var { root, cleanup } = createTempVaultsRoot({
       'api-reference': {

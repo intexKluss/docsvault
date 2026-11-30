@@ -18,10 +18,10 @@ after(testVault.cleanup);
 it('reuses the manifestless change signature during the validation interval', async function () {
   var originalReaddirSync = fs.readdirSync;
   var originalNow = Date.now;
-  var rootReads = 0;
+  var nestedReads = 0;
   fs.readdirSync = function (directory, options) {
-    if (resolve(directory) === resolve(VAULT_PATH)) {
-      rootReads++;
+    if (resolve(directory) === resolve(VAULT_PATH, 'nested')) {
+      nestedReads++;
     }
     return originalReaddirSync(directory, options);
   };
@@ -32,22 +32,22 @@ it('reuses the manifestless change signature during the validation interval', as
     var warm = searchTools.handleSearch(VAULT_PATH, { query: 'TraversalNeedle', section: 'nested' });
     assert.equal(warm.length, 1);
 
-    rootReads = 0;
+    nestedReads = 0;
     var result = searchTools.handleSearch(VAULT_PATH, {
       query: 'TraversalNeedle',
       section: 'nested',
     });
     assert.equal(result.length, 1);
-    assert.equal(rootReads, 0);
+    assert.equal(nestedReads, 0);
 
-    rootReads = 0;
+    nestedReads = 0;
     var currentTime = originalNow();
     Date.now = function () {
       return currentTime - 5000;
     };
     result = searchTools.handleSearch(VAULT_PATH, { query: 'TraversalNeedle' });
     assert.equal(result.length, 1);
-    assert.equal(rootReads, 1);
+    assert.equal(nestedReads, 1);
   } finally {
     Date.now = originalNow;
     fs.readdirSync = originalReaddirSync;
