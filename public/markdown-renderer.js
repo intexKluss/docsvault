@@ -9,7 +9,7 @@ export function renderMarkdown(markdown, markedParser, sanitizer) {
   var renderer = new markedParser.Renderer();
   renderer.html = escapeHtml;
 
-  var html = markedParser.parse(markdown, { renderer: renderer });
+  var html = markedParser.parse(markdown, { renderer });
   return sanitizer.sanitize(html, SANITIZE_OPTIONS);
 }
 

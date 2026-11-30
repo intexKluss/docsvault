@@ -43,14 +43,32 @@ var INIT_MESSAGES = [
   'Wir wischen den Staub vom Archiv...',
 ];
 
+var RECONNECTING_TEXT = 'Verbindung wird wiederhergestellt...';
+var HLJS_LIGHT_THEME_URL = 'https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css';
+var HLJS_DARK_THEME_URL = 'https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css';
 var STREAMING_EVENTS = { chunk: true, tool_use: true, done: true };
+
 var CHARS_PER_TICK = 3;
 var TICK_MS = 12;
 var RENDER_MS = 60;
-var MAX_RECONNECT_ATTEMPTS = 5;
+var FINISH_RETRY_MS = 50;
+var FINISH_MAX_RETRIES = 200;
 var RESPONSE_TIMEOUT_MS = 120000;
+var MAX_RECONNECT_ATTEMPTS = 5;
+var RECONNECT_BACKOFF_MS = 1000;
+var STATUS_HIDE_DELAY_MS = 1500;
+var COPY_FEEDBACK_MS = 1500;
 var CLIENT_LOG_MAX = 200;
-// muss zu MAX_MESSAGE_LENGTH in src/session-manager.js passen
+var CLIENT_LOG_TEXT_MAX = 500;
+var LOG_EVENT_MESSAGE_MAX = 140;
+var LOG_QUESTION_MAX = 80;
+var REPORT_CONTEXT_ITEMS = 10;
+var REPORT_CONTEXT_TEXT_MAX = 500;
+var INPUT_MAX_HEIGHT_PX = 200;
+var SCROLLED_UP_PX = 40;
+var AT_BOTTOM_PX = 20;
+var RESET_WITH_DATE_MS = 22 * 3600 * 1000;
+// matches the server default of the MAX_MESSAGE_LENGTH env variable
 var MAX_MESSAGE_LENGTH = 2000;
 
 var SVG_SPINNER = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>';
@@ -65,32 +83,33 @@ var SVG_ALERT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stro
 var SVG_SCROLL_DOWN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>';
 var SVG_SUN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>';
 var SVG_MOON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+var COPY_BUTTON_HTML = SVG_COPY + '<span>Kopieren</span>';
 
 var chatEl = document.getElementById('chat');
 var messagesEl = document.getElementById('messages');
-var landingInput = document.getElementById('landing-input');
-var chatInput = document.getElementById('chat-input');
-var landingSend = document.getElementById('landing-send');
-var chatSend = document.getElementById('chat-send');
-var landingSpeed = document.getElementById('landing-speed');
-var chatSpeed = document.getElementById('chat-speed');
-var btnInstall = document.getElementById('btn-install');
-var btnNewChat = document.getElementById('btn-new-chat');
-var btnReport = document.getElementById('btn-report');
-var reportOverlay = document.getElementById('report-overlay');
-var reportText = document.getElementById('report-text');
-var reportSend = document.getElementById('report-send');
-var reportCancel = document.getElementById('report-cancel');
-var reportError = document.getElementById('report-error');
-var sessionStatus = document.getElementById('session-status');
+var landingInputEl = document.getElementById('landing-input');
+var chatInputEl = document.getElementById('chat-input');
+var landingSendButtonEl = document.getElementById('landing-send');
+var chatSendButtonEl = document.getElementById('chat-send');
+var landingSpeedButtonEl = document.getElementById('landing-speed');
+var chatSpeedButtonEl = document.getElementById('chat-speed');
+var installButtonEl = document.getElementById('btn-install');
+var newChatButtonEl = document.getElementById('btn-new-chat');
+var reportButtonEl = document.getElementById('btn-report');
+var reportOverlayEl = document.getElementById('report-overlay');
+var reportTextEl = document.getElementById('report-text');
+var reportSendButtonEl = document.getElementById('report-send');
+var reportCancelButtonEl = document.getElementById('report-cancel');
+var reportErrorEl = document.getElementById('report-error');
+var sessionStatusEl = document.getElementById('session-status');
 var burnEls = document.querySelectorAll('[data-burn]');
-var btnTheme = document.getElementById('btn-theme');
-var landingTheme = document.getElementById('landing-theme');
-var hljsTheme = document.getElementById('hljs-theme');
+var chatThemeButtonEl = document.getElementById('btn-theme');
+var landingThemeButtonEl = document.getElementById('landing-theme');
+var hljsThemeEl = document.getElementById('hljs-theme');
 var vaultSelectorEl = document.getElementById('vault-selector');
 var vaultBadgeEl = document.getElementById('vault-badge');
-var vaultBadgeName = vaultBadgeEl.querySelector('.vault-badge-name');
-var scrollButton = document.createElement('button');
+var vaultBadgeNameEl = vaultBadgeEl.querySelector('.vault-badge-name');
+var scrollButtonEl = document.createElement('button');
 
 var ws = null;
 var isChat = false;
@@ -119,86 +138,69 @@ var clientLog = [];
 
 marked.setOptions({ gfm: true, breaks: true });
 
-scrollButton.className = 'scroll-to-bottom hidden';
-scrollButton.innerHTML = SVG_SCROLL_DOWN;
-chatEl.appendChild(scrollButton);
+scrollButtonEl.className = 'scroll-to-bottom hidden';
+scrollButtonEl.innerHTML = SVG_SCROLL_DOWN;
+chatEl.appendChild(scrollButtonEl);
 
 updateThemeButtons();
 connect();
 
-landingInput.addEventListener('input', function () {
-  autoResize(landingInput);
-  landingSend.disabled = !sessionReady || !landingInput.value.trim();
-  if (landingInput.value.trim().length <= MAX_MESSAGE_LENGTH) {
+landingInputEl.addEventListener('input', function () {
+  autoResize(landingInputEl);
+  landingSendButtonEl.disabled = !sessionReady || !landingInputEl.value.trim();
+  if (landingInputEl.value.trim().length <= MAX_MESSAGE_LENGTH) {
     clearLengthHint();
   }
 });
 
-landingInput.addEventListener('keydown', function (event) {
-  if (event.key === 'Enter' && !event.shiftKey) {
-    event.preventDefault();
-    sendMessage(landingInput.value);
-  }
-});
-
-landingSend.addEventListener('click', function () {
-  sendMessage(landingInput.value);
-});
-
-chatInput.addEventListener('input', function () {
-  autoResize(chatInput);
-  chatSend.disabled = !chatInput.value.trim();
-  if (chatInput.value.trim().length <= MAX_MESSAGE_LENGTH) {
+chatInputEl.addEventListener('input', function () {
+  autoResize(chatInputEl);
+  chatSendButtonEl.disabled = !chatInputEl.value.trim();
+  if (chatInputEl.value.trim().length <= MAX_MESSAGE_LENGTH) {
     clearLengthHint();
   }
 });
 
-chatInput.addEventListener('keydown', function (event) {
-  if (event.key === 'Enter' && !event.shiftKey) {
-    event.preventDefault();
-    sendMessage(chatInput.value);
-  }
+landingInputEl.addEventListener('keydown', sendOnEnter);
+chatInputEl.addEventListener('keydown', sendOnEnter);
+landingSpeedButtonEl.addEventListener('click', toggleSpeed);
+chatSpeedButtonEl.addEventListener('click', toggleSpeed);
+
+landingSendButtonEl.addEventListener('click', function () {
+  sendMessage(landingInputEl.value);
 });
 
-chatSend.addEventListener('click', function () {
+chatSendButtonEl.addEventListener('click', function () {
   if (isProcessing) {
     cancelRequest();
   } else {
-    sendMessage(chatInput.value);
+    sendMessage(chatInputEl.value);
   }
 });
 
-landingSpeed.addEventListener('click', function () {
-  toggleSpeed(landingSpeed);
-});
-
-chatSpeed.addEventListener('click', function () {
-  toggleSpeed(chatSpeed);
-});
-
-btnInstall.addEventListener('click', function () {
+installButtonEl.addEventListener('click', function () {
   window.open('/help/', '_blank');
 });
 
-btnNewChat.addEventListener('click', function () {
+newChatButtonEl.addEventListener('click', function () {
   intentionalClose = true;
   location.reload();
 });
 
-btnTheme.addEventListener('click', toggleTheme);
-landingTheme.addEventListener('click', toggleTheme);
+chatThemeButtonEl.addEventListener('click', toggleTheme);
+landingThemeButtonEl.addEventListener('click', toggleTheme);
 
-btnReport.addEventListener('click', openReportOverlay);
-reportCancel.addEventListener('click', closeReportOverlay);
-reportSend.addEventListener('click', submitReport);
+reportButtonEl.addEventListener('click', openReportOverlay);
+reportCancelButtonEl.addEventListener('click', closeReportOverlay);
+reportSendButtonEl.addEventListener('click', submitReport);
 
-reportText.addEventListener('input', function () {
-  reportSend.disabled = !reportText.value.trim();
+reportTextEl.addEventListener('input', function () {
+  reportSendButtonEl.disabled = !reportTextEl.value.trim();
   clearReportError();
 });
 
-reportOverlay.addEventListener('click', function (event) {
-  if (event.target === reportOverlay) {
+reportOverlayEl.addEventListener('click', function (event) {
+  if (event.target === reportOverlayEl) {
     closeReportOverlay();
   }
 });
@@ -213,22 +215,20 @@ messagesEl.addEventListener('wheel', function (event) {
 }, { passive: true });
 
 messagesEl.addEventListener('touchmove', function () {
-  var distanceFromBottom = messagesEl.scrollHeight - messagesEl.scrollTop - messagesEl.clientHeight;
-  if (distanceFromBottom > 40) {
+  if (distanceFromBottom() > SCROLLED_UP_PX) {
     userScrolledUp = true;
     updateScrollButton();
   }
 }, { passive: true });
 
 messagesEl.addEventListener('scroll', function () {
-  var distanceFromBottom = messagesEl.scrollHeight - messagesEl.scrollTop - messagesEl.clientHeight;
-  if (distanceFromBottom < 20 && userScrolledUp) {
+  if (distanceFromBottom() < AT_BOTTOM_PX && userScrolledUp) {
     userScrolledUp = false;
     updateScrollButton();
   }
 });
 
-scrollButton.addEventListener('click', function () {
+scrollButtonEl.addEventListener('click', function () {
   scrollToBottom(true);
 });
 
@@ -240,10 +240,10 @@ function updateThemeButtons() {
     title = 'Dark Mode';
   }
 
-  btnTheme.innerHTML = icon;
-  btnTheme.title = title;
-  landingTheme.innerHTML = icon;
-  landingTheme.title = title;
+  chatThemeButtonEl.innerHTML = icon;
+  chatThemeButtonEl.title = title;
+  landingThemeButtonEl.innerHTML = icon;
+  landingThemeButtonEl.title = title;
 }
 
 function connect() {
@@ -279,14 +279,14 @@ function connect() {
 }
 
 function logClient(text) {
-  clientLog.push({ ts: new Date().toISOString(), msg: text.slice(0, 500) });
+  clientLog.push({ ts: new Date().toISOString(), msg: text.slice(0, CLIENT_LOG_TEXT_MAX) });
   if (clientLog.length > CLIENT_LOG_MAX) {
     clientLog.shift();
   }
 }
 
 function handleEvent(msg) {
-  // nach einem abbruch nur streaming verwerfen, das session_ready des neuen sockets muss durch
+  // after a cancel only drop streaming events, the session_ready of the new socket must get through
   if (cancelled && STREAMING_EVENTS[msg.type]) {
     return;
   }
@@ -297,7 +297,7 @@ function handleEvent(msg) {
       logLine += ' ' + msg.tool + '/' + msg.status;
     }
     if (msg.message) {
-      logLine += ' ' + msg.message.slice(0, 140);
+      logLine += ' ' + msg.message.slice(0, LOG_EVENT_MESSAGE_MAX);
     }
     logClient(logLine);
   }
@@ -313,7 +313,7 @@ function handleEvent(msg) {
       break;
 
     case 'session_ready':
-      // bei schnellem vault-wechsel kann das session_ready des alten warm-ups noch nachkommen
+      // a quick vault switch can still deliver the session_ready of the previous warm-up
       if (msg.toolPrefix !== activeVaultPrefix) {
         break;
       }
@@ -331,11 +331,11 @@ function handleEvent(msg) {
 
       setSessionStatus('ready', SVG_CHECK, 'Bereit');
       sessionStatusHideTimer = setTimeout(function () {
-        sessionStatus.classList.add('hidden');
-      }, 1500);
-      landingInput.disabled = false;
-      landingInput.placeholder = buildInputPlaceholder();
-      landingInput.focus();
+        sessionStatusEl.classList.add('hidden');
+      }, STATUS_HIDE_DELAY_MS);
+      landingInputEl.disabled = false;
+      landingInputEl.placeholder = buildInputPlaceholder();
+      landingInputEl.focus();
       break;
 
     case 'chunk':
@@ -355,6 +355,7 @@ function handleEvent(msg) {
         scrollToBottom();
         break;
       }
+
       textBuffer += msg.content;
       if (!typewriterTimer) {
         typewriterTimer = setInterval(typewriterTick, TICK_MS);
@@ -373,25 +374,25 @@ function handleEvent(msg) {
 
     case 'report_saved':
       reportPending = false;
-      if (reportOverlay.classList.contains('hidden')) {
+      if (reportOverlayEl.classList.contains('hidden')) {
         appendNotice('msg-system', 'Bug-Report gespeichert. Danke!');
         break;
       }
 
-      reportText.value = '';
-      reportSend.disabled = true;
-      reportError.textContent = 'Gespeichert, danke! Du kannst direkt den nächsten Bug melden.';
-      reportError.classList.remove('hidden');
-      reportError.classList.add('success');
-      reportText.focus();
+      reportTextEl.value = '';
+      reportSendButtonEl.disabled = true;
+      reportErrorEl.textContent = 'Gespeichert, danke! Du kannst direkt den nächsten Bug melden.';
+      reportErrorEl.classList.remove('hidden');
+      reportErrorEl.classList.add('success');
+      reportTextEl.focus();
       break;
 
     case 'error':
       if (reportPending) {
         reportPending = false;
-        reportError.textContent = msg.message;
-        reportError.classList.remove('hidden', 'success');
-        reportSend.disabled = !reportText.value.trim();
+        reportErrorEl.textContent = msg.message;
+        reportErrorEl.classList.remove('hidden', 'success');
+        reportSendButtonEl.disabled = !reportTextEl.value.trim();
         break;
       }
 
@@ -403,7 +404,9 @@ function handleEvent(msg) {
 
       finalizeActiveResponse();
       if (msg.kind === 'limit') {
-        appendLimitNotice(msg.message);
+        var limitBox = appendNotice('msg-limit', '');
+        limitBox.innerHTML = SVG_ALERT + '<span></span>';
+        limitBox.querySelector('span').textContent = msg.message;
       } else {
         appendNotice('msg-error', msg.message);
       }
@@ -412,11 +415,11 @@ function handleEvent(msg) {
   }
 }
 
-function handleVaultsList(list) {
-  vaults = list;
+function handleVaultsList(vaultSummaries) {
+  vaults = vaultSummaries;
   if (vaults.length === 0) {
     vaultSelectorEl.classList.add('hidden');
-    landingInput.placeholder = 'Keine Dokumentation verfügbar';
+    landingInputEl.placeholder = 'Keine Dokumentation verfügbar';
     setSessionStatus('error', '', 'Keine Dokumentation verfügbar. Bitte den Administrator kontaktieren.');
     return;
   }
@@ -433,7 +436,7 @@ function handleVaultsList(list) {
     vaultSelectorEl.classList.add('hidden');
   }
   updateVaultBadge();
-  landingInput.placeholder = randomFrom(INIT_MESSAGES);
+  landingInputEl.placeholder = randomFrom(INIT_MESSAGES);
 }
 
 function activeVault() {
@@ -486,10 +489,11 @@ function selectVault(event) {
 }
 
 function sendSelectVault(toolPrefix) {
-  if (ws.readyState !== WebSocket.OPEN) {
+  if (ws.readyState !== ws.OPEN) {
     return;
   }
-  ws.send(JSON.stringify({ type: 'select_vault', toolPrefix: toolPrefix }));
+
+  ws.send(JSON.stringify({ type: 'select_vault', toolPrefix }));
 }
 
 function updateVaultBadge() {
@@ -497,26 +501,27 @@ function updateVaultBadge() {
     vaultBadgeEl.classList.add('hidden');
     return;
   }
-  vaultBadgeName.textContent = activeVault().name;
+
+  vaultBadgeNameEl.textContent = activeVault().name;
   vaultBadgeEl.classList.remove('hidden');
 }
 
 function markSessionNotReady() {
   sessionReady = false;
-  landingInput.disabled = true;
-  landingSend.disabled = true;
+  landingInputEl.disabled = true;
+  landingSendButtonEl.disabled = true;
 }
 
 function setSessionStatus(state, iconSvg, text) {
   clearTimeout(sessionStatusHideTimer);
-  sessionStatus.classList.remove('loading', 'hidden', 'ready', 'error');
-  sessionStatus.classList.add(state);
-  sessionStatus.innerHTML = iconSvg;
+  sessionStatusEl.classList.remove('loading', 'hidden', 'ready', 'error');
+  sessionStatusEl.classList.add(state);
+  sessionStatusEl.innerHTML = iconSvg;
 
-  // text nie per innerHTML, er kann vault-namen vom server enthalten
+  // never via innerHTML, the text can contain vault names from the server
   var statusText = document.createElement('span');
   statusText.textContent = text;
-  sessionStatus.appendChild(statusText);
+  sessionStatusEl.appendChild(statusText);
 }
 
 function randomFrom(items) {
@@ -527,6 +532,7 @@ function buildInputPlaceholder() {
   if (vaults.length >= 2) {
     return 'Was willst du zu ' + activeVault().name + ' wissen?';
   }
+
   return randomFrom(PLACEHOLDERS);
 }
 
@@ -548,6 +554,7 @@ function startResponseTimeout() {
     if (!isProcessing) {
       return;
     }
+
     finalizeActiveResponse();
     appendNotice('msg-error', 'Die Antwort hat zu lange gedauert. Bitte versuche es erneut.');
     setInputEnabled(true);
@@ -604,6 +611,7 @@ function toolLabel(toolName, labels, fallback) {
   if (!suffixMatch) {
     return fallback;
   }
+
   return labels[suffixMatch[1]];
 }
 
@@ -614,8 +622,8 @@ function typewriterTick() {
     return;
   }
 
-  currentAiText += textBuffer.substring(0, CHARS_PER_TICK);
-  textBuffer = textBuffer.substring(CHARS_PER_TICK);
+  currentAiText += textBuffer.slice(0, CHARS_PER_TICK);
+  textBuffer = textBuffer.slice(CHARS_PER_TICK);
   if (Date.now() - lastRenderTs >= RENDER_MS) {
     renderAiContent();
     scrollToBottom();
@@ -648,25 +656,26 @@ function decorateCodeBlocks(container, skipLastBlock) {
     if (nextElement && nextElement.classList.contains('code-copy-btn')) {
       continue;
     }
+
     var copyButton = document.createElement('button');
     copyButton.className = 'code-copy-btn';
     copyButton.type = 'button';
     copyButton.setAttribute('aria-label', 'Code kopieren');
-    copyButton.innerHTML = SVG_COPY + '<span>Kopieren</span>';
+    copyButton.innerHTML = COPY_BUTTON_HTML;
     pre.insertAdjacentElement('afterend', copyButton);
   }
 }
 
-function finishResponse(finishedMessageId, elapsedSeconds, waitTicks) {
+function finishResponse(finishedMessageId, elapsedSeconds, retryCount) {
   if (finishedMessageId !== messageId) {
     return;
   }
 
   var stillTyping = textBuffer.length > 0 || typewriterTimer;
-  if (stillTyping && waitTicks < 200) {
+  if (stillTyping && retryCount < FINISH_MAX_RETRIES) {
     setTimeout(function () {
-      finishResponse(finishedMessageId, elapsedSeconds, waitTicks + 1);
-    }, 50);
+      finishResponse(finishedMessageId, elapsedSeconds, retryCount + 1);
+    }, FINISH_RETRY_MS);
     return;
   }
 
@@ -695,7 +704,7 @@ function flushTypewriter() {
   currentAiText += textBuffer;
   textBuffer = '';
 
-  // auch ohne restpuffer rendern, das throttling kann den letzten stand ausgelassen haben
+  // render even with an empty buffer, the throttle may have skipped the latest state
   if (currentAiText) {
     renderAiContent();
     scrollToBottom();
@@ -716,19 +725,19 @@ function finalizeToolBlock(aiMessage) {
 
 function setInputEnabled(enabled) {
   isProcessing = !enabled;
-  chatInput.disabled = !enabled;
+  chatInputEl.disabled = !enabled;
   if (!enabled) {
-    chatSend.innerHTML = SVG_STOP;
-    chatSend.classList.add('stop-btn');
-    chatSend.disabled = false;
+    chatSendButtonEl.innerHTML = SVG_STOP;
+    chatSendButtonEl.classList.add('stop-btn');
+    chatSendButtonEl.disabled = false;
     return;
   }
 
-  chatSend.innerHTML = SVG_SEND;
-  chatSend.classList.remove('stop-btn');
-  chatSend.disabled = !chatInput.value.trim();
+  chatSendButtonEl.innerHTML = SVG_SEND;
+  chatSendButtonEl.classList.remove('stop-btn');
+  chatSendButtonEl.disabled = !chatInputEl.value.trim();
   if (isChat) {
-    chatInput.focus();
+    chatInputEl.focus();
   }
 }
 
@@ -796,34 +805,38 @@ function burnWindowName(minutes) {
   if (minutes === 300) {
     return '5h';
   }
+
   if (minutes === 10080) {
     return 'Woche';
   }
+
   if (minutes > 0) {
     return Math.round(minutes / 60) + 'h';
   }
+
   return 'Fenster';
 }
 
 function formatBurnReset(seconds) {
   var resetDate = new Date(seconds * 1000);
   var time = resetDate.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
-  if (resetDate.getTime() - Date.now() > 22 * 3600 * 1000) {
+  if (resetDate.getTime() - Date.now() > RESET_WITH_DATE_MS) {
     return resetDate.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' }) + ' ' + time;
   }
+
   return time;
 }
 
-function appendNotice(className, text) {
+function appendNotice(className, text, wrapClass = 'msg-wrap') {
   var wrap = document.createElement('div');
-  wrap.className = 'msg-wrap';
-  var notice = document.createElement('div');
-  notice.className = className;
-  notice.textContent = text;
-  wrap.appendChild(notice);
+  wrap.className = wrapClass;
+  var box = document.createElement('div');
+  box.className = className;
+  box.textContent = text;
+  wrap.appendChild(box);
   messagesEl.appendChild(wrap);
   scrollToBottom();
-  return wrap;
+  return box;
 }
 
 function finalizeActiveResponse() {
@@ -848,22 +861,11 @@ function finalizeActiveResponse() {
   currentAiText = '';
 }
 
-function appendLimitNotice(text) {
-  var wrap = document.createElement('div');
-  wrap.className = 'msg-wrap';
-  var limitBox = document.createElement('div');
-  limitBox.className = 'msg-limit';
-  limitBox.innerHTML = SVG_ALERT + '<span></span>';
-  limitBox.querySelector('span').textContent = text;
-  wrap.appendChild(limitBox);
-  messagesEl.appendChild(wrap);
-  scrollToBottom();
-}
-
 function attemptReconnect() {
   if (reconnectTimer) {
     return;
   }
+
   if (reconnectAttempts >= MAX_RECONNECT_ATTEMPTS) {
     if (isChat) {
       appendNotice('msg-error', 'Die Verbindung wurde unterbrochen. Lade die Seite einfach neu.');
@@ -874,16 +876,16 @@ function attemptReconnect() {
   reconnectAttempts++;
   if (isChat) {
     if (!reconnectNoticeEl) {
-      reconnectNoticeEl = appendNotice('msg-system reconnecting', 'Verbindung wird wiederhergestellt...');
+      reconnectNoticeEl = appendNotice('msg-system reconnecting', RECONNECTING_TEXT).parentNode;
     }
   } else {
-    setSessionStatus('loading', SVG_SPINNER, 'Verbindung wird wiederhergestellt...');
+    setSessionStatus('loading', SVG_SPINNER, RECONNECTING_TEXT);
   }
 
   reconnectTimer = setTimeout(function () {
     reconnectTimer = null;
     connect();
-  }, reconnectAttempts * 1000);
+  }, reconnectAttempts * RECONNECT_BACKOFF_MS);
 }
 
 function scrollToBottom(force) {
@@ -899,12 +901,12 @@ function scrollToBottom(force) {
 }
 
 function updateScrollButton() {
-  scrollButton.classList.toggle('hidden', !userScrolledUp || !isChat);
+  scrollButtonEl.classList.toggle('hidden', !userScrolledUp || !isChat);
 }
 
 function autoResize(textarea) {
   textarea.style.height = 'auto';
-  textarea.style.height = Math.min(textarea.scrollHeight, 200) + 'px';
+  textarea.style.height = Math.min(textarea.scrollHeight, INPUT_MAX_HEIGHT_PX) + 'px';
 }
 
 function clearLengthHint() {
@@ -914,27 +916,37 @@ function clearLengthHint() {
   }
 }
 
-function sendMessage(text) {
-  var question = text.trim();
-  if (!question || ws.readyState !== WebSocket.OPEN || !sessionReady) {
+function sendOnEnter(event) {
+  if (event.key !== 'Enter' || event.shiftKey) {
     return;
   }
+
+  event.preventDefault();
+  sendMessage(event.currentTarget.value);
+}
+
+function sendMessage(text) {
+  var question = text.trim();
+  if (!question || ws.readyState !== ws.OPEN || !sessionReady) {
+    return;
+  }
+
   if (question.length > MAX_MESSAGE_LENGTH) {
     showLengthHint(question.length);
     return;
   }
-  clearLengthHint();
 
+  clearLengthHint();
   if (!isChat) {
     switchToChat();
   }
   lockVaultSelector();
-  appendUserMessage(question);
+  appendNotice('msg-bubble', question, 'msg-wrap msg-user');
 
-  var mode = chatSpeed.dataset.mode;
+  var mode = chatSpeedButtonEl.dataset.mode;
   responseStartTs = Date.now();
-  logClient('frage senden (mode=' + mode + '): ' + question.slice(0, 80));
-  ws.send(JSON.stringify({ type: 'message', content: question, mode: mode }));
+  logClient('frage senden (mode=' + mode + '): ' + question.slice(0, LOG_QUESTION_MAX));
+  ws.send(JSON.stringify({ type: 'message', content: question, mode }));
 
   messageId++;
   currentAiMsg = appendAiMessage();
@@ -944,12 +956,12 @@ function sendMessage(text) {
   scrollToBottom();
 
   setInputEnabled(false);
-  chatInput.value = '';
-  autoResize(chatInput);
+  chatInputEl.value = '';
+  autoResize(chatInputEl);
 }
 
 function showLengthHint(length) {
-  var input = isChat ? chatInput : landingInput;
+  var input = isChat ? chatInputEl : landingInputEl;
   var inputBox = input.closest('.input-box');
   var hint = inputBox.querySelector('.length-hint');
   if (!hint) {
@@ -964,10 +976,10 @@ function switchToChat() {
   isChat = true;
   document.body.classList.remove('landing');
   document.body.classList.add('chat');
-  chatSpeed.dataset.mode = landingSpeed.dataset.mode;
-  updateSpeedDisplay(chatSpeed);
+  chatSpeedButtonEl.dataset.mode = landingSpeedButtonEl.dataset.mode;
+  updateSpeedDisplay(chatSpeedButtonEl);
   if (vaults.length >= 2) {
-    chatInput.placeholder = buildInputPlaceholder();
+    chatInputEl.placeholder = buildInputPlaceholder();
   }
 }
 
@@ -989,17 +1001,6 @@ function lockVaultSelector() {
   }
 }
 
-function appendUserMessage(text) {
-  var wrap = document.createElement('div');
-  wrap.className = 'msg-wrap msg-user';
-  var bubble = document.createElement('div');
-  bubble.className = 'msg-bubble';
-  bubble.textContent = text;
-  wrap.appendChild(bubble);
-  messagesEl.appendChild(wrap);
-  scrollToBottom();
-}
-
 function cancelRequest() {
   cancelled = true;
   messageId++;
@@ -1010,7 +1011,8 @@ function cancelRequest() {
   connect();
 }
 
-function toggleSpeed(speedButton) {
+function toggleSpeed(event) {
+  var speedButton = event.currentTarget;
   if (speedButton.dataset.mode === 'fast') {
     speedButton.dataset.mode = 'thorough';
   } else {
@@ -1021,39 +1023,39 @@ function toggleSpeed(speedButton) {
 
 function toggleTheme() {
   var theme = 'light';
-  var highlightStylesheet = 'https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css';
+  var highlightStylesheet = HLJS_LIGHT_THEME_URL;
   if (document.documentElement.getAttribute('data-theme') === 'light') {
     theme = 'dark';
-    highlightStylesheet = 'https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css';
+    highlightStylesheet = HLJS_DARK_THEME_URL;
   }
 
   document.documentElement.setAttribute('data-theme', theme);
   localStorage.setItem('theme', theme);
-  hljsTheme.href = highlightStylesheet;
+  hljsThemeEl.href = highlightStylesheet;
   updateThemeButtons();
 }
 
 function openReportOverlay() {
-  reportText.value = '';
-  reportSend.disabled = true;
+  reportTextEl.value = '';
+  reportSendButtonEl.disabled = true;
   reportPending = false;
   clearReportError();
-  reportOverlay.classList.remove('hidden');
-  reportText.focus();
+  reportOverlayEl.classList.remove('hidden');
+  reportTextEl.focus();
 }
 
 function closeReportOverlay() {
   reportPending = false;
-  reportOverlay.classList.add('hidden');
+  reportOverlayEl.classList.add('hidden');
 }
 
 function submitReport() {
-  var description = reportText.value.trim();
-  if (!description || ws.readyState !== WebSocket.OPEN) {
+  var description = reportTextEl.value.trim();
+  if (!description || ws.readyState !== ws.OPEN) {
     return;
   }
-  clearReportError();
 
+  clearReportError();
   var chatContext = [];
   var messageWraps = messagesEl.querySelectorAll('.msg-wrap');
   for (var wrapIndex = 0; wrapIndex < messageWraps.length; wrapIndex++) {
@@ -1062,24 +1064,24 @@ function submitReport() {
     if (userBubble) {
       chatContext.push({ role: 'user', text: userBubble.textContent });
     } else if (aiContent) {
-      chatContext.push({ role: 'assistant', text: aiContent.textContent.substring(0, 500) });
+      chatContext.push({ role: 'assistant', text: aiContent.textContent.slice(0, REPORT_CONTEXT_TEXT_MAX) });
     }
   }
 
   reportPending = true;
   ws.send(JSON.stringify({
     type: 'report',
-    description: description,
-    chatContext: chatContext.slice(-10),
-    clientLog: clientLog,
+    description,
+    chatContext: chatContext.slice(-REPORT_CONTEXT_ITEMS),
+    clientLog,
   }));
-  reportSend.disabled = true;
+  reportSendButtonEl.disabled = true;
 }
 
 function clearReportError() {
-  reportError.textContent = '';
-  reportError.classList.add('hidden');
-  reportError.classList.remove('success');
+  reportErrorEl.textContent = '';
+  reportErrorEl.classList.add('hidden');
+  reportErrorEl.classList.remove('success');
 }
 
 function copyCodeBlock(event) {
@@ -1093,6 +1095,7 @@ function copyCodeBlock(event) {
     showCopyResult(copyButton, fallbackCopy(code));
     return;
   }
+
   navigator.clipboard.writeText(code).then(function () {
     showCopyResult(copyButton, true);
   }, function () {
@@ -1112,11 +1115,11 @@ function showCopyResult(copyButton, copied) {
 
   setTimeout(function () {
     copyButton.classList.remove('copied', 'failed');
-    copyButton.innerHTML = SVG_COPY + '<span>Kopieren</span>';
-  }, 1500);
+    copyButton.innerHTML = COPY_BUTTON_HTML;
+  }, COPY_FEEDBACK_MS);
 }
 
-// navigator.clipboard fehlt ohne secure context, etwa bei http über eine ip
+// navigator.clipboard is missing outside a secure context, such as http on an ip address
 function fallbackCopy(text) {
   try {
     var textarea = document.createElement('textarea');
@@ -1131,4 +1134,8 @@ function fallbackCopy(text) {
   } catch {
     return false;
   }
+}
+
+function distanceFromBottom() {
+  return messagesEl.scrollHeight - messagesEl.scrollTop - messagesEl.clientHeight;
 }
