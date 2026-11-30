@@ -144,30 +144,50 @@ function createServer(options) {
         var message = JSON.parse(chunk.toString());
         fixture.requests.push(message.method);
         callback();
-        if (options.stall || message.method === 'initialized') return;
+        if (options.stall || message.method === 'initialized') {
+          return;
+        }
+
         var response = { id: message.id, result: {} };
         if (message.method === 'account/read') {
           response.result = { account: { type: 'chatgpt' }, requiresOpenaiAuth: true };
-          if (Object.hasOwn(options, 'account')) response.result.account = options.account;
-          if (Object.hasOwn(options, 'requiresOpenaiAuth')) response.result.requiresOpenaiAuth = options.requiresOpenaiAuth;
+          if (Object.hasOwn(options, 'account')) {
+            response.result.account = options.account;
+          }
+          if (Object.hasOwn(options, 'requiresOpenaiAuth')) {
+            response.result.requiresOpenaiAuth = options.requiresOpenaiAuth;
+          }
         }
         if (message.method === 'model/list') {
           fixture.modelParams.push(message.params);
           response.result = { data: options.models, nextCursor: null };
-          if (options.pages) response.result = options.pages[fixture.modelParams.length - 1];
-          if (options.error) response = { id: message.id, error: options.error };
+          if (options.pages) {
+            response.result = options.pages[fixture.modelParams.length - 1];
+          }
+          if (options.error) {
+            response = { id: message.id, error: options.error };
+          }
         }
-        setImmediate(function () { child.stdout.write(JSON.stringify(response) + '\n'); });
+        setImmediate(function () {
+          child.stdout.write(JSON.stringify(response) + '\n');
+        });
       },
       final: function (callback) {
         fixture.closed = true;
         callback();
-        if (options.keepAlive) return;
-        setImmediate(function () { child.stdout.end(); child.emit('close', 0); });
+        if (options.keepAlive) {
+          return;
+        }
+        setImmediate(function () {
+          child.stdout.end();
+          child.emit('close', 0);
+        });
       }
     });
     child.kill = function () {
-      if (options.keepAlive) return;
+      if (options.keepAlive) {
+        return;
+      }
       fixture.closed = true;
       child.emit('close', null);
     };
