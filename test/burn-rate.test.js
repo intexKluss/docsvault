@@ -8,112 +8,93 @@ import { readBurnRate } from '../src/codex-usage.js';
 import { createServer } from '../src/server.js';
 import { createTempVaultsRoot } from './helpers/temp-vault.js';
 
-// schreibt einen fake-rollout wie ihn `codex exec` ablegt (token_count mit
-// rate_limits unter payload), damit die tests nicht von echten ~/.codex-daten
-// abhängen.
-function writeRollout(home, rateLimits) {
-  const dir = join(home, 'sessions', '2026', '06', '25');
-  mkdirSync(dir, { recursive: true });
-  const line = JSON.stringify({
-    timestamp: '2026-06-25T10:00:00.000Z',
-    type: 'event_msg',
-    payload: { type: 'token_count', info: null, rate_limits: rateLimits },
-  });
-  writeFileSync(join(dir, 'rollout-2026-06-25T10-00-00-test.jsonl'), line + '\n');
-}
-
-const RL = {
+var RATE_LIMITS = {
   limit_id: 'codex',
   primary: { used_percent: 28, window_minutes: 300, resets_at: 1782416513 },
   secondary: { used_percent: 5, window_minutes: 10080, resets_at: 1783003313 },
   plan_type: 'team',
 };
 
-describe('codex-usage readBurnRate', () => {
-  let home;
+describe('codex-usage readBurnRate', function () {
+  var home;
 
-  before(() => {
+  before(function () {
     home = mkdtempSync(join(tmpdir(), 'codex-home-'));
     process.env.CODEX_HOME = home;
-    writeRollout(home, RL);
+    writeRollout(home, RATE_LIMITS);
   });
 
-  after(() => {
+  after(function () {
     delete process.env.CODEX_HOME;
     rmSync(home, { recursive: true, force: true });
   });
 
-  it('liest primary + secondary aus dem rollout', async () => {
-    const r = await readBurnRate({ force: true });
-    assert.ok(r, 'burn-rate sollte daten liefern');
-    assert.equal(r.primary.usedPercent, 28);
-    assert.equal(r.primary.remainingPercent, 72);
-    assert.equal(r.primary.windowMinutes, 300);
-    assert.equal(r.secondary.remainingPercent, 95);
-    assert.equal(r.planType, 'team');
+  it('liest primary + secondary aus dem rollout', async function () {
+    var burnRate = await readBurnRate({ force: true });
+
+    assert.ok(burnRate, 'burn-rate sollte daten liefern');
+    assert.equal(burnRate.primary.usedPercent, 28);
+    assert.equal(burnRate.primary.remainingPercent, 72);
+    assert.equal(burnRate.primary.windowMinutes, 300);
+    assert.equal(burnRate.secondary.remainingPercent, 95);
+    assert.equal(burnRate.planType, 'team');
   });
 
-  it('binding = das fenster mit dem wenigsten rest', async () => {
-    const r = await readBurnRate({ force: true });
-    // primary 72% rest < secondary 95% rest -> primary bindet
-    assert.equal(r.binding.remainingPercent, 72);
-    assert.equal(r.binding.windowMinutes, 300);
+  it('binding = das fenster mit dem wenigsten rest', async function () {
+    var burnRate = await readBurnRate({ force: true });
+
+    assert.equal(burnRate.binding.remainingPercent, 72);
+    assert.equal(burnRate.binding.windowMinutes, 300);
   });
 
-  it('liefert null wenn kein rollout da ist', async () => {
-    const empty = mkdtempSync(join(tmpdir(), 'codex-empty-'));
-    process.env.CODEX_HOME = empty;
+  it('liefert null wenn kein rollout da ist', async function () {
+    var emptyHome = mkdtempSync(join(tmpdir(), 'codex-empty-'));
+    process.env.CODEX_HOME = emptyHome;
     try {
-      const r = await readBurnRate({ force: true });
-      assert.equal(r, null);
+      var burnRate = await readBurnRate({ force: true });
+      assert.equal(burnRate, null);
     } finally {
       process.env.CODEX_HOME = home;
-      rmSync(empty, { recursive: true, force: true });
+      rmSync(emptyHome, { recursive: true, force: true });
     }
   });
 
-  // robustheit: die NEUESTE rollout-datei (frische session, warm-up noch nicht
-  // durch) hat noch keine rate_limits -> es muss auf die nächstältere mit quote
-  // zurückgefallen werden (quote ist account-global).
-  it('fällt auf die nächstältere datei zurück wenn die neueste keine quote hat', async () => {
-    const h = mkdtempSync(join(tmpdir(), 'codex-fallback-'));
-    const dir = join(h, 'sessions', '2026', '06', '25');
-    mkdirSync(dir, { recursive: true });
+  it('fällt auf die nächstältere datei zurück wenn die neueste keine quote hat', async function () {
+    var fallbackHome = mkdtempSync(join(tmpdir(), 'codex-fallback-'));
+    var dayDir = join(fallbackHome, 'sessions', '2026', '06', '25');
+    mkdirSync(dayDir, { recursive: true });
 
-    const withRl = join(dir, 'rollout-2026-06-25T09-00-00-old.jsonl');
-    writeFileSync(withRl, JSON.stringify({
+    var olderRollout = join(dayDir, 'rollout-2026-06-25T09-00-00-old.jsonl');
+    writeFileSync(olderRollout, JSON.stringify({
       type: 'event_msg',
-      payload: { type: 'token_count', info: null, rate_limits: RL },
+      payload: { type: 'token_count', info: null, rate_limits: RATE_LIMITS },
     }) + '\n');
+    var freshRollout = join(dayDir, 'rollout-2026-06-25T11-00-00-fresh.jsonl');
+    writeFileSync(freshRollout, JSON.stringify({ type: 'session_meta', payload: { id: 'x' } }) + '\n');
+    utimesSync(olderRollout, new Date(1000000), new Date(1000000));
+    utimesSync(freshRollout, new Date(2000000), new Date(2000000));
 
-    // frischer rollout ohne token_count/rate_limits (nur session_meta)
-    const noRl = join(dir, 'rollout-2026-06-25T11-00-00-fresh.jsonl');
-    writeFileSync(noRl, JSON.stringify({ type: 'session_meta', payload: { id: 'x' } }) + '\n');
-
-    // der frische muss die neuere mtime haben
-    utimesSync(withRl, new Date(1000000), new Date(1000000));
-    utimesSync(noRl, new Date(2000000), new Date(2000000));
-
-    process.env.CODEX_HOME = h;
+    process.env.CODEX_HOME = fallbackHome;
     try {
-      const r = await readBurnRate({ force: true });
-      assert.ok(r, 'fallback sollte die quote aus der älteren datei liefern');
-      assert.equal(r.binding.remainingPercent, 72);
+      var burnRate = await readBurnRate({ force: true });
+      assert.ok(burnRate, 'fallback sollte die quote aus der älteren datei liefern');
+      assert.equal(burnRate.binding.remainingPercent, 72);
     } finally {
       process.env.CODEX_HOME = home;
-      rmSync(h, { recursive: true, force: true });
+      rmSync(fallbackHome, { recursive: true, force: true });
     }
   });
 });
 
-// integration: der server pusht das burn_rate-event über die ws-verbindung,
-// sobald die session bereit ist (codex-bridge).
-describe('Server burn_rate push', () => {
-  let server, port, home, vaults;
+describe('Server burn_rate push', function () {
+  var server;
+  var port;
+  var home;
+  var vaults;
 
-  before(async () => {
+  before(async function () {
     home = mkdtempSync(join(tmpdir(), 'codex-home-srv-'));
-    writeRollout(home, RL);
+    writeRollout(home, RATE_LIMITS);
     vaults = createTempVaultsRoot({
       otris: {
         meta: { name: 'otris', description: 'Test', toolPrefix: 'otris' },
@@ -124,12 +105,13 @@ describe('Server burn_rate push', () => {
     delete process.env.BRIDGE;
     process.env.ALLOW_NO_ORIGIN = 'true';
     process.env.VAULTS_ROOT = vaults.root;
-    const result = await createServer({ port: 0, bridge: fakeBridge() });
+
+    var result = await createServer({ port: 0, bridge: createFakeBridge() });
     server = result.server;
     port = result.port;
   });
 
-  after(() => {
+  after(function () {
     delete process.env.CODEX_HOME;
     delete process.env.BRIDGE;
     delete process.env.ALLOW_NO_ORIGIN;
@@ -137,38 +119,70 @@ describe('Server burn_rate push', () => {
     vaults.cleanup();
     rmSync(home, { recursive: true, force: true });
     server.close();
-    setTimeout(() => process.exit(0), 500);
+    setTimeout(function () {
+      process.exit(0);
+    }, 500);
   });
 
-  // single-vault -> auto-warmup -> session_ready -> burn_rate
-  function fakeBridge() {
-    return {
-      async createSession(toolPrefix) {
-        let ready = false;
-        return {
-          toolPrefix,
-          get ready() { return ready; },
-          get destroyed() { return false; },
-          async warmUp() { ready = true; },
-          async *send() { yield { type: 'chunk', content: 'ok' }; yield { type: 'done' }; },
-          async destroy() {},
-        };
-      },
-    };
-  }
-
-  it('sendet ein burn_rate-event nach session_ready', async () => {
-    const ws = new WebSocket(`ws://127.0.0.1:${port}`);
-    const burn = await new Promise((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error('kein burn_rate event empfangen')), 4000);
-      ws.on('message', (data) => {
-        const msg = JSON.parse(data.toString());
-        if (msg.type === 'burn_rate') { clearTimeout(timer); resolve(msg); }
+  it('sendet ein burn_rate-event nach session_ready', async function () {
+    var ws = new WebSocket(`ws://127.0.0.1:${port}`);
+    var burnRate = await new Promise(function (resolve, reject) {
+      var timer = setTimeout(function () {
+        reject(new Error('kein burn_rate event empfangen'));
+      }, 4000);
+      ws.on('message', function (data) {
+        var msg = JSON.parse(data.toString());
+        if (msg.type === 'burn_rate') {
+          clearTimeout(timer);
+          resolve(msg);
+        }
       });
       ws.on('error', reject);
     });
     ws.close();
-    assert.equal(burn.binding.remainingPercent, 72);
-    assert.equal(burn.planType, 'team');
+
+    assert.equal(burnRate.binding.remainingPercent, 72);
+    assert.equal(burnRate.planType, 'team');
   });
 });
+
+function writeRollout(home, rateLimits) {
+  var dayDir = join(home, 'sessions', '2026', '06', '25');
+  mkdirSync(dayDir, { recursive: true });
+  var line = JSON.stringify({
+    timestamp: '2026-06-25T10:00:00.000Z',
+    type: 'event_msg',
+    payload: { type: 'token_count', info: null, rate_limits: rateLimits },
+  });
+  writeFileSync(join(dayDir, 'rollout-2026-06-25T10-00-00-test.jsonl'), line + '\n');
+}
+
+function createFakeBridge() {
+  return {
+    async createSession(toolPrefix) {
+      var ready = false;
+      return {
+        toolPrefix,
+
+        get ready() {
+          return ready;
+        },
+
+        get destroyed() {
+          return false;
+        },
+
+        async warmUp() {
+          ready = true;
+        },
+
+        async *send() {
+          yield { type: 'chunk', content: 'ok' };
+          yield { type: 'done' };
+        },
+
+        async destroy() {},
+      };
+    },
+  };
+}
