@@ -20,7 +20,9 @@ it('indexes Markdown files in stable path order', async () => {
   var originalReaddirSync = fs.readdirSync;
   fs.readdirSync = function (directory, options) {
     var entries = originalReaddirSync(directory, options);
-    if (basename(directory) === 'stable') entries.reverse();
+    if (basename(directory) === 'stable') {
+      entries.reverse();
+    }
     return entries;
   };
   syncBuiltinESMExports();
@@ -36,8 +38,9 @@ it('indexes Markdown files in stable path order', async () => {
   var files = [];
   var segments = Array.from(index.segments.values());
   for (var segmentIndex = 0; segmentIndex < segments.length; segmentIndex++) {
-    if (files.includes(segments[segmentIndex].file)) continue;
-    files.push(segments[segmentIndex].file);
+    if (!files.includes(segments[segmentIndex].file)) {
+      files.push(segments[segmentIndex].file);
+    }
   }
   assert.deepEqual(files, ['stable/alpha', 'stable/zeta']);
 });
