@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
-import { join } from 'node:path';
+import fs from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
+import { join, resolve } from 'node:path';
 import { describe, it, after } from 'node:test';
 import { handleList } from '../src/tools/list.js';
 import { handleRead } from '../src/tools/read.js';
@@ -682,6 +684,33 @@ describe('Vault', function () {
 
     it('does not heal a path without a page name', function () {
       assert.equal(readDoc(VAULT_PATH, '/'), null);
+    });
+
+    it('answers not found instead of a server error when the title index cannot be built', function (testContext) {
+      var brokenVault = createTempVaultsRoot({ docs: { files: { 'api/Page.md': '# Page', 'api/Gone.md': '# Gone' } } });
+      testContext.after(brokenVault.cleanup);
+      var vaultPath = join(brokenVault.root, 'docs');
+      var gonePath = join(vaultPath, 'api', 'Gone.md');
+      var warnings = testContext.mock.method(console, 'warn', function () {});
+
+      var originalReadFileSync = fs.readFileSync;
+      fs.readFileSync = function (filePath, options) {
+        if (resolve(String(filePath)) === resolve(gonePath)) {
+          throw new Error(`ENOENT: no such file or directory, open '${filePath}'`);
+        }
+
+        return originalReadFileSync(filePath, options);
+      };
+      syncBuiltinESMExports();
+      try {
+        var result = handleRead(vaultPath, { path: 'wrong/Page' });
+      } finally {
+        fs.readFileSync = originalReadFileSync;
+        syncBuiltinESMExports();
+      }
+
+      assert.deepEqual(result, { error: 'Document not found: wrong/Page' });
+      assert.match(warnings.mock.calls[0].arguments[0], /title index unavailable/);
     });
 
     it('does not open pages inside skipped folders but keeps underscore page names', function (testContext) {

@@ -364,7 +364,13 @@ function healDocPath(vaultPath, docPath) {
     return null;
   }
 
-  var titleIndex = getCachedTitleIndex(vaultPath);
+  try {
+    var titleIndex = getCachedTitleIndex(vaultPath);
+  } catch (error) {
+    console.warn(`[read] title index unavailable: ${error.message}`);
+    return null;
+  }
+
   var matches = [];
   for (var entryIndex = 0; entryIndex < titleIndex.length; entryIndex++) {
     var entry = titleIndex[entryIndex];
