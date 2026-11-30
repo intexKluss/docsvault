@@ -26,7 +26,9 @@ test('uses the selected model and shares one check across concurrent sessions', 
     assert.equal(options.sandboxMode, 'read-only');
     assert.equal(options.webSearchEnabled, false);
   }
-  for (var session of sessions) await session.destroy();
+  for (var session of sessions) {
+    await session.destroy();
+  }
 });
 
 test('retries the model check after login or connection failure', async function (t) {
@@ -57,7 +59,10 @@ test('repeats the vault research rules for every user question', async function 
       async runStreamed(prompt) {
         prompts.push(prompt);
         return {
-          events: createAnswerEvents()
+          events: createEvents([
+            { type: 'item.completed', item: { type: 'agent_message', text: 'Antwort' } },
+            { type: 'turn.completed' }
+          ])
         };
       }
     };
@@ -94,8 +99,11 @@ test('points codex at the own /mcp endpoint as a required server', async functio
   };
   var previousToken = process.env.API_TOKEN;
   t.after(function () {
-    if (previousToken === undefined) delete process.env.API_TOKEN;
-    else process.env.API_TOKEN = previousToken;
+    if (previousToken === undefined) {
+      delete process.env.API_TOKEN;
+    } else {
+      process.env.API_TOKEN = previousToken;
+    }
   });
 
   delete process.env.API_TOKEN;
@@ -129,8 +137,11 @@ test('keeps loopback calls of codex away from an http proxy', async function (t)
   });
   var previousNoProxy = process.env.NO_PROXY;
   t.after(function () {
-    if (previousNoProxy === undefined) delete process.env.NO_PROXY;
-    else process.env.NO_PROXY = previousNoProxy;
+    if (previousNoProxy === undefined) {
+      delete process.env.NO_PROXY;
+    } else {
+      process.env.NO_PROXY = previousNoProxy;
+    }
   });
 
   process.env.NO_PROXY = 'intern.example';
@@ -215,9 +226,4 @@ async function* createEvents(events) {
   for (var eventIndex = 0; eventIndex < events.length; eventIndex++) {
     yield events[eventIndex];
   }
-}
-
-async function* createAnswerEvents() {
-  yield { type: 'item.completed', item: { type: 'agent_message', text: 'Antwort' } };
-  yield { type: 'turn.completed' };
 }
