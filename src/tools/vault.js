@@ -57,6 +57,7 @@ export function readDoc(vaultPath, docPath, maxLength, options = {}) {
   var tokenBudget = clampInt(options.maxTokens, MIN_TOKEN_BUDGET, MAX_TOKEN_BUDGET, maxLength / CHARS_PER_TOKEN);
   maxLength = Math.min(maxLength, tokenBudget * CHARS_PER_TOKEN);
 
+  docPath = docPath.split('#')[0].replace(/\.md$/i, '');
   var resolvedPath = docPath;
   var filePath = join(vaultPath, docPath + '.md');
   if (isInSkippedFolder(docPath) || !isInsideDirectory(vaultPath, filePath) || !existsSync(filePath)) {

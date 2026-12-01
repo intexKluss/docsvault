@@ -196,6 +196,15 @@ describe('Vault', function () {
       assert.equal(doc.title, 'DocFile');
     });
 
+    it('accepts a markdown link target with extension and anchor', function () {
+      var linkTargets = ['guides/Sections.md', 'guides/Sections.MD', 'guides/Sections.md#alpha', 'Sections.md'];
+      for (var targetIndex = 0; targetIndex < linkTargets.length; targetIndex++) {
+        var doc = readDoc(VAULT_PATH, linkTargets[targetIndex]);
+        assert.ok(doc, linkTargets[targetIndex]);
+        assert.equal(doc.path, 'guides/Sections', linkTargets[targetIndex]);
+      }
+    });
+
     it('clamps maxLength defensively', function () {
       var doc = readDoc(VAULT_PATH, 'guides/Sections', 0);
       assert.ok(doc);
