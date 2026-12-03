@@ -10,6 +10,7 @@ var TOKEN_SPLIT = /[^\p{L}\p{N}_$]+/u;
 var FRONTMATTER_FIELD = /^(\w+)\s*:\s*"?(.+?)"?\s*$/;
 var MIN_PDF_PAGE_CHARS = 50;
 var PRINT_COPY_SHARE = 0.5;
+var PHRASE_WORDS = 6;
 
 export function foldText(text) {
   return String(text)
@@ -74,8 +75,12 @@ export function buildSearchIndex(vaultPath) {
       var markdownSection = markdownSections[markdownIndex];
       markdownSection.locator = `L${markdownSection.startLine}`;
       var sectionWords = tokenize(foldText(`${markdownSection.heading}\n${markdownSection.body}`.replace(/\]\([^)]*\)/g, ']')));
-      for (var sectionWordIndex = 5; sectionWordIndex < sectionWords.length; sectionWordIndex++) {
-        markdownPhrases.add(`${sectionWords[sectionWordIndex - 5]} ${sectionWords[sectionWordIndex - 4]} ${sectionWords[sectionWordIndex - 3]} ${sectionWords[sectionWordIndex - 2]} ${sectionWords[sectionWordIndex - 1]} ${sectionWords[sectionWordIndex]}`);
+      for (var sectionWordIndex = PHRASE_WORDS - 1; sectionWordIndex < sectionWords.length; sectionWordIndex++) {
+        var sectionPhrase = sectionWords[sectionWordIndex];
+        for (var sectionBack = 1; sectionBack < PHRASE_WORDS; sectionBack++) {
+          sectionPhrase = `${sectionWords[sectionWordIndex - sectionBack]} ${sectionPhrase}`;
+        }
+        markdownPhrases.add(sectionPhrase);
       }
     }
     sources.push({
@@ -99,12 +104,16 @@ export function buildSearchIndex(vaultPath) {
     }
     var pdfWords = tokenize(foldText(pdfText));
     var copiedPhrases = 0;
-    for (var pdfWordIndex = 5; pdfWordIndex < pdfWords.length; pdfWordIndex++) {
-      if (markdownPhrases.has(`${pdfWords[pdfWordIndex - 5]} ${pdfWords[pdfWordIndex - 4]} ${pdfWords[pdfWordIndex - 3]} ${pdfWords[pdfWordIndex - 2]} ${pdfWords[pdfWordIndex - 1]} ${pdfWords[pdfWordIndex]}`)) {
+    for (var pdfWordIndex = PHRASE_WORDS - 1; pdfWordIndex < pdfWords.length; pdfWordIndex++) {
+      var pdfPhrase = pdfWords[pdfWordIndex];
+      for (var pdfBack = 1; pdfBack < PHRASE_WORDS; pdfBack++) {
+        pdfPhrase = `${pdfWords[pdfWordIndex - pdfBack]} ${pdfPhrase}`;
+      }
+      if (markdownPhrases.has(pdfPhrase)) {
         copiedPhrases++;
       }
     }
-    if (pdfWords.length > 5 && copiedPhrases >= (pdfWords.length - 5) * PRINT_COPY_SHARE) {
+    if (pdfWords.length >= PHRASE_WORDS && copiedPhrases >= (pdfWords.length - PHRASE_WORDS + 1) * PRINT_COPY_SHARE) {
       continue;
     }
 
