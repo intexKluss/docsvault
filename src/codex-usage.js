@@ -30,7 +30,6 @@ async function refreshBurnRate() {
     return burnRate;
   } catch (err) {
     console.error(`[codex-usage] burn-rate read error: ${err.message}`);
-    // keep the last known value so the display does not flicker
     return cache.value;
   } finally {
     inFlight = null;
@@ -38,7 +37,6 @@ async function refreshBurnRate() {
 }
 
 async function computeBurnRate() {
-  // codex exec writes the account-wide rate_limits only to its rollout files, the sdk stream does not carry them
   var rolloutFiles = await newestRolloutFiles();
   var rateLimits = null;
   for (var fileIndex = 0; fileIndex < rolloutFiles.length; fileIndex++) {
@@ -78,7 +76,6 @@ async function computeBurnRate() {
 async function newestRolloutFiles() {
   var sessionsDir = join(process.env.CODEX_HOME || join(homedir(), '.codex'), 'sessions');
   var dayDirs = await collectDayDirs(sessionsDir);
-  // YYYY/MM/DD is zero padded, so lexical order is chronological
   dayDirs.sort();
   var newestDayDirs = dayDirs.slice(-MAX_DAY_DIRS);
 
@@ -150,7 +147,6 @@ async function listSubdirectories(parentDir) {
 async function lastRateLimits(path) {
   var fileHandle = await open(path, 'r');
   try {
-    // rollouts of long sessions grow large, the quota is written near the end after every turn
     var { size } = await fileHandle.stat();
     var length = Math.min(size, MAX_TAIL_BYTES);
     var buffer = Buffer.alloc(length);
@@ -166,7 +162,6 @@ async function lastRateLimits(path) {
       try {
         var entry = JSON.parse(line);
       } catch {
-        // the first line can be cut off at the start of the read chunk
         continue;
       }
 

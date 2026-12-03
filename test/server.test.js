@@ -38,7 +38,6 @@ describe('Server', function () {
 
   after(function () {
     testServer.close();
-    // the warm-up of the real bridge keeps the event loop alive
     setTimeout(function () {
       process.exit(0);
     }, 500);
@@ -118,7 +117,6 @@ describe('Server', function () {
       ws.close();
     });
 
-    // a page opened through an ip or domain outside ALLOWED_ORIGINS still has to pass as same origin
     it('accepts same-origin connections for arbitrary hosts', async function () {
       var ws = new WebSocket(`ws://127.0.0.1:${testServer.port}`, {
         headers: { Host: `testserver.intern:${testServer.port}` },
@@ -166,7 +164,6 @@ describe('Server', function () {
     });
   });
 
-  // two vaults so no auto warm-up runs and select_vault is needed
   describe('WebSocket select_vault + ordering', function () {
     var selectServer;
 
@@ -187,7 +184,6 @@ describe('Server', function () {
       return ws;
     }
 
-    // has to run before the spam test while the per ip rate limit still has budget
     it('does not lock the vault selector after a rejected first message', async function () {
       var ws = await connect();
       var errorWait = waitForType(ws, ['error']);
@@ -205,7 +201,6 @@ describe('Server', function () {
 
     it('rate-limits select_vault spam', async function () {
       var ws = await connect();
-      // alternate va and vb so the duplicate drop does not apply
       var throttled = false;
       for (var attempt = 0; attempt < 6; attempt++) {
         var toolPrefix = 'vb';
@@ -328,7 +323,6 @@ describe('Server', function () {
   });
 });
 
-// throws a plain string to cover handlers that fail without an Error
 function bridgeWithFailingReadyCheck() {
   return {
     async createSession(toolPrefix) {

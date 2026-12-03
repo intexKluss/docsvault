@@ -65,7 +65,6 @@ export class CodexBridge {
     }).startThread({
       model: selection.model,
       modelReasoningEffort: selection.reasoningEffort,
-      // reasoning effort 'minimal' fails while web_search is enabled
       webSearchEnabled: false,
       webSearchMode: 'disabled',
       workingDirectory: MCP_CWD,

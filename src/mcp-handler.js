@@ -10,7 +10,6 @@ import { handleSearch } from './tools/search.js';
 import { DEFAULT_READ_LENGTH, DEFAULT_MAX_RESULTS, MAX_READ_LENGTH, MAX_RESULTS } from './tools/vault.js';
 
 var MAX_SSE_SESSIONS = readIntEnv('MAX_SSE_SESSIONS', 100);
-// without readOnlyHint the codex cli moves calls from a read-only sandbox into an approval flow and cancels them headless
 var READONLY_TOOL = { readOnlyHint: true, openWorldHint: false };
 var BASE_INSTRUCTIONS = `Read-only documentation. Every vault has its own tool prefix.
 <prefix>_overview lists the sections, <prefix>_search finds sections, <prefix>_read opens one.

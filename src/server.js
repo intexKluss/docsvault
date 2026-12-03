@@ -93,7 +93,6 @@ export async function createServer(options = {}) {
     next();
   });
 
-  // the docker HEALTHCHECK sends no token
   app.use(['/api', '/sse', '/messages', '/mcp'], function (req, res, next) {
     if (req.originalUrl.split('?')[0] === '/api/health') {
       return next();
@@ -139,7 +138,6 @@ export async function createServer(options = {}) {
     }
   }, HEARTBEAT_INTERVAL_MS);
 
-  // the quota can also drop through other sessions
   var burnRateInterval = setInterval(async function () {
     try {
       var burnRate = await readBurnRate();
@@ -257,7 +255,6 @@ function isAllowedWsClient(req, port) {
     return false;
   }
 
-  // the frontend connects to location.host, so same origin has to pass behind any ip or domain
   var requestHost = (req.headers.host || '').toLowerCase();
   if (requestHost && originHost === requestHost) {
     return true;
@@ -378,7 +375,6 @@ async function handleMessage(ws, manager, req, rawMessage, vaultRegistry) {
     return;
   }
 
-  // validate before the rate limit so rejected messages cost no budget
   try {
     if (msg.type === 'message') {
       manager.validateMessage(msg.content);
@@ -410,7 +406,6 @@ async function handleMessage(ws, manager, req, rawMessage, vaultRegistry) {
     return;
   }
 
-  // lock only after all checks, otherwise a rejected first message blocks the vault selector
   ws.messageSent = true;
 
   var mode = 'thorough';
@@ -426,7 +421,6 @@ async function handleMessage(ws, manager, req, rawMessage, vaultRegistry) {
 
       sendJson(ws, event);
     }
-    // the turn just changed the quota
     sendBurnRate(ws, true);
   } catch (err) {
     console.error(`[server] query error: ${err.message}`);
@@ -437,7 +431,6 @@ async function handleMessage(ws, manager, req, rawMessage, vaultRegistry) {
 
 function getClientIp(req) {
   var peerAddress = req.socket.remoteAddress || 'unknown';
-  // x-forwarded-for is trivially spoofable and only counts behind a configured reverse proxy
   if (!process.env.TRUST_PROXY || !req.headers['x-forwarded-for']) {
     return peerAddress;
   }
@@ -454,7 +447,6 @@ function getClientIp(req) {
     return peerAddress;
   }
 
-  // like the express trust proxy hop count: the n rightmost entries are trusted proxies
   var trustedHops = parseInt(process.env.TRUST_PROXY, 10);
   if (trustedHops > 0) {
     return forwardedChain[Math.max(forwardedChain.length - 1 - trustedHops, 0)];
@@ -578,7 +570,6 @@ async function handleSelectVault(ws, manager, msg, vaultRegistry) {
       return;
     }
 
-    // at most one warm-up per connection: cancel the running one and wait for it first
     var previousWarmUp = ws.warmUp.promise;
     await removeSessionSafely(manager, ws.clientId, 'session switch cleanup');
     await previousWarmUp;

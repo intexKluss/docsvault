@@ -4,7 +4,6 @@ export function readIntEnv(name, fallback) {
     return fallback;
   }
 
-  // every caller is a port, size or limit, so zero or less would silently block everything
   var value = Number(rawValue);
   if (Number.isInteger(value) && value >= 1) {
     return value;

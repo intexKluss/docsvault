@@ -26,12 +26,10 @@ function extractToken(req) {
     }
   }
 
-  // EventSource cannot set headers, so ?token= is accepted too
   if (req.query && typeof req.query.token === 'string') {
     return req.query.token;
   }
 
-  // ws upgrade requests have no req.query
   var queryStart = req.url.indexOf('?');
   if (queryStart === -1) {
     return null;
@@ -40,7 +38,6 @@ function extractToken(req) {
   return new URLSearchParams(req.url.slice(queryStart + 1)).get('token');
 }
 
-// equal length hashes keep the comparison from leaking content or length
 function tokensMatch(presentedToken, expectedToken) {
   if (!presentedToken) {
     return false;

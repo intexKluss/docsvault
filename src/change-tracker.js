@@ -59,7 +59,6 @@ export function trackVaultChanges(vault, dataDir) {
   var at = new Date().toISOString();
   var entry = { id: createEntryId(history, at), at, added, removed, changed };
 
-  // history before snapshot: a crash in between records the change twice instead of losing it
   writeJson(getDiffPath(stateDir, entry.id), diffs);
   history.unshift(entry);
   var droppedEntries = history.splice(MAX_ENTRIES);
@@ -80,7 +79,6 @@ export function readChangeHistory(dataDir, toolPrefix) {
   return readHistory(getStateDir(dataDir, toolPrefix));
 }
 
-// only ids that exist in the history are served, so the id never reaches the file system unchecked
 export function readChangeEntry(dataDir, toolPrefix, id) {
   var stateDir = getStateDir(dataDir, toolPrefix);
   var history = readHistory(stateDir);

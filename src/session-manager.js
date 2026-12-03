@@ -31,7 +31,6 @@ export class SessionManager {
       throw new Error('Max sessions reached');
     }
 
-    // the placeholder takes the slot synchronously so parallel calls count against maxSessions
     var abortController = new AbortController();
     var placeholder = { ready: false, destroyed: false, toolPrefix, abortController };
     this.#sessions.set(clientId, placeholder);
