@@ -121,6 +121,13 @@ describe('Vault', function () {
       assert.deepEqual(sections, []);
     });
 
+    it('hides folders without pages', function (testContext) {
+      var emptyVault = createTempVaultsRoot({ docs: { files: { 'api/Page.md': '# Page', 'assets/logo.png': 'png' } } });
+      testContext.after(emptyVault.cleanup);
+
+      assert.deepEqual(getCachedSections(join(emptyVault.root, 'docs')), ['api']);
+    });
+
     it('excludes crawl and node_modules dirs', function () {
       var sections = getCachedSections(VAULT_PATH);
       assert.ok(!sections.includes('crawl'));

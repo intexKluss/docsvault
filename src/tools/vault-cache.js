@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
-import { basename } from 'node:path';
+import { basename, join } from 'node:path';
 import { isSkippedDir, walkMarkdownTree } from '../vault-registry.js';
 import { buildSearchIndex, readFrontmatter, toDocPath } from './search-index.js';
 
@@ -17,7 +17,11 @@ export function getCachedSections(vaultPath) {
     entry.sections = [];
     for (var entryIndex = 0; entryIndex < directoryEntries.length; entryIndex++) {
       var directoryEntry = directoryEntries[entryIndex];
-      if (directoryEntry.isDirectory() && !isSkippedDir(directoryEntry.name)) {
+      if (!directoryEntry.isDirectory() || isSkippedDir(directoryEntry.name)) {
+        continue;
+      }
+
+      if (walkMarkdownTree(join(vaultPath, directoryEntry.name)).files.length > 0) {
         entry.sections.push(directoryEntry.name);
       }
     }
