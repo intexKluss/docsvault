@@ -1,7 +1,6 @@
 :root {
   --added-bg: rgba(76, 175, 80, 0.13);
   --removed-bg: rgba(221, 102, 102, 0.13);
-  --mono: 'SF Mono', 'Fira Code', 'Fira Mono', Menlo, Consolas, monospace;
 }
 
 :root[data-theme='light'] {
@@ -33,18 +32,6 @@ body.changes-page {
 
 #chat-header .vault-selector {
   margin: 0 auto;
-}
-
-.page-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
-  border-radius: 6px;
-  background: var(--bg-elevated);
-  border: 1px solid var(--border);
-  font-size: 12px;
-  color: var(--text);
 }
 
 .changes-layout {
