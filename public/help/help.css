@@ -618,8 +618,7 @@ body {
 }
 
 @media (max-width: 480px) {
-  .help-header .header-title,
-  .help-header .page-badge {
+  .help-header .header-title {
     display: none;
   }
 
