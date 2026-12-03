@@ -11,15 +11,15 @@ var SEARCH_VAULTS = {
     meta: { name: 'otris', description: 'Test otris vault', toolPrefix: 'otris' },
     files: {
       'portalscript-api/DocFile.md': '# DocFile\n\nEine Klasse für Dateien.',
-      'portalscript-api/FileType.md': '# FileType\n\nDateityp-Klasse.',
+      'portalscript-api/FileType.md': '# FileType\n\nDateityp Klasse.',
       'portalscript-api/Duplicate.md': '# Duplicate\n\n## First\n\n### Details\n\nFirst section body.\n\n## Second\n\n### Details\n\nNestedLocatorNeedle belongs to the second section.',
       'portalscript-api/Guide.md': '# Guide\n\nGeneric intro.\n\n## UniqueHeading\n\nGeneric body.',
       'portalscript-api/HeadingOnly.md': '# Heading Page\n\nGeneric intro.\n\n## UniqueHeading\n\nGeneric body.',
       'portalscript-api/MultiHeading.md': '# Heading Page\n\nGeneric intro.\n\n## Unique Heading Name\n\nGeneric body.',
       'portalscript-api/TopHeading.md': '# UniqueTopHeading\n\nGeneric body.',
       'SpecialFolder/Page.md': '# Page\n\nBodyNeedle appears without the parent folder name.',
-      'howtos/upload.md': '# Upload\n\nDoc-Upload Anleitung.',
-      'portalscript-api/Long.md': '# Long\n\n' + 'Langer REST-Inhalt. '.repeat(2000),
+      'howtos/upload.md': '# Upload\n\nDoc Upload Anleitung.',
+      'portalscript-api/Long.md': '# Long\n\n' + 'Langer REST Inhalt. '.repeat(2000),
     },
   },
 };
@@ -227,7 +227,7 @@ describe('Server', function () {
       try {
         var error = await waitForType(ws, ['error']);
 
-        assert.equal(error.message, 'Die Anmeldung für den KI-Chat ist abgelaufen. Bitte informiere einen Administrator.');
+        assert.equal(error.message, 'Die Anmeldung für den KI Chat ist abgelaufen. Bitte informiere einen Administrator.');
       } finally {
         ws.close();
         warmUpServer.close();
@@ -240,7 +240,7 @@ describe('Server', function () {
       try {
         var error = await waitForType(ws, ['error']);
 
-        assert.equal(error.message, 'Der KI-Chat erreicht die Dokumentation gerade nicht. Bitte informiere einen Administrator.');
+        assert.equal(error.message, 'Der KI Chat erreicht die Dokumentation gerade nicht. Bitte informiere einen Administrator.');
       } finally {
         ws.close();
         warmUpServer.close();

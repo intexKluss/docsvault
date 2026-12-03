@@ -61,7 +61,7 @@ export function updateDependencies(packageNames, directDependencies, spawn, runt
     return cleanupExitCode;
   }
 
-  console.log('Dependency-Update geprüft. Prüfe jetzt package.json und package-lock.json vor dem Commit.');
+  console.log('Dependency Update geprüft. Prüfe jetzt package.json und package-lock.json vor dem Commit.');
   return 0;
 }
 
@@ -80,7 +80,7 @@ function runCommand(command, args, label, spawn, runtime) {
   }
 
   if (typeof result.status !== 'number') {
-    console.error(`${label} wurde ohne Exit-Code beendet.`);
+    console.error(`${label} wurde ohne Exit Code beendet.`);
     return 1;
   }
 

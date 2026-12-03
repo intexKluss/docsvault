@@ -6,8 +6,8 @@ import { buildSystemPrompt } from './system-prompt.js';
 
 var MCP_CWD = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 var CODEX_DEBUG = process.env.CODEX_DEBUG === '1' || process.env.CODEX_DEBUG === 'true';
-var FAST_MODE_PREFIX = '[SCHNELL] Der Nutzer will eine zügige Antwort. Recherchiere gezielt und vermeide unnötige Tool-Aufrufe, aber kürze nie auf Kosten von Vollständigkeit oder fachlicher Präzision.\n\n';
-var THOROUGH_MODE_PREFIX = '[GRÜNDLICH] Recherchiere gründlich. Lies alle nach dem Recherche-Protokoll relevanten Dokumente vollständig. Prüfe Voraussetzungen, Versionshinweise und Konsistenz, bevor du antwortest.\n\n';
+var FAST_MODE_PREFIX = '[SCHNELL] Der Nutzer will eine zügige Antwort. Recherchiere gezielt und vermeide unnötige Toolaufrufe, aber kürze nie auf Kosten von Vollständigkeit oder fachlicher Präzision.\n\n';
+var THOROUGH_MODE_PREFIX = '[GRÜNDLICH] Recherchiere gründlich. Lies alle nach dem Rechercheprotokoll relevanten Dokumente vollständig. Prüfe Voraussetzungen, Versionshinweise und Konsistenz, bevor du antwortest.\n\n';
 
 export class CodexBridge {
   constructor(vaultRegistry, mcpPort) {
@@ -220,7 +220,7 @@ export class CodexBridge {
               if (event.message.includes('waiting for network')) {
                 console.error(`[codex-sdk] ${id} keine verbindung zur ki: ${truncate(event.message)}`);
                 abort.abort();
-                yield { type: 'error', message: 'Der KI-Dienst ist gerade nicht erreichbar. Bitte versuche es später erneut.' };
+                yield { type: 'error', message: 'Der KI Dienst ist gerade nicht erreichbar. Bitte versuche es später erneut.' };
                 return;
               }
 
@@ -244,7 +244,7 @@ export class CodexBridge {
             yield { type: 'tool_use', tool: currentToolName, status: 'done' };
           }
           var elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
-          console.log(`[codex-sdk] ${id} fertig in ${elapsed}s, ${toolCalls} tool-calls, ${answerChars} antwort-zeichen`);
+          console.log(`[codex-sdk] ${id} fertig in ${elapsed}s, ${toolCalls} tool-calls, ${answerChars} antwortzeichen`);
           yield { type: 'done' };
         } catch (err) {
           if (toolRunning) {
@@ -297,7 +297,7 @@ function buildErrorEvent(message, fallbackMessage) {
     return { type: 'error', message: fallbackMessage };
   }
 
-  var limitMessage = 'Das KI-Kontingent ist aufgebraucht (Codex Usage-Limit).';
+  var limitMessage = 'Das KI Kontingent ist aufgebraucht (Codex Usage Limit).';
   var resetMatch = message.match(/try again at ([^."]+)/i);
   if (resetMatch) {
     limitMessage += ` Neue Anfragen erst wieder ab ${resetMatch[1].trim()}.`;

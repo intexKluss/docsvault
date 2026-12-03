@@ -16,7 +16,7 @@ var testVault = createTempVaultsRoot({
     meta: { toolPrefix: 'otris' },
     files: {
       'api/DocFile.md': '---\ntitle: DocFile\nsource: https://example.com\n---\n# DocFile\n\n## Methoden\n\nEine Klasse für Dateien. Hat function upload() method.',
-      'api/Interface.md': '# Interface\n\nJede Klasse hat Methoden und function-Definitionen.',
+      'api/Interface.md': '# Interface\n\nJede Klasse hat Methoden und function Definitionen.',
       'howtos/upload.md': '# Upload\n\nSo lädst du etwas hoch. function upload() benutzen.',
       'api/Crlf.md': '---\r\ntitle: CrlfPage\r\nsource: https://example.com\r\n---\r\n# CrlfPage\r\n\r\nDiese Seite nutzt carriage returns überall.\r\n',
       'crawl/crawler.md': '# crawler internals\n\nfunction crawl() läuft hier.',
@@ -294,7 +294,7 @@ describe('Vault', function () {
     it('surfaces the canonical title page even with many example hits', function () {
       var results = searchDocs(VAULT_PATH, 'context', { maxResults: 3 });
       var contextPage = findByFile(results, 'Scripting/PortalscriptAPI/classes/context');
-      assert.ok(contextPage, 'die kanonische context-Klasse muss in den top results sein');
+      assert.ok(contextPage, 'die kanonische context Klasse muss in den top results sein');
     });
 
     it('folds umlauts so ascii query finds umlaut doc', function () {
@@ -310,14 +310,14 @@ describe('Vault', function () {
     it('still returns a snippet when only the title matches', function () {
       var results = searchDocs(VAULT_PATH, 'SonderBegriffXyz');
       var frontOnly = findByFile(results, 'api/FrontOnly');
-      assert.ok(frontOnly, 'titel-treffer darf nicht gedroppt werden');
+      assert.ok(frontOnly, 'Titeltreffer darf nicht gedroppt werden');
       assert.notEqual(frontOnly.snippet.trim(), '', 'kein leerer snippet');
     });
 
     it('tokenizes dotted api names', function () {
       var results = searchDocs(VAULT_PATH, 'context.getDocument');
       var contextPage = findByFile(results, 'Scripting/PortalscriptAPI/classes/context');
-      assert.ok(contextPage, 'context.getDocument muss die context-klasse finden');
+      assert.ok(contextPage, 'context.getDocument muss die context Klasse finden');
     });
 
     it('clamps maxResults defensively', function () {
@@ -334,7 +334,7 @@ describe('Vault', function () {
 
     it('lets the rare token win over frequent tokens (hasInvoicePlugin case)', function () {
       var results = searchDocs(VAULT_PATH, 'Mappentyp Eigenschaft hasInvoicePlugin');
-      assert.equal(results[0].file, 'Properties/DlcFile', `falsches Top-Ergebnis: ${collectFiles(results)}`);
+      assert.equal(results[0].file, 'Properties/DlcFile', `falsches Topergebnis: ${collectFiles(results)}`);
     });
 
     it('reports the matched heading so a follow-up read can target it', function () {
@@ -449,7 +449,7 @@ describe('Vault', function () {
       assert.match(doc.content, /6 Abschnitte/);
       assert.match(doc.content, /L\d+ Ein\nL\d+ Zwei\nL\d+ Drei/);
       assert.match(doc.content, /\+2 weitere, max_length erhöhen/);
-      assert.ok(!/Inhalt sechs/.test(doc.content), 'TOC-Modus darf keine Abschnittsinhalte enthalten');
+      assert.ok(!/Inhalt sechs/.test(doc.content), 'TOC Modus darf keine Abschnittsinhalte enthalten');
     });
 
     it('lists the remaining headings when a flat page is cut off', function () {
@@ -470,7 +470,7 @@ describe('Vault', function () {
   describe('handleSearch / handleList bad-section signal', function () {
     it('returns an error for an unknown section in search', function () {
       var result = handleSearch(VAULT_PATH, { query: 'function', section: 'nope-not-a-section' });
-      assert.ok(result && result.error, 'unbekannte section sollte ein error-objekt liefern');
+      assert.ok(result && result.error, 'unbekannte section sollte ein Errorobjekt liefern');
     });
 
     it('returns an array for a known section in search', function () {

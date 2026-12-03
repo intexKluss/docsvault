@@ -10,7 +10,7 @@ describe('Multi-vault integration', function () {
     otris: {
       meta: { name: 'otris', toolPrefix: 'otris', description: 'otris Doku' },
       files: {
-        'api/DocFile.md': '# DocFile\n\nDas ist eine otris-API-Klasse zur Dateiverwaltung.',
+        'api/DocFile.md': '# DocFile\n\nDas ist eine otris API Klasse zur Dateiverwaltung.',
         'howtos/upload.md': '# Upload\n\nSo lädst du Dateien hoch.',
       },
     },

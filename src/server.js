@@ -270,7 +270,7 @@ function isAllowedWsClient(req, port) {
       return true;
     }
 
-    console.warn('[server] ws rejected: kein Origin-Header (ALLOW_NO_ORIGIN nicht gesetzt)');
+    console.warn('[server] ws rejected: kein Origin Header (ALLOW_NO_ORIGIN nicht gesetzt)');
     return false;
   }
 
@@ -330,10 +330,10 @@ function warmUpSession(ws, manager, toolPrefix) {
 
     var userMessage = 'Die KI konnte nicht vorbereitet werden. Bitte versuche es später erneut oder informiere einen Administrator.';
     if (errorText.includes('refresh token was revoked')) {
-      userMessage = 'Die Anmeldung für den KI-Chat ist abgelaufen. Bitte informiere einen Administrator.';
+      userMessage = 'Die Anmeldung für den KI Chat ist abgelaufen. Bitte informiere einen Administrator.';
     }
     if (errorText.includes('required MCP servers failed to initialize')) {
-      userMessage = 'Der KI-Chat erreicht die Dokumentation gerade nicht. Bitte informiere einen Administrator.';
+      userMessage = 'Der KI Chat erreicht die Dokumentation gerade nicht. Bitte informiere einen Administrator.';
     }
     console.error(`[server] warm-up failed for ${ws.clientId}: ${errorText}`);
     sendJson(ws, { type: 'error', message: userMessage });
@@ -491,7 +491,7 @@ async function handleReport(ws, msg, manager) {
     description = msg.description.trim();
   }
   if (!description || description.length > MAX_REPORT_DESCRIPTION_LENGTH) {
-    sendReportError(ws, 'Ungültiger Bug-Report.');
+    sendReportError(ws, 'Ungültiger Bugreport.');
     return;
   }
 

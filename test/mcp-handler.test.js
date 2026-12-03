@@ -9,12 +9,12 @@ var REGISTRY = [
   { name: 'otris', description: 'otris Docs', toolPrefix: 'otris', path: '/tmp/otris' },
   { name: 'Intex Regeln', description: 'Firmenregeln', toolPrefix: 'intex_regeln', path: '/tmp/intex' },
 ];
-var LONG_TOC_HEADING = 'Eine außergewöhnlich lange Überschrift die im finalen MCP-Text niemals abgeschnitten werden darf';
+var LONG_TOC_HEADING = 'Eine außergewöhnlich lange Überschrift die im finalen MCP Text niemals abgeschnitten werden darf';
 var mcpVault = createTempVaultsRoot({
   otris: {
     files: {
       'general/Other.md': '# Other\n\nMCP general documentation.',
-      'long/Read.md': '---\ntitle: Ein außergewöhnlich langer MCP-Titel für das harte Antwortbudget\nsource: https://example.com/eine/außergewöhnlich/lange/source/unter/engem/budget\n---\n# Read\n\n## ' + LONG_TOC_HEADING + '\n\n' + 'Inhalt '.repeat(100) + '\n\n## Zwei\n\nInhalt.\n\n## Drei\n\nInhalt.\n\n## Vier\n\nInhalt.\n\n## Fünf\n\nInhalt.',
+      'long/Read.md': '---\ntitle: Ein außergewöhnlich langer MCP Titel für das harte Antwortbudget\nsource: https://example.com/eine/außergewöhnlich/lange/source/unter/engem/budget\n---\n# Read\n\n## ' + LONG_TOC_HEADING + '\n\n' + 'Inhalt '.repeat(100) + '\n\n## Zwei\n\nInhalt.\n\n## Drei\n\nInhalt.\n\n## Vier\n\nInhalt.\n\n## Fünf\n\nInhalt.',
     },
   },
 });
@@ -119,8 +119,8 @@ describe('MCP Handler', function () {
     var text = result.content[0].text;
 
     assert.match(text, /^Source: https:\/\/example\.com/);
-    assert.ok(!text.includes('Ein außergewöhnlich langer MCP-Titel'), 'der Titel steht schon als Überschrift auf der Seite');
-    assert.ok(text.includes(LONG_TOC_HEADING), 'TOC-Heading darf nicht abgeschnitten werden');
+    assert.ok(!text.includes('Ein außergewöhnlich langer MCP Titel'), 'der Titel steht schon als Überschrift auf der Seite');
+    assert.ok(text.includes(LONG_TOC_HEADING), 'TOC Heading darf nicht abgeschnitten werden');
     assert.match(text, /\nL\d+ Zwei\n/);
   });
 

@@ -29,7 +29,7 @@ describe('loadVaultRegistry: basic scan', function () {
       otris: {
         meta: {
           name: 'otris DOCUMENTS API',
-          description: 'Die otris API-Doku.',
+          description: 'Die otris API Doku.',
           toolPrefix: 'otris',
         },
         files: { 'api/a.md': '# A' },
@@ -40,7 +40,7 @@ describe('loadVaultRegistry: basic scan', function () {
     var registry = loadVaultRegistry(root);
     assert.equal(registry.length, 1);
     assert.equal(registry[0].name, 'otris DOCUMENTS API');
-    assert.equal(registry[0].description, 'Die otris API-Doku.');
+    assert.equal(registry[0].description, 'Die otris API Doku.');
     assert.equal(registry[0].toolPrefix, 'otris');
     assert.ok(registry[0].path.endsWith('otris'));
   });

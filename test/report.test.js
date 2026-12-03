@@ -66,7 +66,7 @@ describe('Server bug report', function () {
     var error = await errorWait;
     ws.close();
 
-    assert.equal(error.message, 'Ungültiger Bug-Report.');
+    assert.equal(error.message, 'Ungültiger Bugreport.');
     assert.equal(error.source, 'report');
   });
 

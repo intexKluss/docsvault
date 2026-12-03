@@ -56,14 +56,14 @@ describe('buildSystemPrompt', function () {
     assert.match(prompt, /Definitions- und Übersichtsfragen/);
     assert.match(prompt, /Handbuch- oder Konzeptseite/);
     assert.match(prompt, /Code nur, wenn der Nutzer ausdrücklich danach fragt/);
-    assert.match(prompt, /API-Referenz nur bei API- oder Umsetzungsfragen/);
+    assert.match(prompt, /API Referenz nur bei API Fragen oder Umsetzungsfragen/);
     assert.doesNotMatch(prompt, /Gib Code-Beispiele wenn möglich/);
   });
 
   it('requires a complete, source-backed answer without imposing a response template', function () {
     var prompt = buildSystemPrompt(REGISTRY);
 
-    assert.match(prompt, /ANTWORT-QUALITÄT/);
+    assert.match(prompt, /ANTWORTQUALITÄT/);
     assert.match(prompt, /Beantworte jede ausdrücklich gestellte Teilfrage/);
     assert.match(prompt, /Trenne zwingende Voraussetzungen klar von optionalen Varianten/);
     assert.match(prompt, /Formuliere eine zusammenhängende Erklärung/);
