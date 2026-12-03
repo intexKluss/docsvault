@@ -12,7 +12,7 @@ import { CodexBridge } from './chat/codexBridge.js';
 import { readBurnRate } from './chat/codexUsage.js';
 import { readIntEnv } from './http/env.js';
 import { installLogCapture, recentLogs } from './chat/logBuffer.js';
-import { handleSseGet, handleSsePost, handleStreamablePost } from './mcp-handler.js';
+import { handleSseGet, handleSsePost, handleStreamablePost } from './mcp/mcpHandler.js';
 import { SessionManager } from './chat/sessionManager.js';
 import { loadPdfTexts } from './vault/pdfText.js';
 import { warmSearchIndex } from './vault/vaultCache.js';

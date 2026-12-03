@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { createMcpServer } from '../src/mcp-handler.js';
+import { createMcpServer } from '../src/mcp/mcpHandler.js';
 import { loadPdfTexts } from '../src/vault/pdfText.js';
 import { searchDocs } from '../src/vault/vault.js';
 

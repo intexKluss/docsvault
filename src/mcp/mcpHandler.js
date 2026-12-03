@@ -2,12 +2,12 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { SSEServerTransport } from '@modelcontextprotocol/sdk/server/sse.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { z } from 'zod';
-import { readIntEnv } from './http/env.js';
-import { handleList, DEFAULT_LIST_LIMIT, MAX_LIST_LIMIT } from './tools/list.js';
-import { handleOverview } from './tools/overview.js';
-import { handleRead } from './tools/read.js';
-import { handleSearch } from './tools/search.js';
-import { DEFAULT_READ_LENGTH, DEFAULT_MAX_RESULTS, MAX_READ_LENGTH, MAX_RESULTS } from './vault/vault.js';
+import { readIntEnv } from '../http/env.js';
+import { handleList, DEFAULT_LIST_LIMIT, MAX_LIST_LIMIT } from './list.js';
+import { handleOverview } from './overview.js';
+import { handleRead } from './read.js';
+import { handleSearch } from './search.js';
+import { DEFAULT_READ_LENGTH, DEFAULT_MAX_RESULTS, MAX_READ_LENGTH, MAX_RESULTS } from '../vault/vault.js';
 
 var MAX_SSE_SESSIONS = readIntEnv('MAX_SSE_SESSIONS', 100);
 var READONLY_TOOL = { readOnlyHint: true, openWorldHint: false };

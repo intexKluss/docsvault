@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { describe, it, after } from 'node:test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
-import { createMcpServer } from '../src/mcp-handler.js';
-import { createTempVaultsRoot } from './helpers/temp-vault.js';
+import { createMcpServer } from '../../src/mcp/mcpHandler.js';
+import { createTempVaultsRoot } from '../helpers/temp-vault.js';
 
 var REGISTRY = [
   { name: 'otris', description: 'otris Docs', toolPrefix: 'otris', path: '/tmp/otris' },

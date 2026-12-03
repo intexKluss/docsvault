@@ -2,8 +2,8 @@ import { describe, it, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createTempVaultsRoot } from './helpers/temp-vault.js';
 import { loadVaultRegistry } from '../src/vault/vaultRegistry.js';
-import { createMcpServer } from '../src/mcp-handler.js';
-import { handleSearch } from '../src/tools/search.js';
+import { createMcpServer } from '../src/mcp/mcpHandler.js';
+import { handleSearch } from '../src/mcp/search.js';
 
 describe('Multi-vault integration', function () {
   var { root, cleanup } = createTempVaultsRoot({
