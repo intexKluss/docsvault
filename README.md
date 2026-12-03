@@ -15,7 +15,7 @@ Web Chat UI und MCP Server für deine Markdown Dokumentation. Als AI Backend lä
 
 `<prefix>_search` läuft gegen einen **BM25 Index** ([MiniSearch](https://github.com/lucaong/minisearch)), der pro Vault beim Start im Speicher gebaut wird. Indexiert wird auf **Abschnittsebene**: ein Eintrag für den Introbereich und je Überschrift von `##` bis `######`, nicht pro Datei. Ein Treffer besteht aus zwei Zeilen: dem Pfad und darunter Locator, Überschrift und einem einzeiligen Ausschnitt. Ein `read` mit diesem Pfad und Locator holt auch bei doppelten Überschriften exakt den gefundenen Abschnitt. `heading` geht als Alternative.
 
-PDFs im Vault werden mit durchsucht: jede PDF Seite mit Text ist ein Abschnitt mit Locator `S<n>`. Ein PDF, das größtenteils die Markdown Seiten seines Buchordners wiederholt, gilt als Druckfassung. Es bleibt lesbar, taucht aber nicht in der Suche auf.
+PDFs im Vault werden mit durchsucht: jede PDF Seite mit Text ist ein Abschnitt mit Locator `S<n>`. Ein PDF, das größtenteils Markdown Seiten des Vaults wiederholt, gilt als Druckfassung. Es bleibt lesbar, taucht aber nicht in der Suche auf.
 
 Gerankt wird primär nach der abgedeckten **IDF Masse** der Query, nicht nach der rohen BM25 Summe. Eine Seite die den seltenen Begriff trifft schlägt damit eine Seite die nur die häufigen Wörter der Query oft enthält. Umlaute werden symmetrisch gefaltet (`ue`/`ü`, `ae`/`ä`, `ss`/`ß`).
 

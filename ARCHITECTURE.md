@@ -148,9 +148,9 @@ Die Registry sortiert Vaults nach `toolPrefix`. Der HTTP Startup liest danach pr
 
 ### PDFs
 
-`tools/pdfText.js` liest beim Start den Textlayer jedes PDFs mit pdfjs-dist und legt ihn pro Seite als `pdfText.<Vaultordner>.json` in `DATA_DIR` ab. Spätere Starts lesen nur neue oder geänderte PDFs (Größe oder mtime) neu, ohne `DATA_DIR` liest jeder Start alle. Der erste Start auf dem otris Vault mit 208 PDFs braucht dafür etwa 15 s.
+`tools/pdfText.js` liest beim Start den Textlayer jedes PDFs mit pdfjs-dist und legt ihn pro Seite als `pdfText.<Vaultordner>.<pdfjs Version>.json` in `DATA_DIR` ab. Spätere Starts lesen nur neue oder geänderte PDFs (Größe oder mtime) neu, ohne `DATA_DIR` liest jeder Start alle. Der erste Start auf dem otris Vault mit 208 PDFs braucht dafür etwa 15 s.
 
-Jede PDF Seite mit mindestens 50 Zeichen Text wird ein Abschnitt mit Locator `S<n>`. Liegt ein PDF in einem Ordner mit Markdown Seiten (seinem Buchordner) und teilt mindestens 30 Prozent seiner Phrasen aus sechs Wörtern mit den Seiten dieses Ordners, gilt es als Druckfassung: lesbar, aber nicht im Index. `read` mit `S<n>` liefert diese Seite. Ohne Locator kommt ein kleines PDF ganz, ein langes als Titel, Seitenzahl und Seitenliste.
+Jede PDF Seite mit mindestens 50 Zeichen Text wird ein Abschnitt mit Locator `S<n>`. Teilt ein PDF mindestens die Hälfte seiner Phrasen aus sechs Wörtern mit den Markdown Seiten des Vaults (ohne Linkziele), gilt es als Druckfassung: lesbar, aber nicht im Index. `read` mit `S<n>` liefert diese Seite. Ohne Locator kommt ein kleines PDF ganz, ein langes als Titel, Seitenzahl und Seitenliste.
 
 ### Antwortformat
 
@@ -203,7 +203,7 @@ Zahlen müssen ganze Zahlen ab 1 sein (`1e3` gilt als 1000). Ist ein Wert ungül
 ## Sicherheit
 
 - **Prompt Injection**: System Prompt mit strikten Regeln, Social Engineering Abwehr
-- **Tool Zugriff**: Der System Prompt beschränkt die Recherche auf die Vault Tools. Die Codex Sandbox ist `read-only`, Web Search und das Shell Tool sind aus (`features.shell_tool = false`). Der Chat Agent liest nur über die docsvault MCP Tools.
+- **Tool Zugriff**: Der System Prompt beschränkt die Recherche auf die Vault Tools. Die Codex Sandbox ist `read-only`, Web Search, Shell, Bildlesen, Subagenten und Goals sind aus (`features` mit `shell_tool`, `view_image`, `multi_agent`, `goals` auf `false`). Der Chat Agent liest nur über die docsvault MCP Tools.
 - **Rate Limiting**: IP basiert, proxy aware via `trust proxy` (WebSocket und `/api`)
 - **WebSocket**: Origin Validierung, 16KB Payload Limit, Heartbeat. Nachrichten, die kein Objekt mit String `type` sind, bekommen `Ungültiges JSON` zurück, ein Fehler bei einer Nachricht stoppt weder die Warteschlange noch den Prozess
 - **XSS**: DOMPurify auf allen Markdown Outputs, `CSS.escape` in Selektoren
