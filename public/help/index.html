@@ -9,13 +9,11 @@
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="help.css">
   <script>
-    (function () {
-      var theme = 'dark';
-      try {
-        theme = localStorage.getItem('theme') || 'dark';
-      } catch (e) {}
-      document.documentElement.setAttribute('data-theme', theme);
-    })();
+    document.documentElement.setAttribute('data-theme', 'dark');
+    try {
+      document.documentElement.setAttribute('data-theme', localStorage.getItem('theme') || 'dark');
+    } catch {
+    }
   </script>
 </head>
 <body>
@@ -66,6 +64,6 @@
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.2.4/purify.min.js" integrity="sha384-eEu5CTj3qGvu9PdJuS+YlkNi7d2XxQROAFYOr59zgObtlcux1ae1Il3u7jvdCSWu" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js" integrity="sha384-/TQbtLCAerC3jgaim+N78RZSDYV7ryeoBCVqTuzRrFec2akfBkHS7ACQ3PQhvMVi" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-  <script src="help.js"></script>
+  <script type="module" src="help.js"></script>
 </body>
 </html>
