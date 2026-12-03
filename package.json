@@ -4,7 +4,7 @@
   "description": "Web-Chat UI und MCP Server für Markdown-Dokumentation",
   "type": "module",
   "engines": {
-    "node": ">=20"
+    "node": ">=22.13"
   },
   "scripts": {
     "start": "node src/server.js",
@@ -19,6 +19,7 @@
     "@openai/codex-sdk": "^0.153.4",
     "express": "^5.2.1",
     "minisearch": "^7.2.0",
+    "pdfjs-dist": "^6.5.438",
     "ws": "^8.21.3",
     "zod": "^4.5.4"
   }
