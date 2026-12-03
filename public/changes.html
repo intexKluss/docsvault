@@ -12,7 +12,6 @@
       var theme = 'dark';
       try {
         theme = localStorage.getItem('theme') || 'dark';
-        localStorage.setItem('help-theme', theme);
       } catch (e) {}
       document.documentElement.setAttribute('data-theme', theme);
     })();

@@ -24,7 +24,6 @@
   var $results  = document.querySelector('.help-search-results');
   var $main     = document.querySelector('main');
 
-  initTheme();
   loadConfig();
   initArticleDelegation();
   initTocDelegation();
@@ -524,45 +523,14 @@
     if (window.innerWidth > 768) closeSidebar();
   });
 
-  function applyTheme(theme) {
-    var dark = theme === 'dark';
-    if (dark) {
-      document.documentElement.setAttribute('data-theme', 'dark');
-    } else {
-      document.documentElement.removeAttribute('data-theme');
-    }
-    if ($theme) $theme.setAttribute('aria-pressed', dark ? 'true' : 'false');
-  }
-
-  function initTheme() {
-    var saved = localStorage.getItem('help-theme');
-    var dark = saved === 'dark' || (!saved && window.matchMedia('(prefers-color-scheme: dark)').matches);
-    applyTheme(dark ? 'dark' : 'light');
-  }
-
   $theme.addEventListener('click', function () {
-    var isDark = document.documentElement.getAttribute('data-theme') === 'dark';
-    var next = isDark ? 'light' : 'dark';
-    localStorage.setItem('help-theme', next);
-    applyTheme(next);
-  });
-
-  // follow OS only when user hasn't picked one explicitly
-  var mql = window.matchMedia('(prefers-color-scheme: dark)');
-  if (mql && typeof mql.addEventListener === 'function') {
-    mql.addEventListener('change', function (e) {
-      if (!localStorage.getItem('help-theme')) applyTheme(e.matches ? 'dark' : 'light');
-    });
-  }
-
-  // cross-tab sync: newValue null means storage cleared, fall back to OS pref
-  window.addEventListener('storage', function (e) {
-    if (e.key !== 'help-theme') return;
-    if (e.newValue === 'dark' || e.newValue === 'light') {
-      applyTheme(e.newValue);
-    } else {
-      applyTheme(mql && mql.matches ? 'dark' : 'light');
+    var theme = 'light';
+    if (document.documentElement.getAttribute('data-theme') === 'light') {
+      theme = 'dark';
     }
+
+    document.documentElement.setAttribute('data-theme', theme);
+    localStorage.setItem('theme', theme);
   });
 
   document.addEventListener('keydown', function (e) {

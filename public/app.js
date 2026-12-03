@@ -1049,7 +1049,6 @@ function toggleTheme() {
 
   document.documentElement.setAttribute('data-theme', theme);
   localStorage.setItem('theme', theme);
-  localStorage.setItem('help-theme', theme);
   hljsThemeEl.href = highlightStylesheet;
   updateThemeButtons();
 }

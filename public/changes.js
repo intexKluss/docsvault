@@ -42,7 +42,6 @@ themeButton.addEventListener('click', function () {
   document.documentElement.setAttribute('data-theme', nextTheme);
   try {
     localStorage.setItem('theme', nextTheme);
-    localStorage.setItem('help-theme', nextTheme);
   } catch {
   }
   updateThemeButton();
