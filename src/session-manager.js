@@ -11,11 +11,12 @@ export class SessionManager {
     this.#bridge = bridge;
     this.#config = config;
 
-    this.#cleanupInterval = setInterval(() => {
+    var rateCounts = this.#rateCounts;
+    this.#cleanupInterval = setInterval(function () {
       var now = Date.now();
-      for (var [ip, entry] of this.#rateCounts) {
+      for (var [ip, entry] of rateCounts) {
         if (now > entry.resetAt) {
-          this.#rateCounts.delete(ip);
+          rateCounts.delete(ip);
         }
       }
     }, RATE_LIMIT_WINDOW_MS);

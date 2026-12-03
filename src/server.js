@@ -62,7 +62,8 @@ export async function createServer(options = {}) {
   }
 
   var vaultSummaries = [];
-  for (var vault of vaultRegistry) {
+  for (var registryIndex = 0; registryIndex < vaultRegistry.length; registryIndex++) {
+    var vault = vaultRegistry[registryIndex];
     vaultSummaries.push({ toolPrefix: vault.toolPrefix, name: vault.name, description: vault.description });
     try {
       var pdfs = await loadPdfTexts(vault.path, dataDir);
@@ -460,7 +461,10 @@ function sendReportError(ws, message) {
 }
 
 async function handleReport(ws, msg, manager) {
-  var description = typeof msg.description === 'string' ? msg.description.trim() : '';
+  var description = '';
+  if (typeof msg.description === 'string') {
+    description = msg.description.trim();
+  }
   if (!description || description.length > MAX_REPORT_DESCRIPTION_LENGTH) {
     sendReportError(ws, 'Ungültiger Bug-Report.');
     return;

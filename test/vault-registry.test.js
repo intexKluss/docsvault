@@ -18,10 +18,8 @@ describe('slugify', function () {
     ['with.dots.everywhere', 'with_dots_everywhere'],
   ];
 
-  for (const [input, expected] of cases) {
-    it(`"${input}" -> "${expected}"`, function () {
-      assert.equal(slugify(input), expected);
-    });
+  for (var caseIndex = 0; caseIndex < cases.length; caseIndex++) {
+    addSlugifyCase(cases[caseIndex][0], cases[caseIndex][1]);
   }
 });
 
@@ -327,6 +325,12 @@ describe('describeVaults', function () {
     assert.ok(description.includes('intex_regeln_search'));
   });
 });
+
+function addSlugifyCase(input, expected) {
+  it(`"${input}" -> "${expected}"`, function () {
+    assert.equal(slugify(input), expected);
+  });
+}
 
 function listToolPrefixes(registry) {
   var toolPrefixes = [];
