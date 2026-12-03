@@ -1,41 +1,33 @@
 # Gemini CLI
 
-## Konfiguration
+## Einrichten
 
-Gemini CLI kann mittlerweile Remote MCP, du brauchst also keinen lokalen Proxy mehr. Du verbindest dich direkt per SSE.
-
-### Option A: CLI Befehl (empfohlen)
+Gemini CLI verbindet sich direkt per SSE. Am einfachsten über die CLI:
 
 ```bash
-gemini mcp add --transport sse docsvault http://<SERVER-IP>:3000/sse
+gemini mcp add --transport sse docsvault http://<server>:3000/sse
 ```
 
-### Option B: Manuell in ~/.gemini/settings.json
-
-User Scope (global, in jedem Projekt verfügbar):
+Oder von Hand in `~/.gemini/settings.json`, dann gilt der Server in jedem Projekt:
 
 ```json
 {
   "mcpServers": {
     "docsvault": {
-      "url": "http://<SERVER-IP>:3000/sse"
+      "url": "http://<server>:3000/sse"
     }
   }
 }
 ```
 
-Wenn du es lieber pro Projekt willst statt global: die gleiche Config in `.gemini/settings.json` im Projektordner ablegen.
+Nur für ein Projekt legst du dieselbe Config in `.gemini/settings.json` im Projektordner ab. Die Eigenschaft `url` reicht für SSE, ein `"type": "sse"` brauchst du nicht.
 
-**Wichtig:** Allein die `url`-Eigenschaft markiert schon den SSE Transport. Ein zusätzliches `"type": "sse"` ist hier nicht nötig.
+Ersetze `<server>` durch die IP deines Servers, zum Beispiel `192.168.2.100`.
 
-Ersetze `<SERVER-IP>` durch die IP deines Servers (z.B. `192.168.2.100`).
-
-## Verifizierung
+## Prüfen
 
 ```bash
 gemini mcp list
 ```
 
-Der Server `docsvault` sollte jetzt in der Liste auftauchen.
-
-Starte Gemini CLI und stell eine Testfrage zu deiner Dokumentation. Die Tools werden automatisch genutzt.
+Steht `docsvault` in der Liste, starte Gemini CLI und stell eine Frage zu deiner Doku. Die Tools nutzt es dann von selbst.

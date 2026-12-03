@@ -1,57 +1,49 @@
-# MCP mit deinem Coding Agent nutzen
+# MCP mit deinem Coding Agent
 
-Wenn der docsvault Server im LAN läuft, kannst du deinen Coding Agent direkt damit verbinden, ganz ohne lokale Installation. Der Agent bekommt dann direkten Zugriff auf deine Dokumentation: suchen, lesen, auflisten.
+Läuft der docsvault Server im LAN, verbindest du deinen Coding Agent direkt damit, ohne lokale Installation. Der Agent kann die Doku dann durchsuchen, lesen und auflisten.
 
-## Verfügbare Tools nach der Einrichtung
+## Die Tools
 
-Pro Wissensbereich (Vault) auf dem Server gibt es vier Tools mit dem Vault Prefix. Bei einem Vault mit `toolPrefix: "docs"` sind das diese:
+Pro Vault gibt es vier Tools mit dem Präfix des Vaults. Bei `toolPrefix: "docs"` sind das:
 
 | Tool | Funktion |
 |------|----------|
-| `docs_search` | Volltextsuche in der Dokumentation |
-| `docs_read` | Einzelnes Dokument lesen |
-| `docs_list` | Dokumente auflisten |
-| `docs_overview` | Übersicht über verfügbare Inhalte |
+| `docs_overview` | Übersicht über die Bereiche |
+| `docs_search` | Volltextsuche |
+| `docs_read` | Seite oder Abschnitt lesen |
+| `docs_list` | Seiten eines Bereichs auflisten |
 
-Falls weitere Vaults konfiguriert sind (z.B. `team-notes`), kommen entsprechende Tools wie `team_notes_search` dazu. Die vollständige Liste liefert dir `http://<SERVER-IP>:3000/api/vaults`.
+Weitere Vaults bringen eigene Tools mit, zum Beispiel `team_notes_search`. Welche es gibt, zeigt `http://<server>:3000/api/vaults`.
 
 ## Claude Code
 
-Für alle Projekte inklusive der VS Code Extension:
+Für alle Projekte und die VS Code Extension:
 
 ```bash
-claude mcp add --transport http --scope user docsvault http://<SERVER-IP>:3000/mcp
+claude mcp add --transport http --scope user docsvault http://<server>:3000/mcp
 ```
 
-Der Eintrag liegt in `~/.claude.json`. Für einen Eintrag in der `.mcp.json` des Projekts stattdessen `--scope project` verwenden. Danach Claude Code neu starten und die Verbindung mit `/mcp` prüfen.
-
-Claude greift hier als externer MCP Client auf die Vaults zu; das Codex Backend des Web Chats ist davon unabhängig.
+Der Eintrag liegt dann in `~/.claude.json`. Mit `--scope project` landet er stattdessen in der `.mcp.json` des Projekts. Danach Claude Code neu starten und mit `/mcp` prüfen.
 
 ## Codex CLI
 
-Per CLI (empfohlen):
-
 ```bash
-codex mcp add docsvault --url http://<SERVER-IP>:3000/mcp
+codex mcp add docsvault --url http://<server>:3000/mcp
 ```
 
-Oder manuell in `~/.codex/config.toml`:
+Oder von Hand in `~/.codex/config.toml`:
 
 ```toml
 [mcp_servers.docsvault]
-url = "http://<SERVER-IP>:3000/mcp"
+url = "http://<server>:3000/mcp"
 ```
 
-Danach mit `codex mcp list` prüfen, ob der Server `docsvault` auftaucht.
+Danach mit `codex mcp list` prüfen, ob `docsvault` auftaucht.
 
-## Verbindung bricht weg? Dann auf Streamable HTTP (`/mcp`) umsteigen
+## Verbindung bricht weg
 
-SSE (`/sse`, `type: sse`) ist der Legacy Transport und braucht eine dauerhaft offene Verbindung. Hinter einem Reverse Proxy (z.B. auf einem Docker Dev Server) wird diese Verbindung oft schon nach kurzer Idle Zeit gekappt. Typisches Symptom: der Client zeigt kurz die Tools an, dann ist der Server wieder weg.
+SSE (`/sse`, `type: sse`) braucht eine dauerhaft offene Verbindung. Ein Reverse Proxy kappt die gern nach kurzer Leerlaufzeit. Typisch: Der Client zeigt kurz die Tools, dann ist der Server wieder weg.
 
-Lösung: statt `/sse` den moderneren Streamable HTTP Endpunkt `/mcp` nutzen (`type: http`). Der hängt nicht an einer Dauerverbindung und kommt mit Proxies deutlich besser klar.
+Dann auf Streamable HTTP wechseln, also `/mcp` mit `type: http`. Das braucht keine Dauerverbindung und kommt mit Proxies klar. Hinter HTTPS entsprechend `https://...` statt `http://...`.
 
-Codex nutzt sowieso schon `/mcp` (siehe oben). Hinter HTTPS entsprechend `https://...` statt `http://...`.
-
-## Hinweis
-
-Ersetze `<SERVER-IP>` durch die tatsächliche LAN IP des Servers, auf dem docsvault läuft (z.B. `192.168.2.100`).
+Ersetze `<server>` überall durch die LAN IP des docsvault Servers, zum Beispiel `192.168.2.100`.

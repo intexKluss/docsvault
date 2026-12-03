@@ -1,44 +1,44 @@
 # Claude Code
 
-Claude Code kann die Vaults als MCP Client durchsuchen. Der Web Chat des Servers läuft unabhängig davon mit Codex.
+Claude Code durchsucht die Vaults als MCP Client. Der Web Chat des Servers läuft unabhängig davon mit Codex.
 
-## Für alle Projekte einrichten
+## Für alle Projekte
 
 ```bash
-claude mcp add --transport http --scope user docsvault http://<SERVER-IP>:3000/mcp
+claude mcp add --transport http --scope user docsvault http://<server>:3000/mcp
 ```
 
-Der Eintrag wird in `~/.claude.json` gespeichert und steht auch der Claude Code Extension in VS Code zur Verfügung.
+Der Eintrag landet in `~/.claude.json` und gilt auch für die Claude Code Extension in VS Code.
 
 ## Nur für ein Projekt
 
 ```bash
-claude mcp add --transport http --scope project docsvault http://<SERVER-IP>:3000/mcp
+claude mcp add --transport http --scope project docsvault http://<server>:3000/mcp
 ```
 
-Alternativ eine `.mcp.json` im Projektverzeichnis anlegen:
+Das schreibt eine `.mcp.json` ins Projekt. Von Hand sieht sie so aus:
 
 ```json
 {
   "mcpServers": {
     "docsvault": {
       "type": "http",
-      "url": "http://<SERVER-IP>:3000/mcp"
+      "url": "http://<server>:3000/mcp"
     }
   }
 }
 ```
 
-## SSE als Alternative
+## SSE statt HTTP
 
 ```bash
-claude mcp add --transport sse --scope user docsvault http://<SERVER-IP>:3000/sse
+claude mcp add --transport sse --scope user docsvault http://<server>:3000/sse
 ```
 
-Nimm genau eine Variante. Für Verbindungen über einen Reverse Proxy ist `/mcp` der bevorzugte Endpunkt.
+Nimm nur eine Variante. Hinter einem Reverse Proxy läuft `/mcp` stabiler.
 
-## Verbindung prüfen
+## Prüfen
 
-Ersetze `<SERVER-IP>` durch die Adresse deines Servers und starte Claude Code neu. Mit `/mcp` prüfst du die Verbindung, danach kannst du nach einer Seite aus der Doku fragen.
+Ersetze `<server>` durch die IP oder den Namen deines Servers und starte Claude Code neu. `/mcp` zeigt, ob die Verbindung steht. Danach einfach nach einer Seite aus der Doku fragen.
 
-Weitere Details stehen in der [offiziellen MCP Anleitung](https://code.claude.com/docs/en/mcp).
+Mehr Optionen stehen in der [offiziellen MCP Anleitung](https://code.claude.com/docs/en/mcp).

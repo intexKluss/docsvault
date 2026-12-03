@@ -1,26 +1,26 @@
 # Codex CLI
 
-## Konfiguration
+## Einrichten
 
-### Option A: Über die CLI (der einfache Weg)
+Am einfachsten über die CLI:
 
 ```bash
-codex mcp add docsvault --url http://<SERVER-IP>:3000/mcp
+codex mcp add docsvault --url http://<server>:3000/mcp
 ```
 
-### Option B: Von Hand in ~/.codex/config.toml eintragen
+Oder von Hand in `~/.codex/config.toml`:
 
 ```toml
 [mcp_servers.docsvault]
-url = "http://<SERVER-IP>:3000/mcp"
+url = "http://<server>:3000/mcp"
 ```
 
-Ersetz `<SERVER-IP>` durch die IP deines Servers (z.B. `192.168.2.100`).
+Ersetze `<server>` durch die IP deines Servers, zum Beispiel `192.168.2.100`.
 
-## Kurz prüfen ob alles läuft
+## Prüfen
 
 ```bash
 codex mcp list
 ```
 
-Der Server `docsvault` sollte jetzt in der Liste auftauchen, mit Status `enabled`. Wenn ja, passt alles.
+Steht `docsvault` mit Status `enabled` in der Liste, passt alles.

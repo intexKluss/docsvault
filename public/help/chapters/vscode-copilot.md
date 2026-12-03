@@ -5,80 +5,61 @@
 Füge docsvault über die Claude CLI für deinen Benutzer hinzu:
 
 ```bash
-claude mcp add --transport http --scope user docsvault http://<SERVER-IP>:3000/mcp
+claude mcp add --transport http --scope user docsvault http://<server>:3000/mcp
 ```
 
-Der Eintrag liegt in `~/.claude.json`. Lade VS Code danach neu, damit die Extension die Konfiguration übernimmt. Ersetze `<SERVER-IP>` durch die Adresse deines Servers.
+Der Eintrag liegt in `~/.claude.json`. Danach VS Code neu laden, damit die Extension ihn übernimmt.
 
 ## GitHub Copilot
 
 ### Voraussetzungen
 
-- VS Code **1.102** oder neuer (empfohlen)
-- GitHub Copilot Extension installiert und eingeloggt
+- VS Code ab **1.102**
+- GitHub Copilot Extension, installiert und eingeloggt
 - Copilot Chat im **Agent Mode**
 
-### Konfiguration
+### Einrichten
 
-#### Option A: Projekt spezifisch (.vscode/mcp.json), empfohlen
-
-Leg dir eine `.vscode/mcp.json` im Projektverzeichnis an:
+Für ein Projekt legst du eine `.vscode/mcp.json` an:
 
 ```json
 {
   "servers": {
     "docsvault": {
       "type": "sse",
-      "url": "http://<SERVER-IP>:3000/sse"
+      "url": "http://<server>:3000/sse"
     }
   }
 }
 ```
 
-#### Option B: Global (User MCP Configuration)
+Für alle Projekte öffnest du mit `Ctrl+Shift+P` den Befehl **"MCP: Open User Configuration"** und fügst denselben Inhalt ein.
 
-`Ctrl+Shift+P` → **"MCP: Open User Configuration"** und das hier einfügen:
+Ersetze `<server>` durch die IP deines Servers, zum Beispiel `192.168.2.100`.
 
-```json
-{
-  "servers": {
-    "docsvault": {
-      "type": "sse",
-      "url": "http://<SERVER-IP>:3000/sse"
-    }
-  }
-}
-```
-
-So steht der Server in jedem Projekt bereit, ohne dass du pro Repo eine `.vscode/mcp.json` brauchst.
-
-> **Hinweis:** Die alte Methode über `settings.json` (`"mcp": { "servers": { ... } }`) ist ab VS Code 1.102 raus und durch die eigene `mcp.json` ersetzt. VS Code erkennt alte Einträge und bietet dir automatisch eine Migration an.
-
-Ersetz `<SERVER-IP>` durch die IP deines Servers (z.B. `192.168.2.100`).
-
-### Agent Mode aktivieren
+### Agent Mode
 
 Die MCP Tools laufen nur im **Agent Mode** von Copilot Chat:
 
 1. Copilot Chat öffnen (`Ctrl+Alt+I`)
-2. Sicherstellen, dass **Agent** als Modus ausgewählt ist (über den Mode Picker oben im Chat Fenster)
-3. Jetzt hat Copilot Zugriff auf die docsvault Tools
+2. Oben im Chat Fenster **Agent** als Modus wählen
+3. Ab jetzt kann Copilot die docsvault Tools nutzen
 
-> **Hinweis:** Die Chat UI wird regelmäßig umgebaut. Wenn kein Mode Picker zu sehen ist, ist Agent Mode wahrscheinlich schon der Standard. Die MCP Tools tauchen im Chat als verfügbare Tools auf, sobald der Server verbunden ist.
+Gibt es keinen Mode Picker, ist Agent Mode meist schon Standard. Sobald der Server verbunden ist, tauchen die Tools im Chat auf.
 
-### Verifizierung
+### Prüfen
 
-Im Agent Mode einfach eine Testfrage stellen:
+Stell im Agent Mode eine Testfrage:
 
 > Suche in der Doku nach Installation
 
-Copilot sollte die MCP Tools ziehen und dir Ergebnisse aus der Dokumentation liefern.
+Copilot sollte die MCP Tools aufrufen und mit Ergebnissen aus der Doku antworten.
 
-### Troubleshooting
+### Fehlersuche
 
-Falls der Server als "not connected" angezeigt wird:
+Steht der Server auf "not connected":
 
-1. **Server erreichbar?** Ruf im Browser `http://<SERVER-IP>:3000/sse` auf, es sollte eine SSE Verbindung starten
-2. **VS Code neu laden** über `Ctrl+Shift+P` → "Developer: Reload Window"
-3. **MCP Output prüfen** über `Ctrl+Shift+P` → "MCP: List Servers", das zeigt dir den Verbindungsstatus
-4. **Firewall** prüfen: Port 3000 muss vom Entwicklerrechner aus erreichbar sein
+1. **Server erreichbar?** `http://<server>:3000/sse` im Browser öffnen, es sollte eine SSE Verbindung starten
+2. **VS Code neu laden** über `Ctrl+Shift+P` und "Developer: Reload Window"
+3. **Status ansehen** über `Ctrl+Shift+P` und "MCP: List Servers"
+4. **Firewall prüfen**: Port 3000 muss vom Entwicklerrechner erreichbar sein

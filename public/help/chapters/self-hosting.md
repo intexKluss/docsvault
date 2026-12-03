@@ -1,14 +1,8 @@
 # Selbst hosten & Quellcode
 
-docsvault ist quelloffen. Wenn du es auf deiner eigenen Infrastruktur betreiben oder den Code anpassen willst, findest du hier den Einstieg.
+docsvault ist quelloffen. Der komplette Server liegt unter [github.com/intexKluss/docsvault](https://github.com/intexKluss/docsvault): Web Chat, MCP Server, Codex Anbindung und Dockerfile.
 
-## Die Repositories
-
-| Repo | Was drin ist |
-|------|--------------|
-| [docsvault](https://github.com/intexKluss/docsvault) | Der komplette Server: Web Chat, MCP Server, Codex Bridge und das Dockerfile. |
-
-Server und Inhalte sind bewusst getrennt: docsvault ist die Engine, deine Dokumentation sind die Daten. Die Vault Inhalte leben in einem eigenen Repo (oder einfach einem Ordner mit `.md`-Dateien). docsvault bringt selbst keinen Content mit, du kannst beliebig viele eigene Vaults einhängen.
+Inhalte bringt docsvault keine mit. Deine Doku liegt in einem eigenen Repo oder einfach in einem Ordner mit Markdown Dateien, und du hängst beliebig viele solcher Vaults ein.
 
 ## Schnellstart mit Docker
 
@@ -17,14 +11,15 @@ Server und Inhalte sind bewusst getrennt: docsvault ist die Engine, deine Dokume
 git clone https://github.com/intexKluss/docsvault.git
 cd docsvault
 
-# 2. Vault als Unterordner danebenlegen (dein eigenes Repo oder einfach ein Ordner mit .md-Dateien)
-git clone https://github.com/<dein-org>/<dein-vault-repo>.git vaults/docs
+# 2. Vault als Unterordner ablegen, eigenes Repo oder Ordner mit Markdown Dateien
+git clone https://github.com/<org>/<repo>.git vaults/docs
 
 # 3. Image bauen und starten
 docker build -t docsvault .
 docker run -d --name docsvault -p 3000:3000 \
   -v "$(pwd)/vaults:/app/vaults:ro" \
   -v docsvault-codex:/home/node/.codex \
+  -v docsvaultData:/app/data \
   docsvault
 ```
 
@@ -32,19 +27,19 @@ Danach läuft die Oberfläche unter `http://localhost:3000`.
 
 ## KI Login nicht vergessen
 
-Der Server startet, aber die KI antwortet erst nach dem Login. Beim Standard Image (Codex) meldest du dich einmal im laufenden Container an:
+Der Server startet auch ohne Login, die KI antwortet aber erst danach. Einmal im laufenden Container anmelden:
 
 ```bash
 docker exec -it docsvault codex login --device-auth
 ```
 
-Damit der Login einen Neustart übersteht, muss `/home/node/.codex` in einem Volume liegen (siehe das `-v docsvault-codex:...` oben). Welche Modelle dein Account nutzen darf, hängt vom Plan ab.
+Damit der Login einen Neustart übersteht, muss `/home/node/.codex` in einem Volume liegen, siehe `-v docsvault-codex:...` oben. Welche Modelle dein Account nutzen darf, hängt vom Plan ab.
 
 ## Ausführliche Anleitungen
 
-Im docsvault Repo liegen die vollständigen Docs:
+Im Repo unter `docs/`:
 
-- **`INSTALL-SERVER.md`**: Server produktiv aufsetzen: Docker, Volumes, Umgebungsvariablen, Reverse Proxy.
-- **`INSTALL-DEVELOPER.md`**: Lokal entwickeln, ohne Docker.
-- **`UPDATE-VAULT.md`**: Vault Inhalte aktualisieren.
-- **`ARCHITECTURE.md`**: Wie der Server intern aufgebaut ist.
+- **`docs/installServer.md`**: Server mit Docker betreiben, Volumes, Umgebungsvariablen, Auth und Fehlersuche
+- **`docs/installDeveloper.md`**: Coding Agents per MCP verbinden
+- **`docs/updateVault.md`**: Vaults anlegen und aktualisieren
+- **`docs/architecture.md`**: Aufbau des Servers, Tests und Dependency Updates
