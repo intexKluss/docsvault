@@ -143,7 +143,7 @@ scrollButtonEl.innerHTML = SVG_SCROLL_DOWN;
 chatEl.appendChild(scrollButtonEl);
 
 updateThemeButtons();
-fetch('/api/vaults?token=' + encodeURIComponent(apiToken)).then(function (response) {
+fetch('/api/vaults', { headers: { Authorization: 'Bearer ' + apiToken } }).then(function (response) {
   if (response.status !== 401) {
     connect();
     return;
@@ -155,12 +155,13 @@ fetch('/api/vaults?token=' + encodeURIComponent(apiToken)).then(function (respon
     return;
   }
 
+  apiToken = enteredToken.trim();
   try {
-    sessionStorage.setItem('docsvaultToken', enteredToken.trim());
+    sessionStorage.setItem('docsvaultToken', apiToken);
   } catch {
   }
-  location.reload();
-});
+  connect();
+}).catch(connect);
 
 landingInputEl.addEventListener('input', function () {
   autoResize(landingInputEl);
