@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { updateDependencies } from '../scripts/update-dependencies.js';
+import { updateDependencies } from '../../scripts/updateDependencies.js';
 
 var NPM_CLI_PATH = 'C:\\nodejs\\node_modules\\npm\\bin\\npm-cli.js';
 var INHERIT_STDIO = { stdio: 'inherit' };

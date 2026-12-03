@@ -5,7 +5,7 @@ import { loadPdfTexts } from '../src/vault/pdfText.js';
 import { searchDocs } from '../src/vault/vault.js';
 
 var TOP_COUNT = 3;
-var QUERIES_PATH = new URL('../eval/searchQueries.json', import.meta.url);
+var QUERIES_PATH = new URL('./searchQueries.json', import.meta.url);
 
 if (!process.argv[2]) {
   console.error('Aufruf: npm run eval -- <Vault Ordner>');

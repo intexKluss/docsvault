@@ -21,8 +21,8 @@ RUN mkdir -p /home/node/.codex && chown node:node /home/node/.codex
 
 COPY src/ ./src/
 COPY public/ ./public/
-COPY docker-entrypoint.sh ./
-RUN sed -i 's/\r$//' docker-entrypoint.sh && chmod +x docker-entrypoint.sh
+COPY dockerEntrypoint.sh ./
+RUN sed -i 's/\r$//' dockerEntrypoint.sh && chmod +x dockerEntrypoint.sh
 RUN mkdir -p /app/vaults /app/data && chown node:node /app/vaults /app/data
 
 # reports.json als leere JSONL-Datei anlegen, wird beim Betrieb gefüllt
@@ -40,4 +40,4 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=120s --retries=3 \
   CMD node -e "fetch('http://localhost:'+(process.env.PORT||3000)+'/api/health').then(r=>{if(!r.ok)throw 1}).catch(()=>process.exit(1))"
 
 ENTRYPOINT ["/usr/bin/tini", "--"]
-CMD ["./docker-entrypoint.sh"]
+CMD ["./dockerEntrypoint.sh"]
