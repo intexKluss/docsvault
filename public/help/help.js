@@ -9,7 +9,6 @@
   var activeNavEl = null;
   var scrollHeadingTimer = null;
 
-  var $title    = document.querySelector('.help-title');
   var $nav      = document.querySelector('.help-nav');
   var $article  = document.querySelector('.help-article');
   var $toc      = document.querySelector('.help-toc-bar');
@@ -35,11 +34,6 @@
         return r.json();
       })
       .then(function (data) {
-        if (data.accent && /^#[0-9a-f]{3,8}$|^(rgb|hsl|oklch)\(/i.test(data.accent)) {
-          document.documentElement.style.setProperty('--help-accent', data.accent);
-        }
-        $title.textContent = data.title || 'Help';
-        document.title = data.title || 'Help';
         buildNav(data.chapters, $nav);
         flattenChapters(data.chapters);
         preloadChapters();
