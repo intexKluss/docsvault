@@ -32,13 +32,41 @@ export async function loadPdfTexts(vaultPath, dataDir) {
     }
 
     var entry = cached[docPath];
-    if (!entry || entry.size !== stats.size || entry.mtimeMs !== stats.mtimeMs) {
-      entry = { size: stats.size, mtimeMs: stats.mtimeMs, pages: await extractPages(pdfPaths[pathIndex]) };
-      extracted++;
+    if (entry && entry.size === stats.size && entry.mtimeMs === stats.mtimeMs) {
+      current[docPath] = entry;
+      texts.set(docPath, entry.pages);
+      continue;
     }
 
-    current[docPath] = entry;
-    texts.set(docPath, entry.pages);
+    var pages = [];
+    try {
+      var loadingTask = getDocument({ data: new Uint8Array(readFileSync(pdfPaths[pathIndex])), verbosity: 0, isEvalSupported: false });
+      var pdf = await loadingTask.promise;
+      for (var pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
+        var page = await pdf.getPage(pageNumber);
+        var content = await page.getTextContent();
+        var text = '';
+        for (var itemIndex = 0; itemIndex < content.items.length; itemIndex++) {
+          text += content.items[itemIndex].str;
+          if (content.items[itemIndex].hasEOL) {
+            text += '\n';
+          }
+        }
+        pages.push(text.replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim());
+        page.cleanup();
+      }
+    } catch (error) {
+      console.warn(`[pdf] ${pdfPaths[pathIndex]} stops after ${pages.length} readable pages: ${error.message}`);
+    } finally {
+      if (loadingTask) {
+        await loadingTask.destroy();
+      }
+      loadingTask = null;
+    }
+
+    current[docPath] = { size: stats.size, mtimeMs: stats.mtimeMs, pages };
+    texts.set(docPath, pages);
+    extracted++;
   }
   pdfTexts.set(vaultPath, texts);
 
@@ -56,32 +84,4 @@ export function getPdfPages(vaultPath, docPath) {
   }
 
   return texts.get(docPath);
-}
-
-async function extractPages(fullPath) {
-  var pages = [];
-  try {
-    var loadingTask = getDocument({ data: new Uint8Array(readFileSync(fullPath)), verbosity: 0, isEvalSupported: false });
-    var pdf = await loadingTask.promise;
-    for (var pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
-      var page = await pdf.getPage(pageNumber);
-      var content = await page.getTextContent();
-      var text = '';
-      for (var itemIndex = 0; itemIndex < content.items.length; itemIndex++) {
-        text += content.items[itemIndex].str;
-        if (content.items[itemIndex].hasEOL) {
-          text += '\n';
-        }
-      }
-      pages.push(text.replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim());
-      page.cleanup();
-    }
-  } catch (error) {
-    console.warn(`[pdf] ${fullPath} stops after ${pages.length} readable pages: ${error.message}`);
-  }
-
-  if (loadingTask) {
-    await loadingTask.destroy();
-  }
-  return pages;
 }
