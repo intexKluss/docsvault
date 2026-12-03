@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { getDocument, version } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { walkMarkdownTree } from '../vault-registry.js';
 import { toDocPath } from './search-index.js';
 
@@ -10,7 +10,7 @@ export async function loadPdfTexts(vaultPath, dataDir) {
   var cachePath = '';
   var cached = {};
   if (dataDir) {
-    cachePath = join(dataDir, `pdfText.${basename(vaultPath)}.json`);
+    cachePath = join(dataDir, `pdfText.${basename(vaultPath)}.${version}.json`);
     try {
       cached = JSON.parse(readFileSync(cachePath, 'utf8')) || {};
     } catch {
@@ -24,7 +24,13 @@ export async function loadPdfTexts(vaultPath, dataDir) {
   var extracted = 0;
   for (var pathIndex = 0; pathIndex < pdfPaths.length; pathIndex++) {
     var docPath = toDocPath(vaultPath, pdfPaths[pathIndex]);
-    var stats = statSync(pdfPaths[pathIndex]);
+    try {
+      var stats = statSync(pdfPaths[pathIndex]);
+    } catch (error) {
+      console.warn(`[pdf] skip ${pdfPaths[pathIndex]}: ${error.message}`);
+      continue;
+    }
+
     var entry = cached[docPath];
     if (!entry || entry.size !== stats.size || entry.mtimeMs !== stats.mtimeMs) {
       entry = { size: stats.size, mtimeMs: stats.mtimeMs, pages: await extractPages(pdfPaths[pathIndex]) };
