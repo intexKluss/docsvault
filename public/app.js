@@ -905,11 +905,13 @@ function scrollToBottom(force) {
     return;
   }
 
-  requestAnimationFrame(function () {
-    messagesEl.scrollTo({ top: messagesEl.scrollHeight, behavior: force ? 'smooth' : 'auto' });
-    userScrolledUp = false;
-    updateScrollButton();
-  });
+  var behavior = 'auto';
+  if (force) {
+    behavior = 'smooth';
+  }
+  messagesEl.scrollTo({ top: messagesEl.scrollHeight, behavior });
+  userScrolledUp = false;
+  updateScrollButton();
 }
 
 function updateScrollButton() {
