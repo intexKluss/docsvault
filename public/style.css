@@ -569,6 +569,14 @@ body.landing #chat {
   max-width: 680px;
   width: 100%;
   margin: 0 auto;
+  animation: msgIn 240ms var(--ease-out);
+}
+
+@keyframes msgIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
 }
 
 .msg-user {
