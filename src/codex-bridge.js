@@ -33,7 +33,7 @@ export class CodexBridge {
     this.codexConfig = { features: { shell_tool: false, view_image: false, multi_agent: false, goals: false }, mcp_servers: { docsvault_chat: mcpServer } };
   }
 
-  async createSession(toolPrefix) {
+  createSession(toolPrefix) {
     var id = randomUUID();
     var registry = this.vaultRegistry;
     if (toolPrefix) {
