@@ -38,7 +38,7 @@ Fertig, kein Rebuild nötig.
 
 ## Content erzeugen (Dev Rechner)
 
-Wie die Markdown Dateien im Vault Repo entstehen, ist docsvault egal: von Hand geschrieben, aus einer bestehenden Doku exportiert, oder mit einem eigenen Crawler/Generator erzeugt. Falls dein Vault Repo so ein Tooling mitbringt, liegt es meist in einem eigenen Unterordner (z.B. `crawl/`) mit eigenem `README.md`, das den Ablauf beschreibt.
+Wie die Markdown Dateien und PDFs im Vault Repo entstehen, ist docsvault egal: von Hand geschrieben, aus einer bestehenden Doku exportiert, oder mit einem eigenen Crawler/Generator erzeugt. Den Ablauf beschreibt dann das README des Repos. Liegt die Doku dort in einem Unterordner, ist nur dieser Ordner der Vault. Beispiel otris: Das Repo `OtrisDokuCrawler` crawlt nach `doku/`, sein `Dockerfile.vault` baut aus `doku/` ein reines Datenimage, und dessen Inhalt landet auf dem Server unter `vaults/otris`.
 
 Nach der Content Erzeugung committen und pushen:
 
