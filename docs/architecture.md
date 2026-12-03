@@ -233,6 +233,8 @@ Im Browser kommen `marked`, `highlight.js` und `DOMPurify` per CDN.
 
 ## Entwickeln
 
+Lokal startest du den Server wie im [README](../README.md#lokal-starten).
+
 ```bash
 npm test
 npm run eval -- <Vault Ordner>

@@ -1,6 +1,6 @@
 # Server mit Docker
 
-Du brauchst Docker und Git.
+Du brauchst Docker und Git. Ohne Docker startest du den Server wie im [README](../README.md#lokal-starten).
 
 ## Einrichten
 
