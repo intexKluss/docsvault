@@ -8,14 +8,10 @@ export var DEFAULT_READ_LENGTH = 8000;
 export var MAX_READ_LENGTH = 200000;
 export var DEFAULT_MAX_RESULTS = 5;
 export var MAX_RESULTS = 100;
-export var DEFAULT_CONTEXT_LINES = 3;
-export var MAX_CONTEXT_LINES = 20;
 export var MIN_TOKEN_BUDGET = 50;
 export var MAX_TOKEN_BUDGET = 50000;
 export var CHARS_PER_TOKEN = 4;
 var MIN_READ_LENGTH = 200;
-var MAX_MATCH_SEGMENTS = 3;
-var MAX_MATCHES_PER_FILE = 10;
 var MAX_HEADINGS_PER_RESULT = 3;
 var MAX_SNIPPET_CHARS = 300;
 var MAX_SNIPPET_LINE_CHARS = 200;
@@ -152,8 +148,6 @@ export function readDoc(vaultPath, docPath, maxLength, options = {}) {
 
 export function searchDocs(vaultPath, query, options = {}) {
   var section = options.section;
-  var detailed = options.detailed === true;
-  var contextLines = clampInt(options.contextLines, 0, MAX_CONTEXT_LINES, DEFAULT_CONTEXT_LINES);
   var maxResults = clampInt(options.maxResults, 1, MAX_RESULTS, DEFAULT_MAX_RESULTS);
   var terms = queryTerms(query);
   if (terms.length === 0) {
@@ -224,10 +218,6 @@ export function searchDocs(vaultPath, query, options = {}) {
 
   var queryFold = foldText(query.trim());
   var ranked = aggregateByFile(hits, index, terms, queryFold);
-  var snippetSpan = Math.min(contextLines, 1);
-  if (detailed) {
-    snippetSpan = 1;
-  }
 
   var results = [];
   for (var resultIndex = 0; resultIndex < ranked.length && resultIndex < maxResults; resultIndex++) {
@@ -256,58 +246,10 @@ export function searchDocs(vaultPath, query, options = {}) {
       title: group.title,
       headings,
       locator: topSegment.locator,
-      snippet: buildSnippet(lines, topSegment, terms, index.idf, snippetSpan),
+      snippet: buildSnippet(lines, topSegment, terms, index.idf),
       score: Math.round(ranked[resultIndex].score * 10) / 10,
     };
 
-    if (detailed) {
-      var titleTerms = new Set(queryTerms(group.title));
-      var pathTerms = new Set(queryTerms(group.file));
-      var exactTitleMatch = foldText(group.title) === queryFold;
-      var titleTermMatch = false;
-      var pathTermMatch = false;
-      for (var matchTermIndex = 0; matchTermIndex < terms.length; matchTermIndex++) {
-        if (titleTerms.has(terms[matchTermIndex])) {
-          titleTermMatch = true;
-        }
-        if (pathTerms.has(terms[matchTermIndex])) {
-          pathTermMatch = true;
-        }
-      }
-      result.titleMatch = exactTitleMatch || titleTermMatch || pathTermMatch;
-      result.matches = buildMatches(lines, group.segments.slice(0, MAX_MATCH_SEGMENTS), terms, index.idf, contextLines);
-
-      if (result.matches.length === 0) {
-        var headingTerms = new Set(queryTerms(topSegment.heading));
-        var headingTermMatch = false;
-        for (var matchedTermIndex = 0; matchedTermIndex < topSegment.matchedTerms.length; matchedTermIndex++) {
-          if (headingTerms.has(foldText(topSegment.matchedTerms[matchedTermIndex]))) {
-            headingTermMatch = true;
-            break;
-          }
-        }
-
-        var syntheticText = '';
-        if (headingTermMatch) {
-          syntheticText = topSegment.heading;
-        } else if (exactTitleMatch || titleTermMatch) {
-          syntheticText = group.title;
-        } else if (pathTermMatch) {
-          syntheticText = group.file;
-        }
-        if (!syntheticText) {
-          syntheticText = result.snippet;
-        }
-        if (!syntheticText) {
-          syntheticText = group.file;
-        }
-        result.matches.push({
-          line: topSegment.startLine,
-          text: syntheticText,
-          heading: topSegment.heading,
-        });
-      }
-    }
     results.push(result);
   }
 
@@ -624,7 +566,7 @@ function staleFactor(filePath) {
   return 1;
 }
 
-function buildSnippet(lines, segment, terms, idf, span) {
+function buildSnippet(lines, segment, terms, idf) {
   var start = Math.max(0, segment.startLine - 1);
   var end = Math.min(lines.length, segment.endLine);
   var bestIndex = -1;
@@ -656,8 +598,8 @@ function buildSnippet(lines, segment, terms, idf, span) {
   }
 
   var snippet = '';
-  var snippetStart = Math.max(start, bestIndex - span);
-  var snippetEnd = Math.min(end, bestIndex + span + 1);
+  var snippetStart = Math.max(start, bestIndex - 1);
+  var snippetEnd = Math.min(end, bestIndex + 2);
   for (var snippetIndex = snippetStart; snippetIndex < snippetEnd; snippetIndex++) {
     var snippetLine = lines[snippetIndex].trim();
     if (snippetIndex !== bestIndex && isNoiseLine(snippetLine)) {
@@ -697,40 +639,6 @@ function lineWeight(line, terms, idf) {
     }
   }
   return weight;
-}
-
-function buildMatches(lines, segments, terms, idf, contextLines) {
-  var seen = new Set();
-  var matches = [];
-  for (var segmentIndex = 0; segmentIndex < segments.length; segmentIndex++) {
-    var segment = segments[segmentIndex];
-    var from = Math.max(0, segment.startLine - 1);
-    var to = Math.min(lines.length, segment.endLine);
-    for (var lineIndex = from; lineIndex < to && matches.length < MAX_MATCHES_PER_FILE; lineIndex++) {
-      if (isNoiseLine(lines[lineIndex]) || lineWeight(lines[lineIndex], terms, idf) <= 0) {
-        continue;
-      }
-
-      var contextStart = Math.max(from, lineIndex - contextLines);
-      var contextEnd = Math.min(to - 1, lineIndex + contextLines);
-      for (var contextIndex = contextStart; contextIndex <= contextEnd && matches.length < MAX_MATCHES_PER_FILE; contextIndex++) {
-        if (seen.has(contextIndex) || lines[contextIndex].trim() === '') {
-          continue;
-        }
-
-        seen.add(contextIndex);
-        matches.push({ line: contextIndex + 1, text: lines[contextIndex], heading: segment.heading });
-      }
-    }
-    if (matches.length >= MAX_MATCHES_PER_FILE) {
-      break;
-    }
-  }
-
-  matches.sort(function (first, second) {
-    return first.line - second.line;
-  });
-  return matches;
 }
 
 function applyTokenBudget(results, maxTokens) {

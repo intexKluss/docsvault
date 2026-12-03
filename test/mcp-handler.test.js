@@ -98,22 +98,17 @@ describe('MCP Handler', function () {
     assert.ok(!schema.safeParse({ path: 'a/b', max_length: 0 }).success);
   });
 
-  it('search bounds max_results and context_lines', function () {
+  it('search bounds max_results', function () {
     var schema = registryTools.otris_search.inputSchema;
     assert.ok(schema, 'search tool should have an input schema');
     assert.ok(schema.safeParse({ query: 'x' }).success);
-    assert.ok(schema.safeParse({ query: 'x', max_results: 100, context_lines: 20 }).success);
+    assert.ok(schema.safeParse({ query: 'x', max_results: 100 }).success);
     assert.ok(!schema.safeParse({ query: 'x', max_results: 101 }).success);
     assert.ok(!schema.safeParse({ query: 'x', max_results: 0 }).success);
-    assert.ok(!schema.safeParse({ query: 'x', context_lines: 21 }).success);
-    assert.ok(!schema.safeParse({ query: 'x', context_lines: -1 }).success);
   });
 
-  it('search accepts response_format and max_tokens', function () {
+  it('search accepts max_tokens', function () {
     var schema = registryTools.otris_search.inputSchema;
-    assert.ok(schema.safeParse({ query: 'x', response_format: 'concise' }).success);
-    assert.ok(schema.safeParse({ query: 'x', response_format: 'detailed' }).success);
-    assert.ok(!schema.safeParse({ query: 'x', response_format: 'verbose' }).success);
     assert.ok(schema.safeParse({ query: 'x', max_tokens: 500 }).success);
     assert.ok(!schema.safeParse({ query: 'x', max_tokens: 10 }).success);
   });

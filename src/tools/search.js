@@ -17,8 +17,6 @@ export function handleSearch(vaultPath, params) {
     return searchDocs(vaultPath, params.query, {
       section,
       maxResults: params.max_results,
-      contextLines: params.context_lines,
-      detailed: params.response_format === 'detailed',
       maxTokens: params.max_tokens,
     });
   } catch (err) {

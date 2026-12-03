@@ -233,53 +233,16 @@ describe('Vault', function () {
       assert.ok(result.error);
     });
 
-    it('does not return matches inside the frontmatter block', function () {
-      var results = searchDocs(VAULT_PATH, 'DocFile', { detailed: true });
+    it('does not take the snippet from the frontmatter block', function () {
+      var results = searchDocs(VAULT_PATH, 'DocFile');
       var docFile = findByFile(results, 'api/DocFile');
       assert.ok(docFile, 'DocFile sollte gefunden werden (Titel im Heading)');
-      for (var matchIndex = 0; matchIndex < docFile.matches.length; matchIndex++) {
-        var text = docFile.matches[matchIndex].text;
-        assert.notEqual(text.trim(), '---');
-        assert.ok(!/^title\s*:/.test(text.trim()), `frontmatter title leaked: ${text}`);
-        assert.ok(!/^source\s*:/.test(text.trim()), `frontmatter source leaked: ${text}`);
-      }
+      assert.doesNotMatch(docFile.snippet, /^(---|title\s*:|source\s*:)/m);
     });
 
-    it('attaches the nearest preceding heading to each match', function () {
-      var results = searchDocs(VAULT_PATH, 'upload', { detailed: true });
-      assert.ok(results.length > 0);
-      for (var resultIndex = 0; resultIndex < results.length; resultIndex++) {
-        var matches = results[resultIndex].matches;
-        for (var matchIndex = 0; matchIndex < matches.length; matchIndex++) {
-          assert.ok('heading' in matches[matchIndex], 'match braucht ein heading-Feld');
-          assert.equal(typeof matches[matchIndex].heading, 'string');
-        }
-      }
-
-      var docFile = findByFile(results, 'api/DocFile');
-      assert.ok(docFile);
-      var uploadHeadings = [];
-      for (var docMatchIndex = 0; docMatchIndex < docFile.matches.length; docMatchIndex++) {
-        if (/upload/i.test(docFile.matches[docMatchIndex].text)) {
-          uploadHeadings.push(docFile.matches[docMatchIndex].heading);
-        }
-      }
-      assert.equal(uploadHeadings[0], 'Methoden');
-    });
-
-    it('ranks title/path matches first with titleMatch flag', function () {
-      var results = searchDocs(VAULT_PATH, 'Interface', { detailed: true });
-      assert.ok(results.length > 0);
+    it('ranks title and path matches first', function () {
+      var results = searchDocs(VAULT_PATH, 'Interface');
       assert.equal(results[0].file, 'api/Interface');
-      assert.equal(results[0].titleMatch, true);
-    });
-
-    it('sets titleMatch flag on every detailed result', function () {
-      var results = searchDocs(VAULT_PATH, 'function', { detailed: true });
-      for (var resultIndex = 0; resultIndex < results.length; resultIndex++) {
-        assert.ok('titleMatch' in results[resultIndex]);
-        assert.equal(typeof results[resultIndex].titleMatch, 'boolean');
-      }
     });
 
     it('exposes a numeric score on each result', function () {
@@ -290,14 +253,11 @@ describe('Vault', function () {
       }
     });
 
-    it('strips trailing carriage returns from match text', function () {
-      var results = searchDocs(VAULT_PATH, 'carriage', { detailed: true });
+    it('strips trailing carriage returns from snippets', function () {
+      var results = searchDocs(VAULT_PATH, 'carriage');
       assert.ok(results.length > 0);
       for (var resultIndex = 0; resultIndex < results.length; resultIndex++) {
-        var matches = results[resultIndex].matches;
-        for (var matchIndex = 0; matchIndex < matches.length; matchIndex++) {
-          assert.ok(!matches[matchIndex].text.endsWith('\r'), `CR leaked: ${JSON.stringify(matches[matchIndex].text)}`);
-        }
+        assert.ok(!results[resultIndex].snippet.includes('\r'), `CR leaked: ${JSON.stringify(results[resultIndex].snippet)}`);
       }
     });
 
@@ -305,22 +265,6 @@ describe('Vault', function () {
       var results = searchDocs(VAULT_PATH, 'internals');
       for (var resultIndex = 0; resultIndex < results.length; resultIndex++) {
         assert.ok(!results[resultIndex].file.startsWith('crawl/'));
-      }
-    });
-
-    it('keeps the legacy result schema intact in detailed mode', function () {
-      var results = searchDocs(VAULT_PATH, 'function', { detailed: true });
-      assert.ok(results.length > 0);
-      for (var resultIndex = 0; resultIndex < results.length; resultIndex++) {
-        var result = results[resultIndex];
-        assert.ok('file' in result);
-        assert.ok('title' in result);
-        assert.ok(Array.isArray(result.matches));
-        for (var matchIndex = 0; matchIndex < result.matches.length; matchIndex++) {
-          assert.ok('line' in result.matches[matchIndex]);
-          assert.ok('text' in result.matches[matchIndex]);
-          assert.equal(typeof result.matches[matchIndex].line, 'number');
-        }
       }
     });
 
@@ -353,27 +297,9 @@ describe('Vault', function () {
     });
 
     it('surfaces the canonical title page even with many example hits', function () {
-      var results = searchDocs(VAULT_PATH, 'context', { maxResults: 3, detailed: true });
+      var results = searchDocs(VAULT_PATH, 'context', { maxResults: 3 });
       var contextPage = findByFile(results, 'Scripting/PortalscriptAPI/classes/context');
       assert.ok(contextPage, 'die kanonische context-Klasse muss in den top results sein');
-      assert.equal(contextPage.titleMatch, true);
-    });
-
-    it('caps matches per file and drops blank lines', function () {
-      var results = searchDocs(VAULT_PATH, 'token', { detailed: true });
-      var many = findByFile(results, 'api/Many');
-      assert.ok(many);
-      assert.ok(many.matches.length <= 10, `per-file cap verletzt: ${many.matches.length}`);
-      for (var matchIndex = 0; matchIndex < many.matches.length; matchIndex++) {
-        assert.notEqual(many.matches[matchIndex].text.trim(), '', 'leere zeile durchgerutscht');
-      }
-    });
-
-    it('honors context_lines for multi-token queries', function () {
-      var results = searchDocs(VAULT_PATH, 'Methoden upload', { contextLines: 2, detailed: true });
-      var docFile = findByFile(results, 'api/DocFile');
-      assert.ok(docFile);
-      assert.ok(docFile.matches.length >= 2, 'multi-token ohne kontext zurückgegeben');
     });
 
     it('folds umlauts so ascii query finds umlaut doc', function () {

@@ -11,8 +11,6 @@ import {
   DEFAULT_READ_LENGTH,
   DEFAULT_MAX_RESULTS,
   MAX_RESULTS,
-  DEFAULT_CONTEXT_LINES,
-  MAX_CONTEXT_LINES,
   MIN_TOKEN_BUDGET,
   MAX_TOKEN_BUDGET,
   CHARS_PER_TOKEN,
@@ -22,8 +20,6 @@ var MAX_SSE_SESSIONS = readIntEnv('MAX_SSE_SESSIONS', 100);
 // without readOnlyHint the codex cli moves calls from a read-only sandbox into an approval flow and cancels them headless
 var READONLY_TOOL = { readOnlyHint: true, openWorldHint: false };
 var MAX_RESULTS_SCHEMA = z.number().int().min(1).max(MAX_RESULTS).optional();
-var CONTEXT_LINES_SCHEMA = z.number().int().min(0).max(MAX_CONTEXT_LINES).optional();
-var RESPONSE_FORMAT_SCHEMA = z.enum(['concise', 'detailed']).optional();
 var MAX_TOKENS_SCHEMA = z.number().int().min(MIN_TOKEN_BUDGET).max(MAX_TOKEN_BUDGET).optional();
 var BASE_INSTRUCTIONS = `Read-only documentation vaults. Each vault has its own tool prefix.
 
@@ -137,8 +133,6 @@ function registerVaultTools(server, vault) {
       query: z.string().describe('Search terms.'),
       section: z.string().optional().describe('Limit to one section.'),
       max_results: MAX_RESULTS_SCHEMA.describe(`Default ${DEFAULT_MAX_RESULTS}.`),
-      context_lines: CONTEXT_LINES_SCHEMA.describe(`Only for "detailed". Default ${DEFAULT_CONTEXT_LINES}.`),
-      response_format: RESPONSE_FORMAT_SCHEMA.describe('"detailed" adds every matching line.'),
       max_tokens: MAX_TOKENS_SCHEMA.describe('Hard response budget.'),
     },
     READONLY_TOOL,
