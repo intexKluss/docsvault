@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { readChangeHistory, readChangeEntry } from '../change-tracker.js';
+import { readChangeHistory, readChangeEntry } from '../vault/changeTracker.js';
 import { readIntEnv } from './env.js';
 
 var API_RATE_LIMIT = readIntEnv('API_RATE_LIMIT_PER_MIN', 60);

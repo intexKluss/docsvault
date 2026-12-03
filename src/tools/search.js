@@ -1,6 +1,6 @@
 import { existsSync, statSync } from 'node:fs';
-import { isVaultFolder } from '../vault-registry.js';
-import { normalizeSection, searchDocs, unknownSectionError } from './vault.js';
+import { isVaultFolder } from '../vault/vaultRegistry.js';
+import { normalizeSection, searchDocs, unknownSectionError } from '../vault/vault.js';
 
 export function handleSearch(vaultPath, params) {
   if (!existsSync(vaultPath) || !statSync(vaultPath).isDirectory()) {

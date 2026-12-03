@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import { isSkippedDir, walkMarkdownTree } from '../vault-registry.js';
-import { buildSearchIndex, readFrontmatter, toDocPath } from './search-index.js';
+import { isSkippedDir, walkMarkdownTree } from './vaultRegistry.js';
+import { buildSearchIndex, readFrontmatter, toDocPath } from './searchIndex.js';
 
 var cache = new Map();
 

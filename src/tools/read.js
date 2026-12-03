@@ -1,4 +1,4 @@
-import { readDoc } from './vault.js';
+import { readDoc } from '../vault/vault.js';
 
 export function handleRead(vaultPath, params) {
   if (!params.path.trim()) {

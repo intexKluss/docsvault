@@ -1,5 +1,5 @@
-import { isVaultFolder } from '../vault-registry.js';
-import { listFiles, clampInt, normalizeSection, unknownSectionError } from './vault.js';
+import { isVaultFolder } from '../vault/vaultRegistry.js';
+import { listFiles, clampInt, normalizeSection, unknownSectionError } from '../vault/vault.js';
 
 export var DEFAULT_LIST_LIMIT = 50;
 export var MAX_LIST_LIMIT = 500;

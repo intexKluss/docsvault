@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import fs, { mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
 import { join, resolve } from 'node:path';
-import { slugify, loadVaultRegistry, describeVaults, walkMarkdownTree } from '../src/vault-registry.js';
-import { createTempVaultsRoot } from './helpers/temp-vault.js';
+import { slugify, loadVaultRegistry, describeVaults, walkMarkdownTree } from '../../src/vault/vaultRegistry.js';
+import { createTempVaultsRoot } from '../helpers/temp-vault.js';
 
 describe('slugify', function () {
   var cases = [

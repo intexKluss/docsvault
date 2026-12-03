@@ -1,8 +1,8 @@
 import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { getDocument, version } from 'pdfjs-dist/legacy/build/pdf.mjs';
-import { walkMarkdownTree } from '../vault-registry.js';
-import { toDocPath } from './search-index.js';
+import { walkMarkdownTree } from './vaultRegistry.js';
+import { toDocPath } from './searchIndex.js';
 
 var pdfTexts = new Map();
 

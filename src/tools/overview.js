@@ -1,6 +1,6 @@
-import { isVaultFolder } from '../vault-registry.js';
-import { getCachedSections } from './vault-cache.js';
-import { listFiles, normalizeSection, unknownSectionError } from './vault.js';
+import { isVaultFolder } from '../vault/vaultRegistry.js';
+import { getCachedSections } from '../vault/vaultCache.js';
+import { listFiles, normalizeSection, unknownSectionError } from '../vault/vault.js';
 
 var MAX_INLINE_SUBFOLDERS = 8;
 var MAX_INLINE_TITLES = 40;

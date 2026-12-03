@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
 import { basename, join } from 'node:path';
-import { createTempVaultsRoot } from './helpers/temp-vault.js';
+import { createTempVaultsRoot } from '../helpers/temp-vault.js';
 
 var testVault = createTempVaultsRoot({
   docs: {
@@ -28,7 +28,7 @@ it('indexes Markdown files in stable path order', async function () {
   syncBuiltinESMExports();
 
   try {
-    var searchIndex = await import('../src/tools/search-index.js?stable-path-order');
+    var searchIndex = await import('../../src/vault/searchIndex.js?stable-path-order');
     var index = searchIndex.buildSearchIndex(VAULT_PATH);
   } finally {
     fs.readdirSync = originalReaddirSync;

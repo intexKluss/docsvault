@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { relative, basename, sep } from 'node:path';
 import MiniSearch from 'minisearch';
-import { walkMarkdownTree } from '../vault-registry.js';
+import { walkMarkdownTree } from './vaultRegistry.js';
 import { getPdfPages } from './pdfText.js';
 
 var FIELD_BOOSTS = { title: 2, heading: 3, path: 1, body: 1 };

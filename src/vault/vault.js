@@ -1,9 +1,9 @@
 import { readFileSync, existsSync, statSync } from 'node:fs';
 import { join, basename, sep, resolve } from 'node:path';
-import { isSkippedDir, walkMarkdownTree } from '../vault-registry.js';
+import { isSkippedDir, walkMarkdownTree } from './vaultRegistry.js';
 import { getPdfPages } from './pdfText.js';
-import { getCachedSections, getCachedTitleIndex, getCachedSearchIndex } from './vault-cache.js';
-import { foldText, tokenize, queryTerms, splitIntoSections, normalizeSlashes, toDocPath, readFrontmatter } from './search-index.js';
+import { getCachedSections, getCachedTitleIndex, getCachedSearchIndex } from './vaultCache.js';
+import { foldText, tokenize, queryTerms, splitIntoSections, normalizeSlashes, toDocPath, readFrontmatter } from './searchIndex.js';
 
 export var DEFAULT_READ_LENGTH = 4000;
 export var MAX_READ_LENGTH = 25000;

@@ -1,7 +1,7 @@
 import { describe, it, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createTempVaultsRoot } from './helpers/temp-vault.js';
-import { loadVaultRegistry } from '../src/vault-registry.js';
+import { loadVaultRegistry } from '../src/vault/vaultRegistry.js';
 import { createMcpServer } from '../src/mcp-handler.js';
 import { handleSearch } from '../src/tools/search.js';
 

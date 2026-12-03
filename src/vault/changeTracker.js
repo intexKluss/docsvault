@@ -1,8 +1,8 @@
 import { readFileSync, writeFileSync, mkdirSync, existsSync, rmSync, renameSync } from 'node:fs';
 import { join, dirname, relative } from 'node:path';
-import { normalizeSlashes } from './tools/search-index.js';
-import { walkMarkdownTree } from './vault-registry.js';
-import { diffLines, buildHunks } from './line-diff.js';
+import { normalizeSlashes } from './searchIndex.js';
+import { walkMarkdownTree } from './vaultRegistry.js';
+import { diffLines, buildHunks } from './lineDiff.js';
 
 var MAX_ENTRIES = 30;
 var MAX_DIFF_LINES_PER_FILE = 400;

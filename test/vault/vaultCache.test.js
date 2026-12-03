@@ -2,9 +2,9 @@ import { describe, it, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { writeFileSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
-import { handleSearch } from '../src/tools/search.js';
-import { buildSearchIndex } from '../src/tools/search-index.js';
-import { createTempVaultsRoot } from './helpers/temp-vault.js';
+import { handleSearch } from '../../src/tools/search.js';
+import { buildSearchIndex } from '../../src/vault/searchIndex.js';
+import { createTempVaultsRoot } from '../helpers/temp-vault.js';
 
 var testVault = createTempVaultsRoot({
   cache: {

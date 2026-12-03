@@ -3,13 +3,13 @@ import fs from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
 import { join, resolve } from 'node:path';
 import { describe, it, after } from 'node:test';
-import { handleList } from '../src/tools/list.js';
-import { handleRead } from '../src/tools/read.js';
-import { splitIntoSections } from '../src/tools/search-index.js';
-import { handleSearch } from '../src/tools/search.js';
-import { getCachedSearchIndex, getCachedSections } from '../src/tools/vault-cache.js';
-import { listFiles, readDoc, searchDocs, DEFAULT_MAX_RESULTS } from '../src/tools/vault.js';
-import { createTempVaultsRoot } from './helpers/temp-vault.js';
+import { handleList } from '../../src/tools/list.js';
+import { handleRead } from '../../src/tools/read.js';
+import { splitIntoSections } from '../../src/vault/searchIndex.js';
+import { handleSearch } from '../../src/tools/search.js';
+import { getCachedSearchIndex, getCachedSections } from '../../src/vault/vaultCache.js';
+import { listFiles, readDoc, searchDocs, DEFAULT_MAX_RESULTS } from '../../src/vault/vault.js';
+import { createTempVaultsRoot } from '../helpers/temp-vault.js';
 
 var testVault = createTempVaultsRoot({
   otris: {

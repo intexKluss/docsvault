@@ -7,7 +7,7 @@ import { handleList, DEFAULT_LIST_LIMIT, MAX_LIST_LIMIT } from './tools/list.js'
 import { handleOverview } from './tools/overview.js';
 import { handleRead } from './tools/read.js';
 import { handleSearch } from './tools/search.js';
-import { DEFAULT_READ_LENGTH, DEFAULT_MAX_RESULTS, MAX_READ_LENGTH, MAX_RESULTS } from './tools/vault.js';
+import { DEFAULT_READ_LENGTH, DEFAULT_MAX_RESULTS, MAX_READ_LENGTH, MAX_RESULTS } from './vault/vault.js';
 
 var MAX_SSE_SESSIONS = readIntEnv('MAX_SSE_SESSIONS', 100);
 var READONLY_TOOL = { readOnlyHint: true, openWorldHint: false };

@@ -3,9 +3,9 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it, after, before } from 'node:test';
-import { loadPdfTexts } from '../src/tools/pdfText.js';
-import { listFiles, readDoc, searchDocs } from '../src/tools/vault.js';
-import { createTempVaultsRoot } from './helpers/temp-vault.js';
+import { loadPdfTexts } from '../../src/vault/pdfText.js';
+import { listFiles, readDoc, searchDocs } from '../../src/vault/vault.js';
+import { createTempVaultsRoot } from '../helpers/temp-vault.js';
 
 var FIRST_PAGE = 'Die erste Seite beschreibt nur das Vorwort und sonst gar nichts Wichtiges.';
 var SECOND_PAGE = 'Die Stoppwortliste wpl.swl liegt im Volltextindex Ordner des Servers bereit.';

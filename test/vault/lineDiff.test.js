@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { diffLines, buildHunks } from '../src/line-diff.js';
+import { diffLines, buildHunks } from '../../src/vault/lineDiff.js';
 
 describe('diffLines', function () {
   it('marks only the changed line', function () {
