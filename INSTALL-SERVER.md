@@ -1,319 +1,178 @@
-# Server Einrichtung (Docker)
+# Server mit Docker
 
-## Voraussetzungen
+Du brauchst Docker und Git.
 
-- Docker
-- Git
+## Einrichten
 
-## Installation
-
-### 1. Repo klonen
+### 1. Image bauen
 
 ```bash
 git clone https://github.com/intexKluss/docsvault.git
 cd docsvault
-```
-
-### 2. Docker Image bauen
-
-```bash
 docker build -t docsvault .
 ```
 
-Das Image ist schlank. Der Vault wird nicht mitgebaut, sondern per Volume gemountet. Der Build dauert unter 30 Sekunden (plus Download beim ersten Mal).
+Die Doku kommt nicht ins Image, sie wird beim Start als Volume eingehängt.
 
-### 3. Vaults vorbereiten
+### 2. Vaults ablegen
 
-**Das Konzept:** Der Container selbst enthält keinen Vault. Er liest sie zur Laufzeit aus einem Verzeichnis auf dem **Host**, das per `-v` in den Container Pfad `/app/vaults` gemountet wird.
-
-- **Der Host Pfad ist frei wählbar.** Auf Linux Servern ist `/srv/docsvault/vaults` Konvention. Auf einem Windows Dev Rechner kann es z.B. `C:\docsvault-test\vaults` sein. Wichtig ist nur: derselbe Pfad muss in Schritt 4 beim `docker run -v <HOSTPFAD>:/app/vaults` auftauchen.
-- **Kein `mkdir`, kein `cd` nötig.** `git clone URL TARGET-PFAD` legt alle Parent Ordner automatisch an.
-- **`/app/vaults` existiert nur im Container.** Vom Dockerfile angelegt, nicht auf deinem Host.
-
-**Empfehlung:** einen Ordner nach oben gehen (raus aus `docsvault/`) und die Vaults als Sibling anlegen. Dann liegen Server Code und Vaults sauber nebeneinander:
+Der Container liest die Vaults aus `/app/vaults`. Dort hängst du per `-v` einen beliebigen Ordner vom Host ein, auf Linux Servern üblicherweise `/srv/docsvault/vaults`. Jeder Unterordner davon ist ein Vault:
 
 ```bash
-cd ..
+git clone https://github.com/<org>/<repo>.git /srv/docsvault/vaults/docs
 ```
 
-```bash
-git clone https://github.com/<dein-org>/<dein-vault-repo>.git vaults/docs
-```
+`git clone` legt fehlende Ordner selbst an. Gehört `/srv` root, nimm `sudo` oder einen Ordner in deinem Home. Unter Windows geht zum Beispiel `C:\docsvault\vaults`. Wie ein Vault aufgebaut ist und wie du weitere anlegst, steht in [updateVault.md](updateVault.md).
 
-Ergibt folgende Struktur:
-
-```
-<dein-arbeitsordner>/
-├── docsvault/      <- der gerade geklonte Server-Code
-└── vaults/
-    └── docs/            <- der Vault mit _meta.json + den Markdown-Seiten
-```
-
-> **Server Setup (Linux Konvention):** Vaults oft unter `/srv/docsvault/vaults/`, ausführbar aus beliebigem Arbeitsverzeichnis:
-> ```bash
-> git clone https://github.com/<dein-org>/<dein-vault-repo>.git /srv/docsvault/vaults/docs
-> ```
-> Falls `/srv/` root gehört: `sudo git clone ...` oder ein anderes Verzeichnis wählen (z.B. `/home/<user>/docsvault-vaults/docs`).
->
-> **Windows Variante** (PowerShell):
-> ```powershell
-> git clone https://github.com/<dein-org>/<dein-vault-repo>.git C:\docsvault-test\vaults\docs
-> ```
-> Im `docker run -v` in Schritt 4 dann `C:/docsvault-test/vaults:/app/vaults` (Forward Slashes).
-
-**Weitere Vaults hinzufügen**, manuell, z.B.:
-
-```bash
-mkdir -p /srv/docsvault/vaults/team-notes
-```
-
-```bash
-cat > /srv/docsvault/vaults/team-notes/_meta.json <<'EOF'
-{
-  "name": "Team Notes",
-  "description": "Interne Richtlinien und Team-Konventionen.",
-  "toolPrefix": "team_notes"
-}
-EOF
-```
-
-Markdown Dateien ins Verzeichnis legen. Details zum `_meta.json`-Format siehe [README.md](README.md#vault-format-_metajson).
-
-### 4. Container starten
-
-**Linux/Mac:**
+### 3. Container starten
 
 ```bash
 docker run -d \
   --name docsvault \
   --restart unless-stopped \
   -p 3000:3000 \
-  -e ALLOW_NO_ORIGIN=true \
   -v /srv/docsvault/vaults:/app/vaults:ro \
   -v docsvault-codex:/home/node/.codex \
+  -v docsvaultData:/app/data \
   docsvault
 ```
 
-**Windows (PowerShell)**, absolute Pfade, Forward Slashes für Docker:
+Unter Windows in der PowerShell, Pfade mit Forward Slashes:
 
 ```powershell
-docker run -d --name docsvault --restart unless-stopped -p 3000:3000 -e ALLOW_NO_ORIGIN=true -v "C:/dein/pfad/zu/vaults:/app/vaults:ro" -v docsvault-codex:/home/node/.codex docsvault
+docker run -d --name docsvault --restart unless-stopped -p 3000:3000 -v "C:/docsvault/vaults:/app/vaults:ro" -v docsvault-codex:/home/node/.codex -v docsvaultData:/app/data docsvault
 ```
 
-**Dieser Platzhalter muss im `docker run` ersetzt werden:**
-- `/srv/docsvault/vaults` (Linux) bzw. `C:/dein/pfad/zu/vaults` (Windows): dein Host Pfad aus Schritt 3, also wohin du den Vault geklont hast
+Ein Volume ist immer `Host:Container:Optionen`. Anpassen musst du nur den Host Pfad der Vaults, also den Ordner aus Schritt 2:
+- `/app/vaults`: deine Vaults. `:ro` hängt sie read only ein, der Container schreibt dort nie.
+- `docsvault-codex`: Named Volume für den Codex Login, übersteht Neustart und Neubau.
+- `docsvaultData`: PDF Textcache und Änderungsverlauf. Ohne das Volume liest der erste Start nach jedem Neubau alle PDFs neu, und der Verlauf fängt von vorn an.
 
-Ein `ALLOWED_ORIGINS` brauchst du **nicht**: der Web Chat verbindet immer same origin, und same origin lässt der Server automatisch durch, egal über welche IP, Domain oder welchen Port die Seite aufgerufen wird. `ALLOWED_ORIGINS` braucht man nur, wenn das Frontend von einer **anderen** Origin aus zugreift (z.B. Reverse Proxy, der den `Host`-Header umschreibt).
+Bug Reports landen in `/app/reports.json` im Container und sind nach `docker rm` weg. Willst du sie behalten, ergänze `-e REPORTS_PATH=/app/data/reports.json`, dann liegen sie im Datenvolume.
 
-**Zum Volume Format `-v ...`:** Docker erwartet drei Teile getrennt mit `:`, also `HOSTPFAD:CONTAINERPFAD:OPTIONEN`.
+### 4. Codex Login
 
-```
--v "C:/docsvault web test/vaults : /app/vaults : ro"
-      └─────────┬──────────┘   └────┬────┘  └┬┘
-            Host-Pfad        Container-Pfad  read-only
-      (dein Windows-Ordner)  (server liest   (optional)
-                              hier die Vaults)
-```
-
-Der **Container Pfad `/app/vaults`** ist fix. Der Server sucht dort die Vaults, also nicht anfassen. Der **Host Pfad** ist dein frei wählbarer Ordner aus Schritt 3. Das `:ro` am Ende ist optional (read only, verhindert dass der Container in deinen Ordner schreibt).
-
-Analog für das zweite Volume `-v docsvault-codex:/home/node/.codex`:
-- `docsvault-codex`: named volume (Docker verwaltet das automatisch, keine Host Datei nötig)
-- `/home/node/.codex`: Container Pfad wo Codex seine Auth speichert
-- Keine Optionen (read write)
-
-> **Bug Reports persistent machen** (optional): Standardmäßig landen Bug Reports in `/app/reports.json` **im Container**, verschwinden also beim `docker rm`. Wenn du sie über Container Rebuilds hinweg behalten willst, mounte eine Host Datei drauf:
-> - Host Datei vorher anlegen: Linux `touch /srv/docsvault/reports.json` bzw. Windows `New-Item -ItemType File "C:\pfad\reports.json" -Force`
-> - Beim `docker run` ergänzen: `-v /srv/docsvault/reports.json:/app/reports.json` (Linux) bzw. `-v "C:/pfad/reports.json:/app/reports.json"` (Windows)
-> - **Wichtig (Linux):** Der Container läuft als User `node` (uid 1000). Die gemountete Host Datei muss diesem User gehören, sonst kann der Server nicht reinschreiben: `chown 1000:1000 /srv/docsvault/reports.json`. Sonst landen Reports nur im Container Log als Fehler.
-
-Die Volumes sorgen dafür, dass Vaults, Codex Auth und Bug Reports bei Container Rebuilds erhalten bleiben.
-
-### 5. Codex Login (einmalig)
-
-Der Web Chat nutzt die Codex CLI mit ChatGPT Account (kein API Key nötig). Login per Device Auth:
+Einmalig per Device Auth:
 
 ```bash
 docker exec -it docsvault codex login --device-auth
 ```
 
-So läufts:
-1. Es erscheint ein Link: `https://auth.openai.com/codex/device`
-2. Diesen Link im Browser öffnen (von jedem Rechner aus, nicht nur vom Server)
-3. Den angezeigten Code eingeben (z.B. `G794-T9AN6`, läuft nach 15 Minuten ab)
-4. Mit dem OpenAI/ChatGPT Account einloggen
-5. Organisation auswählen falls gefragt
-6. In der PowerShell/Terminal erscheint "Login successful"
+Der Befehl zeigt den Link `https://auth.openai.com/codex/device` und einen Code. Link auf einem beliebigen Rechner öffnen, Code eingeben (gilt 15 Minuten), mit dem ChatGPT Account anmelden und bei Bedarf die Organisation wählen. Danach steht im Terminal "Login successful". Ein API Key ist nicht nötig.
 
-Der Token wird im Volume `docsvault-codex` gespeichert und überlebt Container Restarts und Rebuilds. Erneut einloggen musst du nur, wenn der Token abläuft.
+Läuft der Token irgendwann ab, denselben Befehl nochmal. Ohne Login laufen die MCP Tools trotzdem, nur der Web Chat antwortet nicht.
 
-**Erneut einloggen** (z.B. nach Token Ablauf):
+### 5. Prüfen
 
 ```bash
-docker exec -it docsvault codex login --device-auth
-```
-
-Gleicher Befehl wie beim ersten Mal.
-
-**Hinweis:** Ohne Login startet der Server und die MCP Tools funktionieren, aber der Web Chat kann keine Antworten generieren.
-
-### 6. Testen
-
-```bash
-# Health Check (zeigt Status + Anzahl Vaults)
 curl http://localhost:3000/api/health
-
-# Liste der konfigurierten Vaults
 curl http://localhost:3000/api/vaults
-
-# Web UI im Browser öffnen
-open http://localhost:3000
-
-# MCP SSE Endpoint (Ctrl+C zum Beenden)
-curl -N http://localhost:3000/sse
-
-# Docker Health Status
 docker inspect --format='{{.State.Health.Status}}' docsvault
 ```
 
-### 7. Entwickler verbinden
-
-Entwickler verbinden Codex per MCP:
-
-```bash
-codex mcp add docsvault --url http://SERVER-IP:3000/mcp
-```
-
-Claude Code als MCP Client verbinden:
-
-```bash
-claude mcp add --transport http --scope user docsvault http://SERVER-IP:3000/mcp
-```
-
-Weitere Clients stehen in [INSTALL-DEVELOPER.md](INSTALL-DEVELOPER.md).
+`/api/health` liefert `{"status":"ok","vaults":<Anzahl>}`. Der Web Chat läuft unter `http://localhost:3000`. Wie sich Coding Agents verbinden, steht in [installDeveloper.md](installDeveloper.md).
 
 ## Umgebungsvariablen
 
-| Variable | Default | Beschreibung |
-|----------|---------|--------------|
-| `PORT` | `3000` | Server Port |
-| `VAULTS_ROOT` | `/app/vaults` (Image) | Wurzel Verzeichnis der Vaults im Container (Volume Mount). Außerhalb von Docker: `./vaults` |
-| `DATA_DIR` | `/app/data` (Image) | Änderungsverlauf und PDF Textcache. Außerhalb von Docker ohne Default, dann gibt es beides nicht |
-| `ALLOWED_ORIGINS` | kein | Zusätzlich erlaubte Origins für den WebSocket (kommasepariert). Same origin ist immer erlaubt, nur nötig wenn das Frontend von einer anderen Origin zugreift (z.B. Reverse Proxy mit Host Rewrite) |
-| `CODEX_MODEL` | `gpt-5.6-luna` | Modell für den Chat |
+| Variable | Default | Wirkung |
+|----------|---------|---------|
+| `PORT` | `3000` | Port des Servers |
+| `VAULTS_ROOT` | `vaults/` im Repo, im Image `/app/vaults` | Ordner mit den Vaults |
+| `DATA_DIR` | kein, im Image `/app/data` | PDF Textcache und Änderungsverlauf. Ohne Wert gibt es beides nicht |
+| `REPORTS_PATH` | `reports.json` im Repo, im Image `/app/reports.json` | Datei für die Bug Reports |
+| `API_TOKEN` | kein | Schaltet die Token Auth ein, siehe [Sicherheit und Auth](#sicherheit-und-auth) |
+| `CODEX_MODEL` | `gpt-5.6-luna` | Modell für den Chat. Kennt der Account den Namen nicht, scheitert der Warm up und der Grund steht im Log |
 | `CODEX_REASONING_EFFORT` | `low` | Reasoning Stufe für den Chat |
-| `ALLOW_NO_ORIGIN` | `false` | WebSocket Verbindungen ohne Origin Header erlauben (für Clients außerhalb des Browsers) |
-| `MAX_SESSIONS` | `50` | Max gleichzeitige Chat Sessions |
-| `RATE_LIMIT_PER_MIN` | `10` | WebSocket Nachrichten pro Minute pro IP |
-| `API_RATE_LIMIT_PER_MIN` | `60` | Requests auf `/api` pro Minute pro IP |
-| `TRUST_PROXY` | kein | Proxy Konfiguration (`loopback`, IP, etc.) |
-| `MAX_MESSAGE_LENGTH` | `2000` | Max Zeichen pro Chat Nachricht |
-| `API_TOKEN` | kein | Wenn gesetzt: erzwingt Token Auth auf `/api` außer `/api/health`, `/sse`, `/messages`, `/mcp` und dem WebSocket. Unset = offen (Default Verhalten) |
+| `CODEX_PATH` | kein | Eigene Codex CLI statt der aus dem SDK |
+| `CODEX_DEBUG` | kein | `1` oder `true` loggt jedes Codex Event |
+| `MAX_SESSIONS` | `50` | Gleichzeitige Chat Sessions |
+| `MAX_SSE_SESSIONS` | `100` | Gleichzeitige MCP Verbindungen über SSE |
+| `MAX_MESSAGE_LENGTH` | `2000` | Zeichen pro Chat Nachricht. Der Web Chat selbst prüft fest auf 2000 |
+| `RATE_LIMIT_PER_MIN` | `10` | WebSocket Nachrichten pro Minute und IP |
+| `API_RATE_LIMIT_PER_MIN` | `60` | Requests auf `/api` pro Minute und IP |
+| `ALLOWED_ORIGINS` | kein | Weitere erlaubte WebSocket Origins, mit Komma getrennt. Same origin ist immer erlaubt |
+| `ALLOW_NO_ORIGIN` | kein | Jeder Wert erlaubt WebSocket Verbindungen ohne Origin Header, also Clients außerhalb des Browsers |
+| `TRUST_PROXY` | kein | Express `trust proxy` hinter einem Reverse Proxy, zum Beispiel `loopback` oder die Anzahl der Proxies. `true` wird zu `loopback` |
 
-Zahlen müssen ganze Zahlen ab 1 sein (`1e3` gilt als 1000). Ist ein Wert ungültig (zum Beispiel `MAX_SESSIONS=abc`, `50abc`, `1.5` oder `0`), gilt der Default, und der Server schreibt eine Warnung ins Log.
+Zahlen müssen ganze Zahlen ab 1 sein, `1e3` gilt als 1000. Bei ungültigen Werten wie `abc`, `50abc`, `1.5` oder `0` nimmt der Server den Default und schreibt eine Warnung ins Log.
 
 ## Endpoints
 
-| Pfad | Typ | Beschreibung |
-|------|-----|--------------|
-| `/` | Web UI | Chat Oberfläche |
-| `/help/` | Web UI | Installationshilfe für Entwickler |
+| Pfad | Typ | Inhalt |
+|------|-----|--------|
+| `/` | Web UI | Chat |
+| `/help/` | Web UI | Hilfe zum Verbinden der Coding Agents |
 | `/changes.html` | Web UI | Änderungsverlauf der Vaults |
-| `/api/health` | REST | Health Check + Vault Anzahl |
-| `/api/vaults` | REST | Liste aller konfigurierten Vaults |
-| `/api/<prefix>/changes` | REST | Änderungsverlauf des Vaults |
-| `/api/<prefix>/changes/:id` | REST | Einzelne Änderung mit Diffs |
-| `/mcp` | MCP | Streamable HTTP Transport |
-| `/sse` + `/messages` | MCP | SSE Transport (Legacy) |
+| `/api/health` | REST | Status und Anzahl der Vaults |
+| `/api/vaults` | REST | Alle Vaults mit Präfix, Name und Beschreibung |
+| `/api/<prefix>/changes` | REST | Änderungsverlauf eines Vaults |
+| `/api/<prefix>/changes/:id` | REST | Eine Änderung mit Diffs |
+| `/mcp` | MCP | Streamable HTTP |
+| `/sse` und `/messages` | MCP | SSE, der alte Transport |
 
-`<prefix>` ist der `toolPrefix` aus der `_meta.json` des jeweiligen Vaults (Beispiel oben: `docs`). Suchen und Lesen gibt es nur über MCP.
+`<prefix>` ist der `toolPrefix` aus der `_meta.json` des Vaults. Suchen und Lesen gibt es nur über MCP.
 
-## Sicherheit
+## Sicherheit und Auth
 
-- Container läuft als non root User (`node`, uid 1000)
-- Built in Health Check (alle 30 s, 120 s Startphase)
-- Rate Limiting für WebSocket und `/api`
-- Origin Validierung **nur** für WebSocket Verbindungen
-- CSP Header auf allen Responses
+Ohne `API_TOKEN` sind `/api` und MCP (`/sse`, `/messages`, `/mcp`) ohne Login und ohne Origin Check erreichbar. Wer den Port erreicht, kann alle Vaults lesen. Die Origin Prüfung gilt nur für den WebSocket des Web Chats, und Rate Limiting bremst nur, es schützt nicht.
 
-**Ehrlich, damit keine falschen Annahmen entstehen:** `/api` und MCP (`/sse`, `/messages`, `/mcp`) haben **keinen Origin Check** und sind **standardmäßig ohne Authentifizierung** erreichbar. Origin Validierung schützt nur den WebSocket (Web Chat). Rate Limiting bremst Missbrauch, ist aber keine Zugriffskontrolle.
+Mit `API_TOKEN`, also zum Beispiel `-e API_TOKEN=<geheim>`, verlangen `/api` außer `/api/health`, `/sse`, `/messages`, `/mcp` und der WebSocket den Token, als `Authorization: Bearer <token>` oder als `?token=<token>`. `/api/health` bleibt offen, weil der Docker Health Check keinen Token schickt. Web Chat und Änderungsseite fragen einmal nach dem Token und merken ihn sich im sessionStorage des Browsers. Läuft der Server nicht nur im internen Netz, setz den Token oder leg den Port hinter Reverse Proxy oder VPN.
 
-**Auth aktivieren (`API_TOKEN`):** Setzt du die ENV Variable `API_TOKEN` (z.B. `-e API_TOKEN=<geheim>` im `docker run`), verlangen `/api` (außer `/api/health`), `/sse`, `/messages`, `/mcp` und der WebSocket einen Token, als `Authorization: Bearer <TOKEN>` oder als `?token=<TOKEN>`. Der Web Chat und die Änderungsseite fragen einmal danach und merken ihn sich im sessionStorage des Browsers. Ohne gesetztes `API_TOKEN` bleiben alle Endpoints offen. Für öffentlich erreichbare Deployments unbedingt `API_TOKEN` setzen oder den Port hinter Reverse Proxy / VPN dichtmachen.
+Der Container läuft als User `node` (uid 1000), prüft seine Gesundheit alle 30 s mit 120 s Startphase und schickt auf allen Antworten einen CSP Header.
 
-## Update
+## Aktualisieren
 
-### Vault aktualisieren (neue Doku Version)
+Neue Doku: im Vault `git pull`, dann `docker restart docsvault`. Ein Neubau ist nicht nötig, Details in [updateVault.md](updateVault.md).
 
-Dein Vault liegt in seinem eigenen Repo. Update Workflow auf dem Server:
-
-```bash
-cd /srv/docsvault/vaults/docs
-```
-
-```bash
-git pull
-```
-
-```bash
-docker restart docsvault
-```
-
-Details zum Aktualisieren und Pushen des Vault Repos: [UPDATE-VAULT.md](UPDATE-VAULT.md).
-
-Kein Rebuild nötig, die Vaults liegen außerhalb des Images.
-
-### Code Update / Rebuild
+Neuer Code:
 
 ```bash
 cd docsvault
 git pull
 docker build -t docsvault .
 docker stop docsvault && docker rm docsvault
-docker run -d \
-  --name docsvault \
-  --restart unless-stopped \
-  -p 3000:3000 \
-  -e ALLOW_NO_ORIGIN=true \
-  -v /srv/docsvault/vaults:/app/vaults:ro \
-  -v docsvault-codex:/home/node/.codex \
-  docsvault
 ```
 
-Die Codex Auth bleibt im Named Volume `docsvault-codex` erhalten, kein erneutes Login nötig. Die Vaults bleiben ebenfalls erhalten, sie liegen auf dem Host.
+Danach denselben `docker run` wie in Schritt 3. Login, Daten und Vaults liegen in Volumes oder auf dem Host und bleiben erhalten.
 
-## Troubleshooting
-
-### Container startet, aber Health Check schlägt fehl
+## Nützliche Befehle
 
 ```bash
-docker logs docsvault
+docker logs docsvault -f                          # Logs live verfolgen
+docker logs docsvault 2>&1 | grep "tool-calls"    # Tool Aufrufe pro Frage
+docker exec docsvault codex login status          # Codex Login prüfen
+docker exec docsvault tail -5 /app/reports.json   # letzte Bug Reports, sonst dein REPORTS_PATH
 ```
 
-Der Server sollte `Server läuft auf http://localhost:3000` loggen. Wenn nicht, prüf ob Port 3000 frei ist. Vorher liest er die PDFs und baut den Suchindex, beim ersten Start ohne PDF Cache dauert das beim otris Vault mit 208 PDFs etwa 15 s. Fehlschläge in den ersten 120 s zählt Docker nicht.
+## Fehlersuche
 
-### WebSocket verbindet nicht (Web Chat tot, Browser Konsole zeigt "WebSocket connection failed")
+### Health Check schlägt fehl
 
-Zuerst in die Container Logs schauen, der Server loggt jede abgelehnte Verbindung mit Grund:
+`docker logs docsvault` ansehen. Fertig ist der Server, wenn `Server läuft auf http://localhost:3000` im Log steht. Vorher liest er die PDFs und baut den Suchindex. Ohne PDF Cache dauert das beim otris Vault mit 208 PDFs etwa 15 s, Fehlschläge in den ersten 120 s zählt Docker nicht. Kommt die Zeile gar nicht, prüf, ob Port 3000 frei ist.
+
+### Web Chat verbindet nicht
+
+Der Server loggt jede WebSocket Verbindung, die er wegen der Origin ablehnt, mit Grund:
 
 ```bash
 docker logs docsvault 2>&1 | grep "ws rejected"
 ```
 
-- `Origin "..." passt nicht zu Host "..."`: die Seite läuft hinter einem Proxy, der den `Host`-Header umschreibt. Die im Log gezeigte Origin in `ALLOWED_ORIGINS` eintragen (exakter String inkl. Protokoll und Port), oder den Proxy den originalen `Host`-Header durchreichen lassen (nginx: `proxy_set_header Host $host;`).
-- `kein Origin-Header`: WebSocket Clients außerhalb des Browsers brauchen `ALLOW_NO_ORIGIN=true`.
+- **Origin passt nicht zum Host**: Ein Proxy schreibt den `Host` Header um. Entweder den Header durchreichen (nginx: `proxy_set_header Host $host;`) oder die Origin aus dem Log exakt, mit Protokoll und Port, in `ALLOWED_ORIGINS` eintragen.
+- **Kein Origin Header**: Clients außerhalb des Browsers brauchen `ALLOW_NO_ORIGIN`.
+- **Kein Eintrag im Log**: Bei gesetztem `API_TOKEN` fehlt der Token oder stimmt nicht. Das loggt der Server nicht.
 
-Same origin Zugriffe (Seite direkt über `http://SERVER:3000` aufgerufen) laufen ohne Konfiguration. Wenn es da hängt, liegt es nicht an Origins, sondern an Firewall/Port Mapping.
+Rufst du die Seite direkt über `http://<server>:3000` auf, sind Origins nie das Problem. Dann eher Firewall oder Port Mapping.
 
-### Chat antwortet nicht / Fehler bei Verarbeitung
+### Chat antwortet nicht
 
-Der Server startet, aber Chat Anfragen schlagen fehl:
-- Prüf ob Codex eingeloggt ist: `docker exec docsvault codex login status`
-- Neu einloggen: `docker exec -it docsvault codex login --device-auth`
-- Container Logs prüfen: `docker logs docsvault`
-- Die MCP Tools funktionieren auch ohne Login, nur der Chat braucht ihn.
+- Login prüfen mit `docker exec docsvault codex login status`, neu einloggen mit `docker exec -it docsvault codex login --device-auth`
+- Die Startseite zeigt, woran der Warm up scheitert: abgelaufene Anmeldung heißt neu einloggen, keine Verbindung zur Doku heißt, der interne MCP Aufruf auf `127.0.0.1` klappt nicht
+- Ein unbekanntes `CODEX_MODEL` lässt den Warm up scheitern, der Grund steht in `docker logs docsvault`
 
 ### MCP Client verbindet nicht
 
-1. Prüf ob der Server erreichbar ist: `curl http://SERVER-IP:3000/api/health`
-2. Prüf ob SSE funktioniert: `curl -N http://SERVER-IP:3000/sse`
-3. Firewall Regeln prüfen (Port 3000 muss offen sein)
+1. Server erreichbar? `curl http://<server>:3000/api/health`
+2. SSE erreichbar? `curl -N http://<server>:3000/sse`, der Stream bleibt offen, Ctrl+C beendet ihn
+3. Firewall: Port 3000 muss offen sein
+4. Mit `API_TOKEN` antworten `/sse` und `/mcp` ohne Token mit 401
