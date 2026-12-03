@@ -109,9 +109,11 @@ test('points codex at the own /mcp endpoint as a required server', async functio
   var blankTokenSession = await new CodexBridge([], 3123, resolveAvailableModel('low')).createSession();
 
   assert.deepEqual(configs[0], {
+    features: { shell_tool: false },
     mcp_servers: { docsvault_chat: { url: 'http://127.0.0.1:3123/mcp', required: true } },
   });
   assert.deepEqual(configs[1], {
+    features: { shell_tool: false },
     mcp_servers: {
       docsvault_chat: { url: 'http://127.0.0.1:3123/mcp', required: true, bearer_token_env_var: 'API_TOKEN' },
     },

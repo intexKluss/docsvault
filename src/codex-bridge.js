@@ -28,7 +28,7 @@ export class CodexBridge {
       mcpServer.bearer_token_env_var = 'API_TOKEN';
       this.codexEnv.API_TOKEN = apiToken;
     }
-    this.codexConfig = { mcp_servers: { docsvault_chat: mcpServer } };
+    this.codexConfig = { features: { shell_tool: false }, mcp_servers: { docsvault_chat: mcpServer } };
   }
 
   async createSession(toolPrefix) {
