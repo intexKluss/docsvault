@@ -128,11 +128,7 @@ function registerVaultTools(server, vault) {
       var text = '';
       for (var resultIndex = 0; resultIndex < results.length; resultIndex++) {
         var hit = results[resultIndex];
-        var heading = hit.title;
-        if (hit.headings.length > 0) {
-          heading = hit.headings[0];
-        }
-        text += `${hit.file}\n  ${hit.locator} ${heading}: ${hit.snippet}\n`;
+        text += `${hit.file}\n  ${hit.locator} ${hit.heading}: ${hit.snippet}\n`;
       }
       return textContent(text.trimEnd());
     }

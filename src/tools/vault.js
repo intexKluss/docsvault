@@ -10,7 +10,6 @@ export var MAX_READ_LENGTH = 25000;
 export var DEFAULT_MAX_RESULTS = 5;
 export var MAX_RESULTS = 100;
 var MIN_READ_LENGTH = 200;
-var MAX_HEADINGS_PER_RESULT = 3;
 var MAX_SNIPPET_CHARS = 160;
 var MAX_HEAL_CANDIDATES = 8;
 var TOC_MIN_HEADINGS = 5;
@@ -221,7 +220,7 @@ export function searchDocs(vaultPath, query, options = {}) {
   var ranked = aggregateByFile(hits, index, terms, queryFold);
 
   var results = [];
-  for (var resultIndex = 0; resultIndex < ranked.length && resultIndex < maxResults; resultIndex++) {
+  for (var resultIndex = 0; resultIndex < ranked.length && results.length < maxResults; resultIndex++) {
     var group = ranked[resultIndex].group;
     var pdfPages = getPdfPages(vaultPath, group.file);
     if (pdfPages) {
@@ -234,26 +233,20 @@ export function searchDocs(vaultPath, query, options = {}) {
       try {
         lines = readFileSync(filePath, 'utf8').split(/\r?\n/);
       } catch (error) {
-        throw new Error(`Failed to read Markdown file "${filePath}": ${error.message}`);
-      }
-    }
-
-    var headings = [];
-    for (var segmentIndex = 0; segmentIndex < group.segments.length; segmentIndex++) {
-      var segment = group.segments[segmentIndex];
-      if (segment.level >= 2 && !headings.includes(segment.heading)) {
-        headings.push(segment.heading);
-      }
-      if (headings.length >= MAX_HEADINGS_PER_RESULT) {
-        break;
+        console.warn(`[search] skip unreadable page ${filePath}: ${error.message}`);
+        continue;
       }
     }
 
     var topSegment = group.segments[0];
+    var heading = group.title;
+    if (topSegment.level >= 2) {
+      heading = topSegment.heading;
+    }
     var result = {
       file: group.file,
       title: group.title,
-      headings,
+      heading,
       locator: topSegment.locator,
       snippet: buildSnippet(lines, topSegment, terms, index.idf),
       score: Math.round(ranked[resultIndex].score * 10) / 10,

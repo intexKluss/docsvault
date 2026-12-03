@@ -37,17 +37,17 @@ describe('vault cache', function () {
     );
   });
 
-  it('exposes Markdown read failures through the search error result', function (testContext) {
+  it('skips a page that vanished after indexing and logs it', function (testContext) {
     clearVaultCache(BROKEN_VAULT_PATH);
     var first = handleSearch(BROKEN_VAULT_PATH, { query: 'MissingMarkdownNeedle' });
     assert.equal(first.length, 1);
 
     unlinkSync(join(BROKEN_VAULT_PATH, 'nested', 'Broken.md'));
-    var errorLog = testContext.mock.method(console, 'error', function () {});
+    var warnLog = testContext.mock.method(console, 'warn', function () {});
 
     var second = handleSearch(BROKEN_VAULT_PATH, { query: 'MissingMarkdownNeedle' });
-    assert.equal(second.error, 'Search index unavailable.');
-    assert.match(errorLog.mock.calls[0].arguments[0], /Broken\.md/);
+    assert.deepEqual(second, []);
+    assert.match(warnLog.mock.calls[0].arguments[0], /Broken\.md/);
   });
 
   it('counts every successfully read Markdown file', function () {

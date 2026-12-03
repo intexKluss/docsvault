@@ -281,7 +281,7 @@ describe('Vault', function () {
       for (var resultIndex = 0; resultIndex < results.length; resultIndex++) {
         assert.ok('file' in results[resultIndex]);
         assert.ok('title' in results[resultIndex]);
-        assert.ok(Array.isArray(results[resultIndex].headings), 'headings fehlt');
+        assert.equal(typeof results[resultIndex].heading, 'string');
         assert.equal(typeof results[resultIndex].snippet, 'string');
         assert.ok(!('matches' in results[resultIndex]), 'concise darf keine matches enthalten');
       }
@@ -351,8 +351,8 @@ describe('Vault', function () {
 
     it('reports the matched heading so a follow-up read can target it', function () {
       var results = searchDocs(VAULT_PATH, 'Mappentyp Eigenschaft hasInvoicePlugin');
-      assert.equal(results[0].headings[0], 'hasInvoicePlugin');
-      var doc = readDoc(VAULT_PATH, results[0].file, 8000, { heading: results[0].headings[0] });
+      assert.equal(results[0].heading, 'hasInvoicePlugin');
+      var doc = readDoc(VAULT_PATH, results[0].file, 8000, { heading: results[0].heading });
       assert.equal(doc.mode, 'heading');
       assert.match(doc.content, /Invoice Plugin/);
     });
@@ -645,7 +645,7 @@ describe('Vault', function () {
       var doc = readDoc(vaultPath, results[0].file, 8000, { locator: results[0].locator });
 
       assert.equal(results[0].file, 'api/Duplicate');
-      assert.equal(results[0].headings[0], 'Details');
+      assert.equal(results[0].heading, 'Details');
       assert.match(doc.content, /NestedLocatorNeedle/);
       assert.doesNotMatch(doc.content, /First section body/);
     });
