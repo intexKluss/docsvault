@@ -202,7 +202,6 @@ button {
 .vault-selector.hidden,
 .vault-badge.hidden,
 .burn-rate.hidden,
-.overlay.hidden,
 .overlay-error.hidden {
   display: none;
 }
@@ -863,6 +862,18 @@ body.landing #chat {
   justify-content: center;
   z-index: 100;
   backdrop-filter: blur(2px);
+  transition: opacity var(--dur) var(--ease-out), display var(--dur) allow-discrete;
+}
+
+.overlay.hidden {
+  display: none;
+  opacity: 0;
+}
+
+@starting-style {
+  .overlay {
+    opacity: 0;
+  }
 }
 
 .overlay-box {
