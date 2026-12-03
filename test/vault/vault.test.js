@@ -9,7 +9,7 @@ import { splitIntoSections } from '../../src/vault/searchIndex.js';
 import { handleSearch } from '../../src/mcp/search.js';
 import { getCachedSearchIndex, getCachedSections } from '../../src/vault/vaultCache.js';
 import { listFiles, readDoc, searchDocs, DEFAULT_MAX_RESULTS } from '../../src/vault/vault.js';
-import { createTempVaultsRoot } from '../helpers/temp-vault.js';
+import { createTempVaultsRoot } from '../helpers/tempVault.js';
 
 var testVault = createTempVaultsRoot({
   otris: {

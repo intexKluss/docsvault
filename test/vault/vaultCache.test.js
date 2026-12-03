@@ -4,7 +4,7 @@ import { writeFileSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { handleSearch } from '../../src/mcp/search.js';
 import { buildSearchIndex } from '../../src/vault/searchIndex.js';
-import { createTempVaultsRoot } from '../helpers/temp-vault.js';
+import { createTempVaultsRoot } from '../helpers/tempVault.js';
 
 var testVault = createTempVaultsRoot({
   cache: {

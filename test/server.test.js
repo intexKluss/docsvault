@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 import { WebSocket } from 'ws';
 import { createServer } from '../src/server.js';
-import { fakeBridge } from './helpers/fake-bridge.js';
-import { startTestServer } from './helpers/test-server.js';
+import { fakeBridge } from './helpers/fakeBridge.js';
+import { startTestServer } from './helpers/testServer.js';
 import { waitForOpen, waitForType } from './helpers/websocket.js';
 
 var SEARCH_VAULTS = {

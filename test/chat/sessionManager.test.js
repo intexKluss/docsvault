@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { SessionManager } from '../../src/chat/sessionManager.js';
-import { fakeBridge } from '../helpers/fake-bridge.js';
+import { fakeBridge } from '../helpers/fakeBridge.js';
 
 var TEST_CONFIG = { maxSessions: 3, rateLimitPerMin: 5, maxMessageLength: 100 };
 var RACE_CONFIG = { maxSessions: 5, rateLimitPerMin: 100, maxMessageLength: 100 };

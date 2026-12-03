@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
 import { basename, join } from 'node:path';
-import { createTempVaultsRoot } from '../helpers/temp-vault.js';
+import { createTempVaultsRoot } from '../helpers/tempVault.js';
 
 var testVault = createTempVaultsRoot({
   docs: {

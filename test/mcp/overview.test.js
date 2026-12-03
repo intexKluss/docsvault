@@ -4,7 +4,7 @@ import { symlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { handleOverview } from '../../src/mcp/overview.js';
 import { handleList, DEFAULT_LIST_LIMIT } from '../../src/mcp/list.js';
-import { createTempVaultsRoot } from '../helpers/temp-vault.js';
+import { createTempVaultsRoot } from '../helpers/tempVault.js';
 
 var bigFiles = {};
 for (var folderIndex = 1; folderIndex <= 12; folderIndex++) {

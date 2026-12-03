@@ -2,7 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { createTempVaultsRoot } from './temp-vault.js';
+import { createTempVaultsRoot } from './tempVault.js';
 
 describe('temp-vault helper', function () {
   it('creates vaults with meta and files, cleans up after', function () {

@@ -4,7 +4,7 @@ import fs, { mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
 import { join, resolve } from 'node:path';
 import { slugify, loadVaultRegistry, describeVaults, walkMarkdownTree } from '../../src/vault/vaultRegistry.js';
-import { createTempVaultsRoot } from '../helpers/temp-vault.js';
+import { createTempVaultsRoot } from '../helpers/tempVault.js';
 
 describe('slugify', function () {
   var cases = [

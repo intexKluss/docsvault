@@ -1,5 +1,5 @@
 import { createServer } from '../../src/server.js';
-import { createTempVaultsRoot } from './temp-vault.js';
+import { createTempVaultsRoot } from './tempVault.js';
 
 export async function startTestServer(vaults, bridge, extraEnv = {}) {
   var tempVaults = createTempVaultsRoot(vaults);

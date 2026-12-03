@@ -1,6 +1,6 @@
 import { describe, it, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { createTempVaultsRoot } from './helpers/temp-vault.js';
+import { createTempVaultsRoot } from './helpers/tempVault.js';
 import { loadVaultRegistry } from '../src/vault/vaultRegistry.js';
 import { createMcpServer } from '../src/mcp/mcpHandler.js';
 import { handleSearch } from '../src/mcp/search.js';
