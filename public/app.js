@@ -6,7 +6,6 @@ var TOOL_LABELS = {
   read: 'Lese Dokument',
   list: 'Durchsuche Verzeichnis',
   overview: 'Lade Übersicht',
-  status: 'Prüfe Status',
 };
 
 var TOOL_DONE_LABELS = {
@@ -14,7 +13,6 @@ var TOOL_DONE_LABELS = {
   read: 'Dokument gelesen',
   list: 'Verzeichnis durchsucht',
   overview: 'Übersicht geladen',
-  status: 'Status geprüft',
 };
 
 var PLACEHOLDERS = [
@@ -647,7 +645,7 @@ function getToolBlock(aiMessage) {
 }
 
 function toolLabel(toolName, labels, fallback) {
-  var suffixMatch = toolName.match(/_(search|read|list|overview|status)$/);
+  var suffixMatch = toolName.match(/_(search|read|list|overview)$/);
   if (!suffixMatch) {
     return fallback;
   }
