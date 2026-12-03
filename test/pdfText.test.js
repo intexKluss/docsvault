@@ -87,6 +87,8 @@ describe('pdf edge cases', function () {
         'x/Good.pdf': createPdf(['Dieses PDF ist heil und enthält den Gutmarker in einem ganz normalen Satz.']),
         'x/Upper.PDF': createPdf(['Grossgeschriebene Endung mit dem Endungsmarker in einem ganz normalen Satz.']),
         'x/weird.pdf.md': '# Weird\n\nMarkdown Seite mit Seltsammarker im Namen.',
+        'x/Same.pdf': createPdf(['Das PDF Gegenstueck traegt den Pdfzwillingmarker in einem ganz normalen Satz.']),
+        'x/Same.pdf.md': '# Same\n\nDie Markdown Seite traegt den Mdzwillingmarker.',
         'x/Leer.pdf': createPdf(['   ']),
         'y/Page.md': '# Page\n\nEine Seite neben einem kurzen PDF.',
         'y/Kurz.pdf': createPdf(['Kurzpdfmarkerwort Superlangeswortnummerzwei Drittelangeswortimtext']),
@@ -115,8 +117,17 @@ describe('pdf edge cases', function () {
   it('opens a markdown page whose name ends in .pdf', function () {
     var results = searchDocs(edgePath, 'Seltsammarker');
 
-    assert.equal(results[0].file, 'x/weird.pdf');
+    assert.equal(results[0].file, 'x/weird.pdf.md');
     assert.match(readDoc(edgePath, results[0].file).content, /Seltsammarker/);
+  });
+
+  it('keeps a pdf and a markdown page of the same name apart', function () {
+    var pdfHit = searchDocs(edgePath, 'Pdfzwillingmarker')[0];
+    var markdownHit = searchDocs(edgePath, 'Mdzwillingmarker')[0];
+
+    assert.equal(pdfHit.file, 'x/Same.pdf');
+    assert.equal(markdownHit.file, 'x/Same.pdf.md');
+    assert.match(readDoc(edgePath, markdownHit.file, 4000, { locator: markdownHit.locator }).content, /Mdzwillingmarker/);
   });
 
   it('says when a pdf has no readable text', function () {

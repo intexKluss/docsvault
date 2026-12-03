@@ -67,7 +67,7 @@ export function readDoc(vaultPath, docPath, maxLength, options = {}) {
     }
 
     resolvedPath = healed.path;
-    filePath = join(vaultPath, resolvedPath + '.md');
+    filePath = join(vaultPath, resolvedPath.replace(/\.md$/i, '') + '.md');
     if (!existsSync(filePath)) {
       return null;
     }
@@ -229,7 +229,7 @@ export function searchDocs(vaultPath, query, options = {}) {
         lines = lines.concat(pdfPages[pdfPageIndex].split('\n'));
       }
     } else {
-      var filePath = join(vaultPath, group.file + '.md');
+      var filePath = join(vaultPath, group.file.replace(/\.md$/i, '') + '.md');
       try {
         lines = readFileSync(filePath, 'utf8').split(/\r?\n/);
       } catch (error) {

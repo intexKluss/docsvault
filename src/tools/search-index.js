@@ -45,7 +45,12 @@ export function normalizeSlashes(filePath) {
 }
 
 export function toDocPath(vaultPath, fullPath) {
-  return normalizeSlashes(relative(vaultPath, fullPath).replace(/\.md$/, ''));
+  var docPath = normalizeSlashes(relative(vaultPath, fullPath));
+  if (/\.pdf\.md$/i.test(docPath)) {
+    return docPath;
+  }
+
+  return docPath.replace(/\.md$/, '');
 }
 
 export function buildSearchIndex(vaultPath) {
