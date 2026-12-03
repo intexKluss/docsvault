@@ -1,11 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { createMcpServer } from '../src/mcp-handler.js';
-import { loadPdfTexts } from '../src/tools/pdfText.js';
-import { searchDocs } from '../src/tools/vault.js';
+import { createMcpServer } from '../src/mcp/mcpHandler.js';
+import { loadPdfTexts } from '../src/vault/pdfText.js';
+import { searchDocs } from '../src/vault/vault.js';
 
 var TOP_COUNT = 3;
-var QUERIES_PATH = new URL('../eval/searchQueries.json', import.meta.url);
+var QUERIES_PATH = new URL('./searchQueries.json', import.meta.url);
 
 if (!process.argv[2]) {
   console.error('Aufruf: npm run eval -- <Vault Ordner>');

@@ -1,7 +1,7 @@
 {
   "name": "docsvault",
   "version": "0.2.0",
-  "description": "Web-Chat UI und MCP Server für Markdown-Dokumentation",
+  "description": "Web Chat UI und MCP Server für Markdown Dokumentation",
   "type": "module",
   "engines": {
     "node": ">=22.13"
@@ -10,7 +10,7 @@
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
     "dev:codex": "node --watch src/server.js",
-    "deps:update": "node scripts/update-dependencies.js",
+    "deps:update": "node scripts/updateDependencies.js",
     "test": "node --test",
     "eval": "node scripts/searchEval.js"
   },

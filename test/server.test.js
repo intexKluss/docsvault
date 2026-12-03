@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 import { WebSocket } from 'ws';
 import { createServer } from '../src/server.js';
-import { fakeBridge } from './helpers/fake-bridge.js';
-import { startTestServer } from './helpers/test-server.js';
+import { fakeBridge } from './helpers/fakeBridge.js';
+import { startTestServer } from './helpers/testServer.js';
 import { waitForOpen, waitForType } from './helpers/websocket.js';
 
 var SEARCH_VAULTS = {
@@ -11,15 +11,15 @@ var SEARCH_VAULTS = {
     meta: { name: 'otris', description: 'Test otris vault', toolPrefix: 'otris' },
     files: {
       'portalscript-api/DocFile.md': '# DocFile\n\nEine Klasse für Dateien.',
-      'portalscript-api/FileType.md': '# FileType\n\nDateityp-Klasse.',
+      'portalscript-api/FileType.md': '# FileType\n\nDateityp Klasse.',
       'portalscript-api/Duplicate.md': '# Duplicate\n\n## First\n\n### Details\n\nFirst section body.\n\n## Second\n\n### Details\n\nNestedLocatorNeedle belongs to the second section.',
       'portalscript-api/Guide.md': '# Guide\n\nGeneric intro.\n\n## UniqueHeading\n\nGeneric body.',
       'portalscript-api/HeadingOnly.md': '# Heading Page\n\nGeneric intro.\n\n## UniqueHeading\n\nGeneric body.',
       'portalscript-api/MultiHeading.md': '# Heading Page\n\nGeneric intro.\n\n## Unique Heading Name\n\nGeneric body.',
       'portalscript-api/TopHeading.md': '# UniqueTopHeading\n\nGeneric body.',
       'SpecialFolder/Page.md': '# Page\n\nBodyNeedle appears without the parent folder name.',
-      'howtos/upload.md': '# Upload\n\nDoc-Upload Anleitung.',
-      'portalscript-api/Long.md': '# Long\n\n' + 'Langer REST-Inhalt. '.repeat(2000),
+      'howtos/upload.md': '# Upload\n\nDoc Upload Anleitung.',
+      'portalscript-api/Long.md': '# Long\n\n' + 'Langer REST Inhalt. '.repeat(2000),
     },
   },
 };
@@ -38,7 +38,6 @@ describe('Server', function () {
 
   after(function () {
     testServer.close();
-    // the warm-up of the real bridge keeps the event loop alive
     setTimeout(function () {
       process.exit(0);
     }, 500);
@@ -118,7 +117,6 @@ describe('Server', function () {
       ws.close();
     });
 
-    // a page opened through an ip or domain outside ALLOWED_ORIGINS still has to pass as same origin
     it('accepts same-origin connections for arbitrary hosts', async function () {
       var ws = new WebSocket(`ws://127.0.0.1:${testServer.port}`, {
         headers: { Host: `testserver.intern:${testServer.port}` },
@@ -166,7 +164,6 @@ describe('Server', function () {
     });
   });
 
-  // two vaults so no auto warm-up runs and select_vault is needed
   describe('WebSocket select_vault + ordering', function () {
     var selectServer;
 
@@ -187,7 +184,6 @@ describe('Server', function () {
       return ws;
     }
 
-    // has to run before the spam test while the per ip rate limit still has budget
     it('does not lock the vault selector after a rejected first message', async function () {
       var ws = await connect();
       var errorWait = waitForType(ws, ['error']);
@@ -205,7 +201,6 @@ describe('Server', function () {
 
     it('rate-limits select_vault spam', async function () {
       var ws = await connect();
-      // alternate va and vb so the duplicate drop does not apply
       var throttled = false;
       for (var attempt = 0; attempt < 6; attempt++) {
         var toolPrefix = 'vb';
@@ -232,7 +227,7 @@ describe('Server', function () {
       try {
         var error = await waitForType(ws, ['error']);
 
-        assert.equal(error.message, 'Die Anmeldung für den KI-Chat ist abgelaufen. Bitte informiere einen Administrator.');
+        assert.equal(error.message, 'Die Anmeldung für den KI Chat ist abgelaufen. Bitte informiere einen Administrator.');
       } finally {
         ws.close();
         warmUpServer.close();
@@ -245,7 +240,7 @@ describe('Server', function () {
       try {
         var error = await waitForType(ws, ['error']);
 
-        assert.equal(error.message, 'Der KI-Chat erreicht die Dokumentation gerade nicht. Bitte informiere einen Administrator.');
+        assert.equal(error.message, 'Der KI Chat erreicht die Dokumentation gerade nicht. Bitte informiere einen Administrator.');
       } finally {
         ws.close();
         warmUpServer.close();
@@ -328,7 +323,6 @@ describe('Server', function () {
   });
 });
 
-// throws a plain string to cover handlers that fail without an Error
 function bridgeWithFailingReadyCheck() {
   return {
     async createSession(toolPrefix) {

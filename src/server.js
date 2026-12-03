@@ -5,18 +5,18 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { WebSocketServer } from 'ws';
-import { requireToken, wsAuthOk } from './auth.js';
-import { createApiRouter } from './api-routes.js';
-import { trackVaultChanges } from './change-tracker.js';
-import { CodexBridge } from './codex-bridge.js';
-import { readBurnRate } from './codex-usage.js';
-import { readIntEnv } from './env.js';
-import { installLogCapture, recentLogs } from './log-buffer.js';
-import { handleSseGet, handleSsePost, handleStreamablePost } from './mcp-handler.js';
-import { SessionManager } from './session-manager.js';
-import { loadPdfTexts } from './tools/pdfText.js';
-import { warmSearchIndex } from './tools/vault-cache.js';
-import { loadVaultRegistry } from './vault-registry.js';
+import { requireToken, wsAuthOk } from './http/auth.js';
+import { createApiRouter } from './http/apiRoutes.js';
+import { trackVaultChanges } from './vault/changeTracker.js';
+import { CodexBridge } from './chat/codexBridge.js';
+import { readBurnRate } from './chat/codexUsage.js';
+import { readIntEnv } from './http/env.js';
+import { installLogCapture, recentLogs } from './chat/logBuffer.js';
+import { handleSseGet, handleSsePost, handleStreamablePost } from './mcp/mcpHandler.js';
+import { SessionManager } from './chat/sessionManager.js';
+import { loadPdfTexts } from './vault/pdfText.js';
+import { warmSearchIndex } from './vault/vaultCache.js';
+import { loadVaultRegistry } from './vault/vaultRegistry.js';
 
 var MODULE_PATH = fileURLToPath(import.meta.url);
 var PROJECT_ROOT = join(dirname(MODULE_PATH), '..');
@@ -34,6 +34,31 @@ var MAX_CONTEXT_TEXT_LENGTH = 600;
 var MAX_CLIENT_LOG_ENTRIES = 200;
 var MAX_CLIENT_LOG_TIMESTAMP_LENGTH = 30;
 var MAX_CLIENT_LOG_MESSAGE_LENGTH = 500;
+
+if (process.argv[1] === MODULE_PATH) {
+  createServer().then(function ({ server, port }) {
+    console.log(`Server läuft auf http://localhost:${port}`);
+
+    function shutdown(signal) {
+      console.log(`[server] ${signal} received, shutting down...`);
+      server.close(function () {
+        console.log('[server] closed');
+        process.exit(0);
+      });
+      setTimeout(function () {
+        console.error('[server] forced shutdown after timeout');
+        process.exit(1);
+      }, SHUTDOWN_TIMEOUT_MS);
+    }
+
+    process.on('SIGTERM', function () {
+      shutdown('SIGTERM');
+    });
+    process.on('SIGINT', function () {
+      shutdown('SIGINT');
+    });
+  });
+}
 
 export async function createServer(options = {}) {
   installLogCapture();
@@ -62,7 +87,8 @@ export async function createServer(options = {}) {
   }
 
   var vaultSummaries = [];
-  for (var vault of vaultRegistry) {
+  for (var registryIndex = 0; registryIndex < vaultRegistry.length; registryIndex++) {
+    var vault = vaultRegistry[registryIndex];
     vaultSummaries.push({ toolPrefix: vault.toolPrefix, name: vault.name, description: vault.description });
     try {
       var pdfs = await loadPdfTexts(vault.path, dataDir);
@@ -93,7 +119,6 @@ export async function createServer(options = {}) {
     next();
   });
 
-  // the docker HEALTHCHECK sends no token
   app.use(['/api', '/sse', '/messages', '/mcp'], function (req, res, next) {
     if (req.originalUrl.split('?')[0] === '/api/health') {
       return next();
@@ -139,7 +164,6 @@ export async function createServer(options = {}) {
     }
   }, HEARTBEAT_INTERVAL_MS);
 
-  // the quota can also drop through other sessions
   var burnRateInterval = setInterval(async function () {
     try {
       var burnRate = await readBurnRate();
@@ -246,7 +270,7 @@ function isAllowedWsClient(req, port) {
       return true;
     }
 
-    console.warn('[server] ws rejected: kein Origin-Header (ALLOW_NO_ORIGIN nicht gesetzt)');
+    console.warn('[server] ws rejected: kein Origin Header (ALLOW_NO_ORIGIN nicht gesetzt)');
     return false;
   }
 
@@ -257,7 +281,6 @@ function isAllowedWsClient(req, port) {
     return false;
   }
 
-  // the frontend connects to location.host, so same origin has to pass behind any ip or domain
   var requestHost = (req.headers.host || '').toLowerCase();
   if (requestHost && originHost === requestHost) {
     return true;
@@ -307,10 +330,10 @@ function warmUpSession(ws, manager, toolPrefix) {
 
     var userMessage = 'Die KI konnte nicht vorbereitet werden. Bitte versuche es später erneut oder informiere einen Administrator.';
     if (errorText.includes('refresh token was revoked')) {
-      userMessage = 'Die Anmeldung für den KI-Chat ist abgelaufen. Bitte informiere einen Administrator.';
+      userMessage = 'Die Anmeldung für den KI Chat ist abgelaufen. Bitte informiere einen Administrator.';
     }
     if (errorText.includes('required MCP servers failed to initialize')) {
-      userMessage = 'Der KI-Chat erreicht die Dokumentation gerade nicht. Bitte informiere einen Administrator.';
+      userMessage = 'Der KI Chat erreicht die Dokumentation gerade nicht. Bitte informiere einen Administrator.';
     }
     console.error(`[server] warm-up failed for ${ws.clientId}: ${errorText}`);
     sendJson(ws, { type: 'error', message: userMessage });
@@ -378,7 +401,6 @@ async function handleMessage(ws, manager, req, rawMessage, vaultRegistry) {
     return;
   }
 
-  // validate before the rate limit so rejected messages cost no budget
   try {
     if (msg.type === 'message') {
       manager.validateMessage(msg.content);
@@ -410,7 +432,6 @@ async function handleMessage(ws, manager, req, rawMessage, vaultRegistry) {
     return;
   }
 
-  // lock only after all checks, otherwise a rejected first message blocks the vault selector
   ws.messageSent = true;
 
   var mode = 'thorough';
@@ -426,7 +447,6 @@ async function handleMessage(ws, manager, req, rawMessage, vaultRegistry) {
 
       sendJson(ws, event);
     }
-    // the turn just changed the quota
     sendBurnRate(ws, true);
   } catch (err) {
     console.error(`[server] query error: ${err.message}`);
@@ -437,7 +457,6 @@ async function handleMessage(ws, manager, req, rawMessage, vaultRegistry) {
 
 function getClientIp(req) {
   var peerAddress = req.socket.remoteAddress || 'unknown';
-  // x-forwarded-for is trivially spoofable and only counts behind a configured reverse proxy
   if (!process.env.TRUST_PROXY || !req.headers['x-forwarded-for']) {
     return peerAddress;
   }
@@ -454,7 +473,6 @@ function getClientIp(req) {
     return peerAddress;
   }
 
-  // like the express trust proxy hop count: the n rightmost entries are trusted proxies
   var trustedHops = parseInt(process.env.TRUST_PROXY, 10);
   if (trustedHops > 0) {
     return forwardedChain[Math.max(forwardedChain.length - 1 - trustedHops, 0)];
@@ -468,9 +486,12 @@ function sendReportError(ws, message) {
 }
 
 async function handleReport(ws, msg, manager) {
-  var description = typeof msg.description === 'string' ? msg.description.trim() : '';
+  var description = '';
+  if (typeof msg.description === 'string') {
+    description = msg.description.trim();
+  }
   if (!description || description.length > MAX_REPORT_DESCRIPTION_LENGTH) {
-    sendReportError(ws, 'Ungültiger Bug-Report.');
+    sendReportError(ws, 'Ungültiger Bugreport.');
     return;
   }
 
@@ -578,7 +599,6 @@ async function handleSelectVault(ws, manager, msg, vaultRegistry) {
       return;
     }
 
-    // at most one warm-up per connection: cancel the running one and wait for it first
     var previousWarmUp = ws.warmUp.promise;
     await removeSessionSafely(manager, ws.clientId, 'session switch cleanup');
     await previousWarmUp;
@@ -605,29 +625,4 @@ async function removeSessionSafely(manager, clientId, action) {
   } catch (err) {
     console.error(`[server] ${action} error: ${err.message}`);
   }
-}
-
-if (process.argv[1] === MODULE_PATH) {
-  createServer().then(function ({ server, port }) {
-    console.log(`Server läuft auf http://localhost:${port}`);
-
-    function shutdown(signal) {
-      console.log(`[server] ${signal} received, shutting down...`);
-      server.close(function () {
-        console.log('[server] closed');
-        process.exit(0);
-      });
-      setTimeout(function () {
-        console.error('[server] forced shutdown after timeout');
-        process.exit(1);
-      }, SHUTDOWN_TIMEOUT_MS);
-    }
-
-    process.on('SIGTERM', function () {
-      shutdown('SIGTERM');
-    });
-    process.on('SIGINT', function () {
-      shutdown('SIGINT');
-    });
-  });
 }

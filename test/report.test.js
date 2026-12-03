@@ -4,8 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { WebSocket } from 'ws';
-import { fakeBridge } from './helpers/fake-bridge.js';
-import { startTestServer } from './helpers/test-server.js';
+import { fakeBridge } from './helpers/fakeBridge.js';
+import { startTestServer } from './helpers/testServer.js';
 import { waitForOpen, waitForType } from './helpers/websocket.js';
 
 describe('Server bug report', function () {
@@ -66,7 +66,7 @@ describe('Server bug report', function () {
     var error = await errorWait;
     ws.close();
 
-    assert.equal(error.message, 'Ungültiger Bug-Report.');
+    assert.equal(error.message, 'Ungültiger Bugreport.');
     assert.equal(error.source, 'report');
   });
 
