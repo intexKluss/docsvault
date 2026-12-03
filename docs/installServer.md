@@ -43,7 +43,7 @@ Unter Windows in der PowerShell, Pfade mit Forward Slashes:
 docker run -d --name docsvault --restart unless-stopped -p 3000:3000 -v "C:/docsvault/vaults:/app/vaults:ro" -v docsvault-codex:/home/node/.codex -v docsvaultData:/app/data docsvault
 ```
 
-Ein Volume ist immer `Host:Container:Optionen`. Anpassen musst du nur den Host Pfad der Vaults, also den Ordner aus Schritt 2:
+Ein `-v` hat die Form `Quelle:Containerpfad:Optionen`, die Quelle ist ein Host Pfad oder ein Named Volume. Anpassen musst du nur den Host Pfad der Vaults, also den Ordner aus Schritt 2:
 - `/app/vaults`: deine Vaults. `:ro` hängt sie read only ein, der Container schreibt dort nie.
 - `docsvault-codex`: Named Volume für den Codex Login, übersteht Neustart und Neubau.
 - `docsvaultData`: PDF Textcache und Änderungsverlauf. Ohne das Volume liest der erste Start nach jedem Neubau alle PDFs neu, und der Verlauf fängt von vorn an.
