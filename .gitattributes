@@ -4,7 +4,7 @@ vault/** linguist-generated
 *.sh text eol=lf
 dockerEntrypoint.sh text eol=lf
 
-# binary files — niemals EOL-Conversion
+# binary files, niemals EOL Conversion
 *.png binary
 *.jpg binary
 *.jpeg binary
