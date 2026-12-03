@@ -5,7 +5,7 @@ import { join, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 import express from 'express';
 import { trackVaultChanges, readChangeHistory, readChangeEntry } from '../src/change-tracker.js';
-import { createApiRouter } from '../src/api-routes.js';
+import { createApiRouter } from '../src/http/apiRoutes.js';
 
 describe('change tracker', function () {
   var workDir;

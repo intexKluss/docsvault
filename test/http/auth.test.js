@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { test } from 'node:test';
-import { wsAuthOk } from '../src/auth.js';
+import { wsAuthOk } from '../../src/http/auth.js';
 
 test('accepts the token when API_TOKEN ends with whitespace', function (testContext) {
   useApiToken(testContext, 'secret \n');

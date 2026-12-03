@@ -2,7 +2,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { SSEServerTransport } from '@modelcontextprotocol/sdk/server/sse.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { z } from 'zod';
-import { readIntEnv } from './env.js';
+import { readIntEnv } from './http/env.js';
 import { handleList, DEFAULT_LIST_LIMIT, MAX_LIST_LIMIT } from './tools/list.js';
 import { handleOverview } from './tools/overview.js';
 import { handleRead } from './tools/read.js';

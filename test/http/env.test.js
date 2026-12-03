@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { readIntEnv } from '../src/env.js';
+import { readIntEnv } from '../../src/http/env.js';
 
 test('reads a numeric value', function (testContext) {
   useEnv(testContext, 'DOCSVAULT_TEST_NUMBER', '42');
