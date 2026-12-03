@@ -1,11 +1,11 @@
 import { renderMarkdown } from './markdown-renderer.js';
+import { advanceTypewriter } from './typewriter.js';
 
 var TOOL_LABELS = {
   search: 'Durchsuche Dokumentation',
   read: 'Lese Dokument',
   list: 'Durchsuche Verzeichnis',
   overview: 'Lade Übersicht',
-  status: 'Prüfe Status',
 };
 
 var TOOL_DONE_LABELS = {
@@ -13,7 +13,6 @@ var TOOL_DONE_LABELS = {
   read: 'Dokument gelesen',
   list: 'Verzeichnis durchsucht',
   overview: 'Übersicht geladen',
-  status: 'Status geprüft',
 };
 
 var PLACEHOLDERS = [
@@ -48,11 +47,6 @@ var HLJS_LIGHT_THEME_URL = 'https://cdnjs.cloudflare.com/ajax/libs/highlight.js/
 var HLJS_DARK_THEME_URL = 'https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css';
 var STREAMING_EVENTS = { chunk: true, tool_use: true, done: true };
 
-var CHARS_PER_TICK = 3;
-var TICK_MS = 12;
-var RENDER_MS = 60;
-var FINISH_RETRY_MS = 50;
-var FINISH_MAX_RETRIES = 200;
 var RESPONSE_TIMEOUT_MS = 120000;
 var MAX_RECONNECT_ATTEMPTS = 5;
 var RECONNECT_BACKOFF_MS = 1000;
@@ -71,7 +65,7 @@ var RESET_WITH_DATE_MS = 22 * 3600 * 1000;
 // matches the server default of the MAX_MESSAGE_LENGTH env variable
 var MAX_MESSAGE_LENGTH = 2000;
 
-var SVG_SPINNER = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>';
+var SVG_SPINNER = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10" stroke-dasharray="20 44"/></svg>';
 var SVG_CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
 var SVG_CHEVRON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>';
 var SVG_LIGHTNING = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>';
@@ -110,6 +104,7 @@ var vaultSelectorEl = document.getElementById('vault-selector');
 var vaultBadgeEl = document.getElementById('vault-badge');
 var vaultBadgeNameEl = vaultBadgeEl.querySelector('.vault-badge-name');
 var scrollButtonEl = document.createElement('button');
+var reducedMotionQuery = matchMedia('(prefers-reduced-motion: reduce)');
 
 var ws = null;
 var isChat = false;
@@ -118,20 +113,20 @@ var currentAiMsg = null;
 var currentAiText = '';
 var isProcessing = false;
 var cancelled = false;
-var messageId = 0;
 var vaults = [];
 var activeVaultPrefix = null;
 var vaultLocked = false;
 var sessionStatusHideTimer = null;
-var textBuffer = '';
-var typewriterTimer = null;
-var lastRenderTs = 0;
+var typewriter = { revealed: 0, speed: 0 };
+var typewriterFrame = 0;
+var lastFrameTs = 0;
 var reloading = false;
 var reconnectAttempts = 0;
 var reconnectTimer = null;
 var reconnectNoticeEl = null;
 var responseTimeoutTimer = null;
 var responseStartTs = 0;
+var responseEndTs = 0;
 var reportPending = false;
 var userScrolledUp = false;
 var clientLog = [];
@@ -391,16 +386,19 @@ function handleEvent(msg) {
         break;
       }
 
-      textBuffer += msg.content;
-      if (!typewriterTimer) {
-        typewriterTimer = setInterval(typewriterTick, TICK_MS);
+      currentAiText += msg.content;
+      if (!typewriterFrame) {
+        lastFrameTs = performance.now();
+        typewriterFrame = requestAnimationFrame(revealFrame);
       }
       break;
 
     case 'done':
       clearTimeout(responseTimeoutTimer);
-      var elapsedSeconds = ((Date.now() - responseStartTs) / 1000).toFixed(1);
-      finishResponse(messageId, elapsedSeconds, 0);
+      responseEndTs = Date.now();
+      if (!typewriterFrame) {
+        finishResponse();
+      }
       break;
 
     case 'burn_rate':
@@ -647,7 +645,7 @@ function getToolBlock(aiMessage) {
 }
 
 function toolLabel(toolName, labels, fallback) {
-  var suffixMatch = toolName.match(/_(search|read|list|overview|status)$/);
+  var suffixMatch = toolName.match(/_(search|read|list|overview)$/);
   if (!suffixMatch) {
     return fallback;
   }
@@ -655,18 +653,26 @@ function toolLabel(toolName, labels, fallback) {
   return labels[suffixMatch[1]];
 }
 
-function typewriterTick() {
-  if (textBuffer.length === 0) {
-    clearInterval(typewriterTimer);
-    typewriterTimer = null;
+function revealFrame() {
+  var now = performance.now();
+  var renderedLength = Math.floor(typewriter.revealed);
+  var visibleLength = currentAiText.length;
+  if (!reducedMotionQuery.matches) {
+    visibleLength = advanceTypewriter(typewriter, currentAiText.length, now - lastFrameTs);
+  }
+  lastFrameTs = now;
+  typewriterFrame = 0;
+  if (visibleLength === currentAiText.length && responseEndTs) {
+    finishResponse();
     return;
   }
 
-  currentAiText += textBuffer.slice(0, CHARS_PER_TICK);
-  textBuffer = textBuffer.slice(CHARS_PER_TICK);
-  if (Date.now() - lastRenderTs >= RENDER_MS) {
-    renderAiContent();
+  if (visibleLength > renderedLength) {
+    currentAiMsg.querySelector('.msg-content').innerHTML = renderMarkdown(currentAiText.slice(0, visibleLength), marked, DOMPurify);
     scrollToBottom();
+  }
+  if (visibleLength < currentAiText.length) {
+    typewriterFrame = requestAnimationFrame(revealFrame);
   }
 }
 
@@ -674,27 +680,11 @@ function renderAiContent() {
   var content = currentAiMsg.querySelector('.msg-content');
   content.innerHTML = renderMarkdown(currentAiText, marked, DOMPurify);
 
-  var fenceCount = currentAiText.split('```').length - 1;
-  decorateCodeBlocks(content, fenceCount % 2 === 1);
-  lastRenderTs = Date.now();
-}
-
-function decorateCodeBlocks(container, skipLastBlock) {
-  var preBlocks = container.querySelectorAll('pre');
+  var preBlocks = content.querySelectorAll('pre');
   for (var blockIndex = 0; blockIndex < preBlocks.length; blockIndex++) {
-    if (skipLastBlock && blockIndex === preBlocks.length - 1) {
-      continue;
-    }
-
     var pre = preBlocks[blockIndex];
-    var code = pre.querySelector('code');
-    if (window.hljs && code.dataset.highlighted !== 'yes') {
-      hljs.highlightElement(code);
-    }
-
-    var nextElement = pre.nextElementSibling;
-    if (nextElement && nextElement.classList.contains('code-copy-btn')) {
-      continue;
+    if (window.hljs) {
+      hljs.highlightElement(pre.querySelector('code'));
     }
 
     var copyButton = document.createElement('button');
@@ -704,51 +694,28 @@ function decorateCodeBlocks(container, skipLastBlock) {
     copyButton.innerHTML = COPY_BUTTON_HTML;
     pre.insertAdjacentElement('afterend', copyButton);
   }
+  scrollToBottom();
 }
 
-function finishResponse(finishedMessageId, elapsedSeconds, retryCount) {
-  if (finishedMessageId !== messageId) {
-    return;
-  }
-
-  var stillTyping = textBuffer.length > 0 || typewriterTimer;
-  if (stillTyping && retryCount < FINISH_MAX_RETRIES) {
-    setTimeout(function () {
-      finishResponse(finishedMessageId, elapsedSeconds, retryCount + 1);
-    }, FINISH_RETRY_MS);
-    return;
-  }
-
-  flushTypewriter();
+function finishResponse() {
   if (currentAiMsg) {
     if (!currentAiText && !currentAiMsg.querySelector('.tool-block')) {
       currentAiMsg.remove();
     } else {
       finalizeToolBlock(currentAiMsg);
-      decorateCodeBlocks(currentAiMsg);
       var meta = document.createElement('div');
       meta.className = 'msg-meta';
-      meta.textContent = elapsedSeconds + 's';
+      meta.textContent = ((responseEndTs - responseStartTs) / 1000).toFixed(1) + 's';
       currentAiMsg.appendChild(meta);
+      renderAiContent();
     }
   }
 
   currentAiMsg = null;
   currentAiText = '';
+  typewriter = { revealed: 0, speed: 0 };
+  responseEndTs = 0;
   setInputEnabled(true);
-}
-
-function flushTypewriter() {
-  clearInterval(typewriterTimer);
-  typewriterTimer = null;
-  currentAiText += textBuffer;
-  textBuffer = '';
-
-  // render even with an empty buffer, the throttle may have skipped the latest state
-  if (currentAiText) {
-    renderAiContent();
-    scrollToBottom();
-  }
 }
 
 function finalizeToolBlock(aiMessage) {
@@ -881,7 +848,8 @@ function appendNotice(className, text, wrapClass = 'msg-wrap') {
 
 function finalizeActiveResponse() {
   clearTimeout(responseTimeoutTimer);
-  flushTypewriter();
+  cancelAnimationFrame(typewriterFrame);
+  typewriterFrame = 0;
   if (currentAiMsg) {
     var runningItems = currentAiMsg.querySelectorAll('.tool-detail.running');
     for (var itemIndex = 0; itemIndex < runningItems.length; itemIndex++) {
@@ -891,7 +859,7 @@ function finalizeActiveResponse() {
 
     finalizeToolBlock(currentAiMsg);
     if (currentAiText) {
-      decorateCodeBlocks(currentAiMsg);
+      renderAiContent();
     } else if (!currentAiMsg.querySelector('.tool-block')) {
       currentAiMsg.remove();
     }
@@ -899,6 +867,8 @@ function finalizeActiveResponse() {
 
   currentAiMsg = null;
   currentAiText = '';
+  typewriter = { revealed: 0, speed: 0 };
+  responseEndTs = 0;
 }
 
 function attemptReconnect() {
@@ -933,11 +903,13 @@ function scrollToBottom(force) {
     return;
   }
 
-  requestAnimationFrame(function () {
-    messagesEl.scrollTo({ top: messagesEl.scrollHeight, behavior: force ? 'smooth' : 'auto' });
-    userScrolledUp = false;
-    updateScrollButton();
-  });
+  var behavior = 'auto';
+  if (force) {
+    behavior = 'smooth';
+  }
+  messagesEl.scrollTo({ top: messagesEl.scrollHeight, behavior });
+  userScrolledUp = false;
+  updateScrollButton();
 }
 
 function updateScrollButton() {
@@ -977,7 +949,10 @@ function sendMessage(text) {
   }
 
   clearLengthHint();
-  if (!isChat) {
+  if (isChat) {
+    chatInputEl.value = '';
+    autoResize(chatInputEl);
+  } else {
     switchToChat();
   }
   lockVaultSelector();
@@ -988,7 +963,6 @@ function sendMessage(text) {
   logClient('frage senden (mode=' + mode + '): ' + question.slice(0, LOG_QUESTION_MAX));
   ws.send(JSON.stringify({ type: 'message', content: question, mode }));
 
-  messageId++;
   currentAiMsg = appendAiMessage();
   currentAiText = '';
   startResponseTimeout();
@@ -996,8 +970,6 @@ function sendMessage(text) {
   scrollToBottom();
 
   setInputEnabled(false);
-  chatInputEl.value = '';
-  autoResize(chatInputEl);
 }
 
 function showLengthHint(length) {
@@ -1014,8 +986,13 @@ function showLengthHint(length) {
 
 function switchToChat() {
   isChat = true;
-  document.body.classList.remove('landing');
-  document.body.classList.add('chat');
+  if (document.startViewTransition) {
+    document.startViewTransition(function () {
+      document.body.classList.replace('landing', 'chat');
+    });
+  } else {
+    document.body.classList.replace('landing', 'chat');
+  }
   chatSpeedButtonEl.dataset.mode = landingSpeedButtonEl.dataset.mode;
   updateSpeedDisplay(chatSpeedButtonEl);
   if (vaults.length >= 2) {
@@ -1043,7 +1020,6 @@ function lockVaultSelector() {
 
 function cancelRequest() {
   cancelled = true;
-  messageId++;
   finalizeActiveResponse();
   clearTimeout(reconnectTimer);
   reconnectTimer = null;
@@ -1072,6 +1048,7 @@ function toggleTheme() {
 
   document.documentElement.setAttribute('data-theme', theme);
   localStorage.setItem('theme', theme);
+  localStorage.setItem('help-theme', theme);
   hljsThemeEl.href = highlightStylesheet;
   updateThemeButtons();
 }
