@@ -20,7 +20,7 @@ cd docsvault
 docker build -t docsvault .
 ```
 
-Das Image ist schlank. Der Vault wird nicht mehr mitgebaut, sondern per Volume gemountet. Der Build dauert unter 30 Sekunden (plus Download beim ersten Mal).
+Das Image ist schlank. Der Vault wird nicht mitgebaut, sondern per Volume gemountet. Der Build dauert unter 30 Sekunden (plus Download beim ersten Mal).
 
 ### 3. Vaults vorbereiten
 
@@ -155,7 +155,7 @@ docker exec -it docsvault codex login --device-auth
 
 Gleicher Befehl wie beim ersten Mal.
 
-**Hinweis:** Ohne Login startet der Server, MCP Tools und REST API funktionieren, aber der Web Chat kann keine Antworten generieren.
+**Hinweis:** Ohne Login startet der Server und die MCP Tools funktionieren, aber der Web Chat kann keine Antworten generieren.
 
 ### 6. Testen
 
@@ -165,12 +165,6 @@ curl http://localhost:3000/api/health
 
 # Liste der konfigurierten Vaults
 curl http://localhost:3000/api/vaults
-
-# Vault-Status des docs-Vaults (Seitenanzahl, Sektionen, Aktualität)
-curl http://localhost:3000/api/docs/status
-
-# Suche testen (Pfad = /api/<toolPrefix>/search)
-curl "http://localhost:3000/api/docs/search?query=Installation&max_results=3"
 
 # Web UI im Browser öffnen
 open http://localhost:3000
@@ -204,16 +198,17 @@ Weitere Clients stehen in [INSTALL-DEVELOPER.md](INSTALL-DEVELOPER.md).
 |----------|---------|--------------|
 | `PORT` | `3000` | Server Port |
 | `VAULTS_ROOT` | `/app/vaults` (Image) | Wurzel Verzeichnis der Vaults im Container (Volume Mount). Außerhalb von Docker: `./vaults` |
+| `DATA_DIR` | `/app/data` (Image) | Änderungsverlauf und PDF Textcache. Außerhalb von Docker ohne Default, dann gibt es beides nicht |
 | `ALLOWED_ORIGINS` | kein | Zusätzlich erlaubte Origins für den WebSocket (kommasepariert). Same origin ist immer erlaubt, nur nötig wenn das Frontend von einer anderen Origin zugreift (z.B. Reverse Proxy mit Host Rewrite) |
 | `CODEX_MODEL` | `gpt-5.6-luna` | Modell für den Chat |
 | `CODEX_REASONING_EFFORT` | `low` | Reasoning Stufe für den Chat |
-| `ALLOW_NO_ORIGIN` | `false` | Verbindungen ohne Origin Header erlauben (für REST API/MCP Clients nötig) |
+| `ALLOW_NO_ORIGIN` | `false` | WebSocket Verbindungen ohne Origin Header erlauben (für Clients außerhalb des Browsers) |
 | `MAX_SESSIONS` | `50` | Max gleichzeitige Chat Sessions |
 | `RATE_LIMIT_PER_MIN` | `10` | WebSocket Nachrichten pro Minute pro IP |
-| `API_RATE_LIMIT_PER_MIN` | `60` | REST API Requests pro Minute pro IP |
+| `API_RATE_LIMIT_PER_MIN` | `60` | Requests auf `/api` pro Minute pro IP |
 | `TRUST_PROXY` | kein | Proxy Konfiguration (`loopback`, IP, etc.) |
 | `MAX_MESSAGE_LENGTH` | `2000` | Max Zeichen pro Chat Nachricht |
-| `API_TOKEN` | kein | Wenn gesetzt: erzwingt Bearer Token Auth auf `/api`, `/sse`, `/messages`, `/mcp` und dem WebSocket. Unset = offen (Default Verhalten) |
+| `API_TOKEN` | kein | Wenn gesetzt: erzwingt Token Auth auf `/api` außer `/api/health`, `/sse`, `/messages`, `/mcp` und dem WebSocket. Unset = offen (Default Verhalten) |
 
 Zahlen müssen ganze Zahlen ab 1 sein (`1e3` gilt als 1000). Ist ein Wert ungültig (zum Beispiel `MAX_SESSIONS=abc`, `50abc`, `1.5` oder `0`), gilt der Default, und der Server schreibt eine Warnung ins Log.
 
@@ -223,31 +218,27 @@ Zahlen müssen ganze Zahlen ab 1 sein (`1e3` gilt als 1000). Ist ein Wert ungül
 |------|-----|--------------|
 | `/` | Web UI | Chat Oberfläche |
 | `/help/` | Web UI | Installationshilfe für Entwickler |
+| `/changes.html` | Web UI | Änderungsverlauf der Vaults |
 | `/api/health` | REST | Health Check + Vault Anzahl |
 | `/api/vaults` | REST | Liste aller konfigurierten Vaults |
-| `/api/<prefix>/status` | REST | Vault Status |
-| `/api/<prefix>/search?query=...` | REST | Volltextsuche im Vault |
-| `/api/<prefix>/read?path=...` | REST | Dokument lesen |
-| `/api/<prefix>/list?section=...` | REST | Dateien auflisten |
-| `/api/<prefix>/overview` | REST | Übersicht aller Sektionen |
-| `/sse` | MCP | SSE Transport für MCP Clients |
+| `/api/<prefix>/changes` | REST | Änderungsverlauf des Vaults |
+| `/api/<prefix>/changes/:id` | REST | Einzelne Änderung mit Diffs |
 | `/mcp` | MCP | Streamable HTTP Transport |
+| `/sse` + `/messages` | MCP | SSE Transport (Legacy) |
 
-`<prefix>` ist der `toolPrefix` aus der `_meta.json` des jeweiligen Vaults (Beispiel oben: `docs`).
-
-Eine unbekannte Section beantworten `search`, `list` und `overview` mit 400 und `Section "x" not found. Valid sections: a, b, c. Use the overview tool for subfolders.` Groß- und Kleinschreibung zählt, Leerzeichen und ein `/` am Ende werden ignoriert. Verschachtelte Sections wie `Scripting/TERAS API` nehmen alle drei an. Einen `subfolder`, den es in der Section nicht gibt, beantwortet `list` mit 400 und `Subfolder "x" not found in section "y". Use the overview tool for subfolders.` Das gilt auch für übersprungene Ordner, Symlinks und `..`. Unter `/api/<prefix>/` müssen alle Query Parameter einfache Strings sein, ein wiederholter Parameter wie `?section=a&section=b` gibt 400 mit `section parameter must be a string`.
+`<prefix>` ist der `toolPrefix` aus der `_meta.json` des jeweiligen Vaults (Beispiel oben: `docs`). Suchen und Lesen gibt es nur über MCP.
 
 ## Sicherheit
 
 - Container läuft als non root User (`node`, uid 1000)
-- Built in Health Check (alle 30s)
-- Rate Limiting für WebSocket und REST API
+- Built in Health Check (alle 30 s, 120 s Startphase)
+- Rate Limiting für WebSocket und `/api`
 - Origin Validierung **nur** für WebSocket Verbindungen
 - CSP Header auf allen Responses
 
-**Ehrlich, damit keine falschen Annahmen entstehen:** REST API (`/api`) und MCP (`/sse`, `/messages`, `/mcp`) haben **keinen Origin Check** und sind **standardmäßig ohne Authentifizierung** erreichbar. Origin Validierung schützt nur den WebSocket (Web Chat). Rate Limiting bremst Missbrauch, ist aber keine Zugriffskontrolle.
+**Ehrlich, damit keine falschen Annahmen entstehen:** `/api` und MCP (`/sse`, `/messages`, `/mcp`) haben **keinen Origin Check** und sind **standardmäßig ohne Authentifizierung** erreichbar. Origin Validierung schützt nur den WebSocket (Web Chat). Rate Limiting bremst Missbrauch, ist aber keine Zugriffskontrolle.
 
-**Auth aktivieren (`API_TOKEN`):** Setzt du die ENV Variable `API_TOKEN` (z.B. `-e API_TOKEN=<geheim>` im `docker run`), verlangen `/api`, `/sse`, `/messages`, `/mcp` und der WebSocket einen Bearer Token (`Authorization: Bearer <TOKEN>`). Ohne gesetztes `API_TOKEN` bleiben alle Endpoints offen. Für öffentlich erreichbare Deployments unbedingt `API_TOKEN` setzen oder den Port hinter Reverse Proxy / VPN dichtmachen.
+**Auth aktivieren (`API_TOKEN`):** Setzt du die ENV Variable `API_TOKEN` (z.B. `-e API_TOKEN=<geheim>` im `docker run`), verlangen `/api` (außer `/api/health`), `/sse`, `/messages`, `/mcp` und der WebSocket einen Token, als `Authorization: Bearer <TOKEN>` oder als `?token=<TOKEN>`. Der Web Chat und die Änderungsseite fragen einmal danach und merken ihn sich im sessionStorage des Browsers. Ohne gesetztes `API_TOKEN` bleiben alle Endpoints offen. Für öffentlich erreichbare Deployments unbedingt `API_TOKEN` setzen oder den Port hinter Reverse Proxy / VPN dichtmachen.
 
 ## Update
 
@@ -298,7 +289,7 @@ Die Codex Auth bleibt im Named Volume `docsvault-codex` erhalten, kein erneutes 
 docker logs docsvault
 ```
 
-Der Server sollte `Server läuft auf http://localhost:3000` loggen. Wenn nicht, prüf ob Port 3000 frei ist.
+Der Server sollte `Server läuft auf http://localhost:3000` loggen. Wenn nicht, prüf ob Port 3000 frei ist. Vorher liest er die PDFs und baut den Suchindex, beim ersten Start ohne PDF Cache dauert das beim otris Vault mit 208 PDFs etwa 15 s. Fehlschläge in den ersten 120 s zählt Docker nicht.
 
 ### WebSocket verbindet nicht (Web Chat tot, Browser Konsole zeigt "WebSocket connection failed")
 
@@ -309,7 +300,7 @@ docker logs docsvault 2>&1 | grep "ws rejected"
 ```
 
 - `Origin "..." passt nicht zu Host "..."`: die Seite läuft hinter einem Proxy, der den `Host`-Header umschreibt. Die im Log gezeigte Origin in `ALLOWED_ORIGINS` eintragen (exakter String inkl. Protokoll und Port), oder den Proxy den originalen `Host`-Header durchreichen lassen (nginx: `proxy_set_header Host $host;`).
-- `kein Origin-Header`: REST API / MCP Clients brauchen `ALLOW_NO_ORIGIN=true`.
+- `kein Origin-Header`: WebSocket Clients außerhalb des Browsers brauchen `ALLOW_NO_ORIGIN=true`.
 
 Same origin Zugriffe (Seite direkt über `http://SERVER:3000` aufgerufen) laufen ohne Konfiguration. Wenn es da hängt, liegt es nicht an Origins, sondern an Firewall/Port Mapping.
 
@@ -319,7 +310,7 @@ Der Server startet, aber Chat Anfragen schlagen fehl:
 - Prüf ob Codex eingeloggt ist: `docker exec docsvault codex login status`
 - Neu einloggen: `docker exec -it docsvault codex login --device-auth`
 - Container Logs prüfen: `docker logs docsvault`
-- Die REST API (Suche, Lesen) funktioniert auch ohne Login, nur der Chat braucht ihn.
+- Die MCP Tools funktionieren auch ohne Login, nur der Chat braucht ihn.
 
 ### MCP Client verbindet nicht
 
