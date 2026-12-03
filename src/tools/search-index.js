@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { relative, basename, dirname, sep } from 'node:path';
+import { relative, basename, sep } from 'node:path';
 import MiniSearch from 'minisearch';
 import { walkMarkdownTree } from '../vault-registry.js';
 import { getPdfPages } from './pdfText.js';
@@ -9,7 +9,7 @@ var INDEX_FIELDS = ['title', 'heading', 'path', 'body'];
 var TOKEN_SPLIT = /[^\p{L}\p{N}_$]+/u;
 var FRONTMATTER_FIELD = /^(\w+)\s*:\s*"?(.+?)"?\s*$/;
 var MIN_PDF_PAGE_CHARS = 50;
-var BOOK_COPY_SHARE = 0.3;
+var PRINT_COPY_SHARE = 0.5;
 
 export function foldText(text) {
   return String(text)
@@ -55,7 +55,7 @@ export function buildSearchIndex(vaultPath) {
   files.sort();
 
   var sources = [];
-  var pageFolders = new Set();
+  var markdownPhrases = new Set();
   for (var fileIndex = 0; fileIndex < files.length; fileIndex++) {
     var fullPath = files[fileIndex];
     try {
@@ -66,20 +66,20 @@ export function buildSearchIndex(vaultPath) {
 
     var markdownSections = splitIntoSections(raw);
     for (var markdownIndex = 0; markdownIndex < markdownSections.length; markdownIndex++) {
-      markdownSections[markdownIndex].locator = `L${markdownSections[markdownIndex].startLine}`;
+      var markdownSection = markdownSections[markdownIndex];
+      markdownSection.locator = `L${markdownSection.startLine}`;
+      var sectionWords = tokenize(foldText(`${markdownSection.heading}\n${markdownSection.body}`.replace(/\]\([^)]*\)/g, ']')));
+      for (var sectionWordIndex = 5; sectionWordIndex < sectionWords.length; sectionWordIndex++) {
+        markdownPhrases.add(`${sectionWords[sectionWordIndex - 5]} ${sectionWords[sectionWordIndex - 4]} ${sectionWords[sectionWordIndex - 3]} ${sectionWords[sectionWordIndex - 2]} ${sectionWords[sectionWordIndex - 1]} ${sectionWords[sectionWordIndex]}`);
+      }
     }
     sources.push({
       file: toDocPath(vaultPath, fullPath),
       title: readFrontmatter(raw.split(/\r?\n/)).fields.title || basename(fullPath, '.md'),
       sections: markdownSections,
-      fullPath,
-      raw,
     });
-    pageFolders.add(dirname(fullPath));
   }
 
-  var markdownCount = sources.length;
-  var bookPhrases = new Map();
   for (var pdfIndex = 0; pdfIndex < tree.pdfs.length; pdfIndex++) {
     var pdfPath = tree.pdfs[pdfIndex];
     var pdfFile = toDocPath(vaultPath, pdfPath);
@@ -88,38 +88,19 @@ export function buildSearchIndex(vaultPath) {
       continue;
     }
 
-    var pdfFolder = dirname(pdfPath);
-    if (pageFolders.has(pdfFolder)) {
-      var phrases = bookPhrases.get(pdfFolder);
-      if (!phrases) {
-        phrases = new Set();
-        for (var bookIndex = 0; bookIndex < markdownCount; bookIndex++) {
-          if (!sources[bookIndex].fullPath.startsWith(pdfFolder + sep)) {
-            continue;
-          }
-
-          var bookWords = tokenize(foldText(sources[bookIndex].raw));
-          for (var bookWordIndex = 5; bookWordIndex < bookWords.length; bookWordIndex++) {
-            phrases.add(bookWords[bookWordIndex - 5] + ' ' + bookWords[bookWordIndex - 4] + ' ' + bookWords[bookWordIndex - 3] + ' ' + bookWords[bookWordIndex - 2] + ' ' + bookWords[bookWordIndex - 1] + ' ' + bookWords[bookWordIndex]);
-          }
-        }
-        bookPhrases.set(pdfFolder, phrases);
+    var pdfText = '';
+    for (var textIndex = 0; textIndex < pages.length; textIndex++) {
+      pdfText += pages[textIndex] + '\n';
+    }
+    var pdfWords = tokenize(foldText(pdfText));
+    var copiedPhrases = 0;
+    for (var pdfWordIndex = 5; pdfWordIndex < pdfWords.length; pdfWordIndex++) {
+      if (markdownPhrases.has(`${pdfWords[pdfWordIndex - 5]} ${pdfWords[pdfWordIndex - 4]} ${pdfWords[pdfWordIndex - 3]} ${pdfWords[pdfWordIndex - 2]} ${pdfWords[pdfWordIndex - 1]} ${pdfWords[pdfWordIndex]}`)) {
+        copiedPhrases++;
       }
-
-      var pdfText = '';
-      for (var textIndex = 0; textIndex < pages.length; textIndex++) {
-        pdfText += pages[textIndex] + '\n';
-      }
-      var pdfWords = tokenize(foldText(pdfText));
-      var copiedPhrases = 0;
-      for (var pdfWordIndex = 5; pdfWordIndex < pdfWords.length; pdfWordIndex++) {
-        if (phrases.has(pdfWords[pdfWordIndex - 5] + ' ' + pdfWords[pdfWordIndex - 4] + ' ' + pdfWords[pdfWordIndex - 3] + ' ' + pdfWords[pdfWordIndex - 2] + ' ' + pdfWords[pdfWordIndex - 1] + ' ' + pdfWords[pdfWordIndex])) {
-          copiedPhrases++;
-        }
-      }
-      if (pdfWords.length > 5 && copiedPhrases >= (pdfWords.length - 5) * BOOK_COPY_SHARE) {
-        continue;
-      }
+    }
+    if (pdfWords.length > 5 && copiedPhrases >= (pdfWords.length - 5) * PRINT_COPY_SHARE) {
+      continue;
     }
 
     var pdfSections = [];
