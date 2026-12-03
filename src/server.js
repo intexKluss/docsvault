@@ -35,6 +35,31 @@ var MAX_CLIENT_LOG_ENTRIES = 200;
 var MAX_CLIENT_LOG_TIMESTAMP_LENGTH = 30;
 var MAX_CLIENT_LOG_MESSAGE_LENGTH = 500;
 
+if (process.argv[1] === MODULE_PATH) {
+  createServer().then(function ({ server, port }) {
+    console.log(`Server läuft auf http://localhost:${port}`);
+
+    function shutdown(signal) {
+      console.log(`[server] ${signal} received, shutting down...`);
+      server.close(function () {
+        console.log('[server] closed');
+        process.exit(0);
+      });
+      setTimeout(function () {
+        console.error('[server] forced shutdown after timeout');
+        process.exit(1);
+      }, SHUTDOWN_TIMEOUT_MS);
+    }
+
+    process.on('SIGTERM', function () {
+      shutdown('SIGTERM');
+    });
+    process.on('SIGINT', function () {
+      shutdown('SIGINT');
+    });
+  });
+}
+
 export async function createServer(options = {}) {
   installLogCapture();
   var vaultsRoot = process.env.VAULTS_ROOT || join(PROJECT_ROOT, 'vaults');
@@ -600,29 +625,4 @@ async function removeSessionSafely(manager, clientId, action) {
   } catch (err) {
     console.error(`[server] ${action} error: ${err.message}`);
   }
-}
-
-if (process.argv[1] === MODULE_PATH) {
-  createServer().then(function ({ server, port }) {
-    console.log(`Server läuft auf http://localhost:${port}`);
-
-    function shutdown(signal) {
-      console.log(`[server] ${signal} received, shutting down...`);
-      server.close(function () {
-        console.log('[server] closed');
-        process.exit(0);
-      });
-      setTimeout(function () {
-        console.error('[server] forced shutdown after timeout');
-        process.exit(1);
-      }, SHUTDOWN_TIMEOUT_MS);
-    }
-
-    process.on('SIGTERM', function () {
-      shutdown('SIGTERM');
-    });
-    process.on('SIGINT', function () {
-      shutdown('SIGINT');
-    });
-  });
 }

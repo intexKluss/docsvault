@@ -7,6 +7,12 @@ import { fileURLToPath } from 'node:url';
 var SCRIPT_PATH = fileURLToPath(import.meta.url);
 var PACKAGE_JSON_PATH = fileURLToPath(new URL('../package.json', import.meta.url));
 
+if (process.argv[1] === SCRIPT_PATH) {
+  var packageJson = JSON.parse(readFileSync(PACKAGE_JSON_PATH, 'utf8'));
+  var directDependencies = { ...packageJson.dependencies, ...packageJson.devDependencies };
+  process.exitCode = updateDependencies(process.argv.slice(2), directDependencies, spawnSync, process);
+}
+
 export function updateDependencies(packageNames, directDependencies, spawn, runtime) {
   if (packageNames.length === 0) {
     console.error('Usage: npm run deps:update -- <direct dependency> [...]');
@@ -79,10 +85,4 @@ function runCommand(command, args, label, spawn, runtime) {
   }
 
   return result.status;
-}
-
-if (process.argv[1] === SCRIPT_PATH) {
-  var packageJson = JSON.parse(readFileSync(PACKAGE_JSON_PATH, 'utf8'));
-  var directDependencies = { ...packageJson.dependencies, ...packageJson.devDependencies };
-  process.exitCode = updateDependencies(process.argv.slice(2), directDependencies, spawnSync, process);
 }
