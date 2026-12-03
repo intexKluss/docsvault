@@ -1,41 +1,35 @@
 # docsvault
 
-Web Chat UI und MCP Server für deine Markdown Dokumentation. Als AI Backend läuft das OpenAI Codex SDK. Die Dokumentation selbst liegt in einem separaten Vault Repo (oder einfach einem Ordner mit `.md`-Dateien) und wird zur Laufzeit als Volume gemountet, also nicht ins Docker Image gebacken. Die aktuelle Seitenanzahl liefert dir das `<prefix>_status` Tool bzw. `GET /api/<prefix>/status`.
+Web Chat UI und MCP Server für deine Markdown Dokumentation. Als AI Backend läuft das OpenAI Codex SDK. Die Dokumentation selbst liegt in einem separaten Vault Repo (oder einfach einem Ordner mit Markdown Dateien) und wird zur Laufzeit als Volume gemountet, also nicht ins Docker Image gebacken.
 
 ## Features
 
 - **Web Chat**: Landing Page + Chat UI mit Typewriter Effekt, Tool Fortschrittsanzeige, Speed Toggle
-- **MCP Endpoints**: SSE (`/sse`) und Streamable HTTP (`/mcp`) für externe MCP Clients
-- **REST API**: `/api/vaults` (Liste), `/api/<prefix>/{search,read,list,overview,status}` pro Vault
+- **MCP Endpoints**: Streamable HTTP (`/mcp`) und als Legacy SSE (`/sse`) für externe MCP Clients
+- **REST**: nur `/api/health`, `/api/vaults` und der Änderungsverlauf unter `/api/<prefix>/changes`. Suchen und Lesen laufen über MCP.
 - **Codex Backend**: Das OpenAI Codex SDK übernimmt die Chat Sessions.
-- **Volltextsuche**: BM25 Index auf Abschnittsebene, beim Start im Speicher aufgebaut
-- **Sicherheit**: Rate Limiting, DOMPurify, Codex Sandbox und Regeln gegen Prompt Injection. Die Origin Validierung schützt allerdings nur den WebSocket. Optionale Bearer Token Auth für REST/MCP per `API_TOKEN` (siehe unten)
+- **Volltextsuche**: BM25 Index auf Abschnittsebene über Markdown Seiten und PDFs, beim Start im Speicher aufgebaut
+- **Sicherheit**: Rate Limiting, DOMPurify, Codex Sandbox und Regeln gegen Prompt Injection. Die Origin Validierung schützt allerdings nur den WebSocket. Optionale Bearer Token Auth für `/api`, MCP und WebSocket per `API_TOKEN` (siehe unten)
 
 ## Volltextsuche
 
-`<prefix>_search` läuft gegen einen **BM25 Index** ([MiniSearch](https://github.com/lucaong/minisearch)), der pro Vault beim Start im Speicher gebaut wird. Indexiert wird auf **Abschnittsebene**: ein Eintrag für den Introbereich und je Überschrift von `##` bis `######`, nicht pro Datei. Jeder Treffer liefert seine kompatiblen `headings` und einen eindeutigen `locator`. Ein Folge-`read` mit `file` als `path` und diesem `locator` holt auch bei doppelten Überschriften exakt den gefundenen Abschnitt. `heading` bleibt als Fallback unterstützt.
+`<prefix>_search` läuft gegen einen **BM25 Index** ([MiniSearch](https://github.com/lucaong/minisearch)), der pro Vault beim Start im Speicher gebaut wird. Indexiert wird auf **Abschnittsebene**: ein Eintrag für den Introbereich und je Überschrift von `##` bis `######`, nicht pro Datei. Ein Treffer besteht aus zwei Zeilen: dem Pfad und darunter Locator, Überschrift und einem einzeiligen Ausschnitt. Ein `read` mit diesem Pfad und Locator holt auch bei doppelten Überschriften exakt den gefundenen Abschnitt. `heading` geht als Alternative.
+
+PDFs im Vault werden mit durchsucht: jede PDF Seite mit Text ist ein Abschnitt mit Locator `S<n>`. Ein PDF, das größtenteils die Markdown Seiten seines Buchordners wiederholt, gilt als Druckfassung. Es bleibt lesbar, taucht aber nicht in der Suche auf.
 
 Gerankt wird primär nach der abgedeckten **IDF Masse** der Query, nicht nach der rohen BM25 Summe. Eine Seite die den seltenen Begriff trifft schlägt damit eine Seite die nur die häufigen Wörter der Query oft enthält. Umlaute werden symmetrisch gefaltet (`ue`/`ü`, `ae`/`ä`, `ss`/`ß`).
 
-Der Startup ist deterministisch: Die Vault Registry ist nach `toolPrefix` sortiert, danach werden die Indizes nacheinander und vollständig aufgebaut, bevor der HTTP Server bereit ist. Ein gemessener Vault mit etwa 1800 Seiten braucht für den Aufbau ungefähr 2 bis 8 Sekunden und 100 MB Heap. Externe Suchbinaries braucht der Server nicht mehr.
+Der Startup ist deterministisch: Die Vault Registry ist nach `toolPrefix` sortiert, danach werden die Indizes nacheinander und vollständig aufgebaut, bevor der HTTP Server bereit ist. Ein gemessener Vault mit etwa 1800 Seiten braucht für den Aufbau ungefähr 2 bis 8 Sekunden und 100 MB Heap. Neue oder geänderte Doku sieht der Server erst nach einem Neustart.
 
 ### Antwortgröße im Griff behalten
 
-- MCP `search` liefert standardmäßig 5 Treffer im kompakten Format. `response_format: "detailed"` liefert zusätzlich die bisherigen Trefferzeilen. `max_results` liegt zwischen 1 und 100.
-- MCP `read` liefert standardmäßig 8000 Zeichen. `max_length` ist bei MCP auf 25000 begrenzt. Werte unter 200 werden intern auf 200 angehoben.
-- MCP `list` liefert standardmäßig 50 und höchstens 500 Seiten.
-- `search` und `read` akzeptieren `max_tokens` von 50 bis 50000. Das wird als hartes Zeichenbudget von `max_tokens * 4` umgesetzt, nicht mit einem Modell Tokenizer.
-
-Bei der REST API bleiben die bisherigen Verträge für `search` und `list` erhalten: `search` liefert standardmäßig 10 Treffer im `detailed`-Format und `list` bleibt ungekürzt. Der REST-`read`-Default sinkt von effektiv 25000 auf 8000 Zeichen. Dafür wird die Unterstützung für ein explizites `read.max_length` von bisher effektiv 25000 auf 200000 Zeichen erweitert. `response_format`, `max_tokens`, `heading` und `locator` funktionieren als Query Parameter. Bei REST begrenzt `read.max_tokens` den Dokumentinhalt; das JSON mit Titel, Quelle und Metadaten kann entsprechend etwas größer sein.
-
-```bash
-curl "http://localhost:3000/api/docs/search?query=Installation&max_tokens=300"
-curl "http://localhost:3000/api/docs/read?path=api/DocFile&locator=L12"
-```
-
-Beim Update sinkt der MCP Default von `search` von 10 auf 5 Treffer. Der `read`-Default sinkt bei MCP von 20000 und bei REST von effektiv 25000 auf 8000 Zeichen. Die maximale REST Leselänge steigt gleichzeitig von effektiv 25000 auf 200000 Zeichen. Wer mehr braucht, setzt `max_results` beziehungsweise `max_length` explizit.
+- `search` liefert standardmäßig 5 Treffer, `max_results` geht von 1 bis 100. Der Ausschnitt ist höchstens 160 Zeichen lang, Links stehen nur als Text drin.
+- `read` liefert standardmäßig 4000 Zeichen, `max_length` geht bis 25000, Werte unter 200 werden auf 200 angehoben. Mit `locator` kommt genau dieser Abschnitt. Ohne Locator kommen kurze Seiten ganz, lange als Intro plus Abschnittsliste, in der jeder Eintrag seinen Locator trägt (`L12 Überschrift`).
+- `list` liefert eine Pfadzeile pro Seite, standardmäßig 50 und höchstens 500.
 
 ## Quick Start
+
+Braucht Node 22.13 oder neuer.
 
 ```bash
 npm ci
@@ -94,8 +88,7 @@ Jeder Vault Ordner kann (und sollte!) eine `_meta.json` im Root haben. Der Serve
 {
   "name": "Anzeigename",
   "description": "Worum geht's im Vault? Landet in der Tool-Description die der LLM sieht.",
-  "toolPrefix": "mein_vault",
-  "technicalSection": "Reference/API"
+  "toolPrefix": "mein_vault"
 }
 ```
 
@@ -104,7 +97,7 @@ Jeder Vault Ordner kann (und sollte!) eine `_meta.json` im Root haben. Der Serve
 | `name` | nein | Ordnername | Anzeigename im System Prompt und `/api/vaults` |
 | `description` | nein, aber empfohlen | `"Documentation vault '<name>'"` | **Geht in die Tool Description.** Davon hängt ab ob der LLM den Vault richtig auswählt |
 | `toolPrefix` | nein | `slugify(Ordnername)` | Prefix für Tool Namen (`<prefix>_search` etc.), muss `/^[a-z][a-z0-9_]*$/` matchen |
-| `technicalSection` | nein | vorhandenes `Scripting/TERAS API`, sonst keine | Registriert `<prefix>_technical_search` für genau diesen Unterordner. Der Pfad muss kanonisch sein, im Vault liegen und existieren |
+| `searchHint` | nein | kein | Rechercheregel für diesen Vault, steht einmal in den MCP `instructions` |
 
 Ohne `_meta.json` läuft der Vault trotzdem, kriegt aber nur generische Defaults. Der LLM weiß dann nicht worum's im Vault geht. Also immer dranbauen.
 
@@ -112,7 +105,7 @@ Bringt dein Vault Repo schon eine `_meta.json` mit, musst du selbst nichts anleg
 
 ## Weitere Vaults hinzufügen
 
-Jeder Unterordner unter dem gemounteten Vaults Verzeichnis wird zu einem eigenen Vault mit eigenen MCP Tools (`<prefix>_search`, `<prefix>_read`, `<prefix>_list`, `<prefix>_overview`, `<prefix>_status`). Vaults mit gültiger `technicalSection` bekommen zusätzlich `<prefix>_technical_search`.
+Jeder Unterordner unter dem gemounteten Vaults Verzeichnis wird zu einem eigenen Vault mit eigenen MCP Tools (`<prefix>_overview`, `<prefix>_search`, `<prefix>_read`, `<prefix>_list`).
 
 Verzeichnis anlegen:
 
@@ -159,11 +152,11 @@ Alle Optionen findest du in [INSTALL-DEVELOPER.md](INSTALL-DEVELOPER.md).
 
 Ehrlich gesagt, damit niemand falsche Annahmen trifft:
 
-- **REST API (`/api`) und MCP (`/sse`, `/messages`, `/mcp`) sind standardmäßig ohne Authentifizierung erreichbar.** Es gibt dort weder Origin Check noch (ohne Token) eine Zugriffskontrolle. Wer den Port erreicht, kann lesen.
-- **Origin Validierung greift nur für den WebSocket** (Web Chat), nicht für REST/MCP.
-- **Rate Limiting** (`RATE_LIMIT_PER_MIN` für WebSocket, `API_RATE_LIMIT_PER_MIN` für REST) bremst Missbrauch, ist aber keine Auth.
+- **`/api` und MCP (`/sse`, `/messages`, `/mcp`) sind standardmäßig ohne Authentifizierung erreichbar.** Es gibt dort weder Origin Check noch (ohne Token) eine Zugriffskontrolle. Wer den Port erreicht, kann lesen.
+- **Origin Validierung greift nur für den WebSocket** (Web Chat), nicht für `/api` und MCP.
+- **Rate Limiting** (`RATE_LIMIT_PER_MIN` für WebSocket, `API_RATE_LIMIT_PER_MIN` für `/api`) bremst Missbrauch, ist aber keine Auth.
 
-**Opt in Auth via `API_TOKEN`:** Setzt du die ENV Variable `API_TOKEN`, verlangen `/api`, `/sse`, `/messages`, `/mcp` und der WebSocket einen Bearer Token (`Authorization: Bearer <TOKEN>`). Ist `API_TOKEN` nicht gesetzt, bleiben alle Endpoints offen (aktuelles Default Verhalten). Für öffentlich erreichbare Deployments solltest du das dringend setzen oder den Port hinter einem Reverse Proxy / VPN dichtmachen.
+**Opt in Auth via `API_TOKEN`:** Setzt du die ENV Variable `API_TOKEN`, verlangen `/api` (außer `/api/health`), `/sse`, `/messages`, `/mcp` und der WebSocket einen Token, als `Authorization: Bearer <TOKEN>` oder als `?token=<TOKEN>`. Der Web Chat fragt einmal danach, merkt ihn sich im sessionStorage (`docsvaultToken`) und schickt ihn als `?token=` am WebSocket mit. Ist `API_TOKEN` nicht gesetzt, bleiben alle Endpoints offen (aktuelles Default Verhalten). Für öffentlich erreichbare Deployments solltest du das dringend setzen oder den Port hinter einem Reverse Proxy / VPN dichtmachen.
 
 ## Nützliche Befehle
 
@@ -195,14 +188,11 @@ docker exec docsvault tail -5 /app/reports.json            # Letzte 5 Reports
 docker exec docsvault wc -l /app/reports.json              # Anzahl Reports
 ```
 
-### REST API testen
+### Server testen
 
 ```bash
-curl http://SERVER-IP:3000/api/health                       # Health Check + Vault-Anzahl
+curl http://SERVER-IP:3000/api/health                       # Health Check + Vault Anzahl
 curl http://SERVER-IP:3000/api/vaults                       # Konfigurierte Vaults auflisten
-curl http://SERVER-IP:3000/api/docs/status                  # Vault-Status (docs)
-curl "http://SERVER-IP:3000/api/docs/search?query=Installation" # Suche im docs-Vault
-curl "http://SERVER-IP:3000/api/docs/overview"               # Sektionsübersicht des docs-Vaults
 ```
 
 ### Komplett neu bauen
@@ -225,13 +215,16 @@ Die Codex Auth bleibt im Volume `docsvault-codex` erhalten. Die Vaults liegen au
 
 docsvault selbst hat keinen Crawler. Der Content wird in einem separaten Vault Repo gepflegt. Wie du den aktualisierst, hängt von diesem Repo ab (z.B. eigener Generator, manuelles Editieren, oder ein Crawler falls dein Repo einen mitbringt).
 
-Den kompletten Deployment Flow (Pull im Vault Repo, Container sieht neue Version sofort) findest du in [UPDATE-VAULT.md](UPDATE-VAULT.md).
+Den kompletten Deployment Flow (Pull im Vault Repo, dann Container Neustart) findest du in [UPDATE-VAULT.md](UPDATE-VAULT.md).
 
 ## Tests
 
 ```bash
 npm test
+npm run eval -- <Vault Ordner>
 ```
+
+`eval` stellt die Fragen aus `eval/searchQueries.json` an die Suche und zeigt Platz 1, Top 3, Fehlgriffe und die mittlere Zeichenzahl von `search` und `read`. Fällt eine Frage, die nicht als `knownWeak` markiert ist, aus den Top 3, endet es mit Exit Code 1. Mit gesetztem `DATA_DIR` nutzt es den PDF Textcache mit.
 
 ## Architektur
 
