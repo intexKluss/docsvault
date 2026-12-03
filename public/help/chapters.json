@@ -1,12 +1,12 @@
 {
   "version": "v0.2.0",
   "chapters": [
-    { "id": "claude-code", "title": "Claude Code", "file": "chapters/claude-code.md" },
-    { "id": "codex-cli", "title": "Codex CLI", "file": "chapters/codex-cli.md" },
-    { "id": "vscode-copilot", "title": "VS Code (Copilot)", "file": "chapters/vscode-copilot.md" },
-    { "id": "gemini-cli", "title": "Gemini CLI", "file": "chapters/gemini-cli.md" },
-    { "id": "lm-studio", "title": "LM Studio (lokale Modelle)", "file": "chapters/lm-studio.md" },
-    { "id": "mcp-agent-setup", "title": "MCP mit Coding Agent", "file": "chapters/mcp-agent-setup.md" },
-    { "id": "self-hosting", "title": "Selbst hosten & Quellcode", "file": "chapters/self-hosting.md" }
+    { "id": "claude-code", "title": "Claude Code", "file": "chapters/claudeCode.md" },
+    { "id": "codex-cli", "title": "Codex CLI", "file": "chapters/codexCli.md" },
+    { "id": "vscode-copilot", "title": "VS Code (Copilot)", "file": "chapters/vscodeCopilot.md" },
+    { "id": "gemini-cli", "title": "Gemini CLI", "file": "chapters/geminiCli.md" },
+    { "id": "lm-studio", "title": "LM Studio (lokale Modelle)", "file": "chapters/lmStudio.md" },
+    { "id": "mcp-agent-setup", "title": "MCP mit Coding Agent", "file": "chapters/mcpAgentSetup.md" },
+    { "id": "self-hosting", "title": "Selbst hosten & Quellcode", "file": "chapters/selfHosting.md" }
   ]
 }
