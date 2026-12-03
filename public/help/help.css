@@ -581,7 +581,6 @@ body {
     z-index: 110;
     transform: translateX(-100%);
     transition: transform var(--dur) var(--ease-out);
-    box-shadow: 4px 0 16px var(--shadow);
   }
 
   .help-sidebar.open {
