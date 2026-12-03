@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { symlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { handleOverview } from '../src/tools/overview.js';
-import { handleList, handleListPaged, DEFAULT_LIST_LIMIT } from '../src/tools/list.js';
+import { handleList, DEFAULT_LIST_LIMIT } from '../src/tools/list.js';
 import { createTempVaultsRoot } from './helpers/temp-vault.js';
 
 var bigFiles = {};
@@ -110,7 +110,7 @@ describe('nested sections', function () {
     var output = handleOverview(vaultPath, { section: 'Scripting/TERAS API' }, 'Test');
     assert.match(output, /- Gadget API: 41 pages/);
     assert.match(output, /list\(section="Scripting\/TERAS API", subfolder="Gadget API"\)/);
-    assert.equal(handleList(vaultPath, { section: 'Scripting/TERAS API', subfolder: 'Gadget API' }).length, 41);
+    assert.equal(handleList(vaultPath, { section: 'Scripting/TERAS API', subfolder: 'Gadget API' }).total, 41);
   });
 });
 
@@ -136,7 +136,7 @@ describe('handleList', function () {
     testContext.after(skipVault.cleanup);
 
     var files = handleList(join(skipVault.root, 'skip'), { section: 'a' });
-    assert.deepEqual(files, [{ name: 'page', path: 'a/page' }]);
+    assert.deepEqual(files.files, [{ name: 'page', path: 'a/page' }]);
   });
 
   it('rejects a subfolder outside of the section', function () {
@@ -183,9 +183,9 @@ describe('handleList', function () {
   });
 });
 
-describe('handleListPaged', function () {
+describe('handleList paging', function () {
   it('caps the listing and reports how many are left', function () {
-    var result = handleListPaged(VAULT_PATH, { section: 'big' });
+    var result = handleList(VAULT_PATH, { section: 'big' });
     assert.equal(result.files.length, DEFAULT_LIST_LIMIT);
     assert.equal(result.total, 72);
     assert.equal(result.truncated, true);
@@ -194,26 +194,20 @@ describe('handleListPaged', function () {
   });
 
   it('does not truncate a small listing', function () {
-    var result = handleListPaged(VAULT_PATH, { section: 'small' });
+    var result = handleList(VAULT_PATH, { section: 'small' });
     assert.equal(result.truncated, false);
     assert.equal(result.note, '');
     assert.equal(result.files.length, 2);
   });
 
   it('honors max_results', function () {
-    var result = handleListPaged(VAULT_PATH, { section: 'big', max_results: 3 });
+    var result = handleList(VAULT_PATH, { section: 'big', max_results: 3 });
     assert.equal(result.files.length, 3);
     assert.equal(result.truncated, true);
   });
 
   it('passes the unknown-section error through', function () {
-    var result = handleListPaged(VAULT_PATH, { section: 'ghost' });
+    var result = handleList(VAULT_PATH, { section: 'ghost' });
     assert.ok(result.error);
-  });
-
-  it('leaves handleList returning a plain uncapped array', function () {
-    var files = handleList(VAULT_PATH, { section: 'big' });
-    assert.ok(Array.isArray(files));
-    assert.equal(files.length, 72);
   });
 });

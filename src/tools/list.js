@@ -19,15 +19,7 @@ export function handleList(vaultPath, params) {
     return { error: `Subfolder "${subfolder}" not found in section "${section}". Use the overview tool for subfolders.` };
   }
 
-  return listFiles(vaultPath, section, subfolder);
-}
-
-export function handleListPaged(vaultPath, params) {
-  var files = handleList(vaultPath, params);
-  if (!Array.isArray(files)) {
-    return files;
-  }
-
+  var files = listFiles(vaultPath, section, subfolder);
   var limit = clampInt(params.max_results, 1, MAX_LIST_LIMIT, DEFAULT_LIST_LIMIT);
   var shown = files.slice(0, limit);
   var rest = files.length - shown.length;

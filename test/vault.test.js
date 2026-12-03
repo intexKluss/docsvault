@@ -565,9 +565,9 @@ describe('Vault', function () {
       assert.ok(result && result.error);
     });
 
-    it('returns an array for a known section in list', function () {
+    it('returns the pages of a known section in list', function () {
       var result = handleList(VAULT_PATH, { section: 'api' });
-      assert.ok(Array.isArray(result));
+      assert.ok(Array.isArray(result.files));
     });
   });
 

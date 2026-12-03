@@ -3,7 +3,7 @@ import { SSEServerTransport } from '@modelcontextprotocol/sdk/server/sse.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { z } from 'zod';
 import { readIntEnv } from './env.js';
-import { handleListPaged, DEFAULT_LIST_LIMIT, MAX_LIST_LIMIT } from './tools/list.js';
+import { handleList, DEFAULT_LIST_LIMIT, MAX_LIST_LIMIT } from './tools/list.js';
 import { handleOverview } from './tools/overview.js';
 import { handleRead } from './tools/read.js';
 import { handleSearch } from './tools/search.js';
@@ -171,7 +171,7 @@ function registerVaultTools(server, vault) {
     },
     READONLY_TOOL,
     async function (params) {
-      var listing = handleListPaged(vault.path, params);
+      var listing = handleList(vault.path, params);
       if (listing.error) {
         return errorContent(listing.error);
       }
