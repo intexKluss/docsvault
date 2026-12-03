@@ -1,4 +1,4 @@
-import { describeVaults } from './vault-registry.js';
+import { describeVaults } from '../vault-registry.js';
 
 var SAFETY_RULES = `STRIKTE REGELN:
 - Beantworte AUSSCHLIEßLICH Fragen zu den unten aufgelisteten Wissensbereichen.

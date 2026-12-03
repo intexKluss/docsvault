@@ -4,10 +4,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { WebSocket } from 'ws';
-import { readBurnRate } from '../src/codex-usage.js';
-import { fakeBridge } from './helpers/fake-bridge.js';
-import { startTestServer } from './helpers/test-server.js';
-import { waitForType } from './helpers/websocket.js';
+import { readBurnRate } from '../../src/chat/codexUsage.js';
+import { fakeBridge } from '../helpers/fake-bridge.js';
+import { startTestServer } from '../helpers/test-server.js';
+import { waitForType } from '../helpers/websocket.js';
 
 var RATE_LIMITS = {
   limit_id: 'codex',

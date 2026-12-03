@@ -2,9 +2,9 @@ import { randomUUID } from 'node:crypto';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Codex } from '@openai/codex-sdk';
-import { buildSystemPrompt } from './system-prompt.js';
+import { buildSystemPrompt } from './systemPrompt.js';
 
-var MCP_CWD = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+var MCP_CWD = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 var CODEX_DEBUG = process.env.CODEX_DEBUG === '1' || process.env.CODEX_DEBUG === 'true';
 var FAST_MODE_PREFIX = '[SCHNELL] Der Nutzer will eine zügige Antwort. Recherchiere gezielt und vermeide unnötige Toolaufrufe, aber kürze nie auf Kosten von Vollständigkeit oder fachlicher Präzision.\n\n';
 var THOROUGH_MODE_PREFIX = '[GRÜNDLICH] Recherchiere gründlich. Lies alle nach dem Rechercheprotokoll relevanten Dokumente vollständig. Prüfe Voraussetzungen, Versionshinweise und Konsistenz, bevor du antwortest.\n\n';

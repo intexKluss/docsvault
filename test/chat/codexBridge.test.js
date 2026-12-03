@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Codex } from '@openai/codex-sdk';
-import { CodexBridge } from '../src/codex-bridge.js';
+import { CodexBridge } from '../../src/chat/codexBridge.js';
 
 test('uses the configured model and reasoning effort', async function (testContext) {
   testContext.mock.method(console, 'log', function () {});

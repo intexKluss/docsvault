@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildSystemPrompt } from '../src/system-prompt.js';
+import { buildSystemPrompt } from '../../src/chat/systemPrompt.js';
 
 var REGISTRY = [
   { name: 'otris DOCUMENTS API', description: 'otris Doku.', toolPrefix: 'otris', path: '/x' },

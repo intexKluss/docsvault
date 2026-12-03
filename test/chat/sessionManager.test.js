@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { afterEach, beforeEach, describe, it } from 'node:test';
-import { SessionManager } from '../src/session-manager.js';
-import { fakeBridge } from './helpers/fake-bridge.js';
+import { SessionManager } from '../../src/chat/sessionManager.js';
+import { fakeBridge } from '../helpers/fake-bridge.js';
 
 var TEST_CONFIG = { maxSessions: 3, rateLimitPerMin: 5, maxMessageLength: 100 };
 var RACE_CONFIG = { maxSessions: 5, rateLimitPerMin: 100, maxMessageLength: 100 };
@@ -254,7 +254,7 @@ describe('SessionManager', function () {
 
   describe('cleanup interval', function () {
     it('does not keep the process alive without shutdown', function () {
-      var moduleUrl = new URL('../src/session-manager.js', import.meta.url).href;
+      var moduleUrl = new URL('../../src/chat/sessionManager.js', import.meta.url).href;
       var result = spawnSync(process.execPath, [
         '--input-type=module',
         '--eval',
