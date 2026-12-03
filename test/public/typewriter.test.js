@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { advanceTypewriter } from '../public/typewriter.js';
+import { advanceTypewriter } from '../../public/chat/typewriter.js';
 
 var FRAME_MS = 1000 / 60;
 var MAX_LAG_MS = 1000 + FRAME_MS;

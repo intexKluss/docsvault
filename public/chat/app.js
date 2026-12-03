@@ -1,4 +1,4 @@
-import { renderMarkdown } from './markdown-renderer.js';
+import { renderMarkdown } from './markdownRenderer.js';
 import { advanceTypewriter } from './typewriter.js';
 
 var TOOL_LABELS = {

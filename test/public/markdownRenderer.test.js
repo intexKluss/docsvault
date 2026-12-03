@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { renderMarkdown } from '../public/markdown-renderer.js';
+import { renderMarkdown } from '../../public/chat/markdownRenderer.js';
 
 describe('renderMarkdown', function () {
   it('renders raw placeholder tags as text instead of HTML', function () {
