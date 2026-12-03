@@ -345,7 +345,7 @@ button {
 
 .scroll-to-bottom:hover {
   background: var(--btn-bg);
-  color: #fff;
+  color: var(--text-heading);
 }
 
 .scroll-to-bottom.hidden {
@@ -395,7 +395,7 @@ button {
 }
 
 .input-box:focus-within {
-  border-color: #555;
+  border-color: var(--text-faint);
 }
 
 .input-box textarea {
@@ -441,7 +441,7 @@ button {
 }
 
 .speed-toggle:hover {
-  color: #bbb;
+  color: var(--text);
   background: var(--bg-hover);
 }
 
@@ -912,7 +912,7 @@ body.landing #chat {
 
 .overlay-box textarea:focus {
   outline: none;
-  border-color: #555;
+  border-color: var(--text-faint);
 }
 
 .overlay-error {
