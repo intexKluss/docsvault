@@ -771,13 +771,14 @@ body.landing #chat {
 }
 
 .tool-block-details {
-  max-height: 0;
+  height: 0;
   overflow: hidden;
-  transition: max-height var(--dur) var(--ease-out);
+  interpolate-size: allow-keywords;
+  transition: height var(--dur) var(--ease-out);
 }
 
 .tool-block.expanded .tool-block-details {
-  max-height: 500px;
+  height: auto;
 }
 
 .tool-detail {
