@@ -7,27 +7,29 @@ var cache = new Map();
 
 export function getCachedSections(vaultPath) {
   var entry = getEntry(vaultPath);
-  if (entry.sections === undefined) {
-    try {
-      var directoryEntries = readdirSync(vaultPath, { withFileTypes: true });
-    } catch {
-      directoryEntries = [];
-    }
-
-    entry.sections = [];
-    for (var entryIndex = 0; entryIndex < directoryEntries.length; entryIndex++) {
-      var directoryEntry = directoryEntries[entryIndex];
-      if (!directoryEntry.isDirectory() || isSkippedDir(directoryEntry.name)) {
-        continue;
-      }
-
-      var sectionTree = walkMarkdownTree(join(vaultPath, directoryEntry.name));
-      if (sectionTree.files.length + sectionTree.pdfs.length > 0) {
-        entry.sections.push(directoryEntry.name);
-      }
-    }
-    entry.sections.sort();
+  if (entry.sections !== undefined) {
+    return entry.sections;
   }
+
+  try {
+    var directoryEntries = readdirSync(vaultPath, { withFileTypes: true });
+  } catch {
+    directoryEntries = [];
+  }
+
+  entry.sections = [];
+  for (var entryIndex = 0; entryIndex < directoryEntries.length; entryIndex++) {
+    var directoryEntry = directoryEntries[entryIndex];
+    if (!directoryEntry.isDirectory() || isSkippedDir(directoryEntry.name)) {
+      continue;
+    }
+
+    var sectionTree = walkMarkdownTree(join(vaultPath, directoryEntry.name));
+    if (sectionTree.files.length + sectionTree.pdfs.length > 0) {
+      entry.sections.push(directoryEntry.name);
+    }
+  }
+  entry.sections.sort();
   return entry.sections;
 }
 
@@ -55,7 +57,6 @@ export function warmSearchIndex(vaultPath) {
     return null;
   }
 }
-
 
 function getEntry(vaultPath) {
   var entry = cache.get(vaultPath);

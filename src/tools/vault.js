@@ -324,6 +324,62 @@ function isInsideDirectory(directory, targetPath) {
   return resolvedTarget.startsWith(resolvedDirectory + sep) || resolvedTarget === resolvedDirectory;
 }
 
+function buildSectionResult(meta, section, missingText, subHeadings, maxLength) {
+  if (section) {
+    var cutSection = cutAtLineBoundary(section, maxLength);
+    return {
+      ...meta,
+      content: cutSection,
+      truncated: cutSection.length < section.length,
+      mode: 'heading',
+    };
+  }
+
+  var note = `Seite: ${meta.path}`;
+  var content = missingText + renderToc(subHeadings, note, maxLength - missingText.length);
+  if (content.length > maxLength) {
+    content = renderToc(subHeadings, note, maxLength);
+  }
+  return { ...meta, content, truncated: true, mode: 'heading-not-found' };
+}
+
+function cutAtLineBoundary(text, maxLength) {
+  if (text.length <= maxLength) {
+    return text;
+  }
+
+  var head = text.slice(0, maxLength);
+  var lastNewline = head.lastIndexOf('\n');
+  if (lastNewline > maxLength * 0.5) {
+    return head.slice(0, lastNewline);
+  }
+
+  return head;
+}
+
+function renderToc(headings, note, budget) {
+  if (!headings.length) {
+    return '';
+  }
+
+  var output = `\n\n---\n${note}\nAbschnitte, lesen mit locator:`;
+  var shown = 0;
+  while (shown < headings.length && shown < MAX_TOC_ENTRIES) {
+    var entry = `\n${headings[shown].locator} ${headings[shown].text}`;
+    if (output.length + entry.length > budget) {
+      break;
+    }
+
+    output += entry;
+    shown++;
+  }
+
+  if (shown < headings.length) {
+    output += `\n+${headings.length - shown} weitere, max_length erhöhen`;
+  }
+  return output;
+}
+
 function isInSkippedFolder(docPath) {
   var parts = docPath.split(/[\\/]/);
   for (var partIndex = 0; partIndex < parts.length - 1; partIndex++) {
@@ -410,62 +466,6 @@ function joinLines(lines, start, end) {
     text += lines[lineIndex];
   }
   return text.trimEnd();
-}
-
-function buildSectionResult(meta, section, missingText, subHeadings, maxLength) {
-  if (section) {
-    var cutSection = cutAtLineBoundary(section, maxLength);
-    return {
-      ...meta,
-      content: cutSection,
-      truncated: cutSection.length < section.length,
-      mode: 'heading',
-    };
-  }
-
-  var note = `Seite: ${meta.path}`;
-  var content = missingText + renderToc(subHeadings, note, maxLength - missingText.length);
-  if (content.length > maxLength) {
-    content = renderToc(subHeadings, note, maxLength);
-  }
-  return { ...meta, content, truncated: true, mode: 'heading-not-found' };
-}
-
-function cutAtLineBoundary(text, maxLength) {
-  if (text.length <= maxLength) {
-    return text;
-  }
-
-  var head = text.slice(0, maxLength);
-  var lastNewline = head.lastIndexOf('\n');
-  if (lastNewline > maxLength * 0.5) {
-    return head.slice(0, lastNewline);
-  }
-
-  return head;
-}
-
-function renderToc(headings, note, budget) {
-  if (!headings.length) {
-    return '';
-  }
-
-  var output = `\n\n---\n${note}\nAbschnitte, lesen mit locator:`;
-  var shown = 0;
-  while (shown < headings.length && shown < MAX_TOC_ENTRIES) {
-    var entry = `\n${headings[shown].locator} ${headings[shown].text}`;
-    if (output.length + entry.length > budget) {
-      break;
-    }
-
-    output += entry;
-    shown++;
-  }
-
-  if (shown < headings.length) {
-    output += `\n+${headings.length - shown} weitere, max_length erhöhen`;
-  }
-  return output;
 }
 
 function extractHeadingSection(body, heading, sections) {
