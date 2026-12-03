@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createMcpServer } from '../src/mcp-handler.js';
+import { loadPdfTexts } from '../src/tools/pdfText.js';
 import { searchDocs } from '../src/tools/vault.js';
 
 var TOP_COUNT = 3;
@@ -12,6 +13,7 @@ if (!process.argv[2]) {
 }
 
 var vaultPath = resolve(process.argv[2]);
+await loadPdfTexts(vaultPath, process.env.DATA_DIR);
 var queries = JSON.parse(readFileSync(QUERIES_PATH, 'utf8'));
 var tools = createMcpServer([{ name: 'eval', description: 'eval', toolPrefix: 'eval', path: vaultPath }])._registeredTools;
 var topOne = 0;

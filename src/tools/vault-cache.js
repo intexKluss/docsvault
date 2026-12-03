@@ -21,7 +21,8 @@ export function getCachedSections(vaultPath) {
         continue;
       }
 
-      if (walkMarkdownTree(join(vaultPath, directoryEntry.name)).files.length > 0) {
+      var sectionTree = walkMarkdownTree(join(vaultPath, directoryEntry.name));
+      if (sectionTree.files.length + sectionTree.pdfs.length > 0) {
         entry.sections.push(directoryEntry.name);
       }
     }

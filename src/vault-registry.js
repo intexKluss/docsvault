@@ -123,7 +123,7 @@ export function walkMarkdownTree(rootDir) {
     throw new Error(`Failed to read directory "${rootDir}": ${error.message}`);
   }
 
-  var tree = { directories: [], files: [] };
+  var tree = { directories: [], files: [], pdfs: [] };
   collectMarkdownEntries(rootDir, rootEntries, tree);
   return tree;
 }
@@ -182,6 +182,11 @@ function collectMarkdownEntries(directory, entries, tree) {
     var fullPath = join(directory, entry.name);
     if (entry.isFile() && entry.name.endsWith('.md')) {
       tree.files.push(fullPath);
+      continue;
+    }
+
+    if (entry.isFile() && /\.pdf$/i.test(entry.name)) {
+      tree.pdfs.push(fullPath);
       continue;
     }
 

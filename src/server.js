@@ -14,6 +14,7 @@ import { readIntEnv } from './env.js';
 import { installLogCapture, recentLogs } from './log-buffer.js';
 import { handleSseGet, handleSsePost, handleStreamablePost } from './mcp-handler.js';
 import { SessionManager } from './session-manager.js';
+import { loadPdfTexts } from './tools/pdfText.js';
 import { warmSearchIndex } from './tools/vault-cache.js';
 import { loadVaultRegistry } from './vault-registry.js';
 
@@ -63,6 +64,12 @@ export async function createServer(options = {}) {
   var vaultSummaries = [];
   for (var vault of vaultRegistry) {
     vaultSummaries.push({ toolPrefix: vault.toolPrefix, name: vault.name, description: vault.description });
+    try {
+      var pdfs = await loadPdfTexts(vault.path, dataDir);
+      console.log(`[server] ${vault.toolPrefix}: ${pdfs.pdfCount} pdfs, ${pdfs.extracted} read anew`);
+    } catch (err) {
+      console.warn(`[server] ${vault.toolPrefix}: pdf text failed (${err.message})`);
+    }
     var searchIndex = warmSearchIndex(vault.path);
     if (searchIndex) {
       console.log(`[server] ${vault.toolPrefix}: ${searchIndex.fileCount} pages, ${searchIndex.segmentCount} sections indexed in ${searchIndex.buildMs}ms`);

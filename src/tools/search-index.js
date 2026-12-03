@@ -1,12 +1,15 @@
 import { readFileSync } from 'node:fs';
-import { relative, basename, sep } from 'node:path';
+import { relative, basename, dirname, sep } from 'node:path';
 import MiniSearch from 'minisearch';
 import { walkMarkdownTree } from '../vault-registry.js';
+import { getPdfPages } from './pdfText.js';
 
 var FIELD_BOOSTS = { title: 2, heading: 3, path: 1, body: 1 };
 var INDEX_FIELDS = ['title', 'heading', 'path', 'body'];
 var TOKEN_SPLIT = /[^\p{L}\p{N}_$]+/u;
 var FRONTMATTER_FIELD = /^(\w+)\s*:\s*"?(.+?)"?\s*$/;
+var MIN_PDF_PAGE_CHARS = 50;
+var BOOK_COPY_SHARE = 0.3;
 
 export function foldText(text) {
   return String(text)
@@ -47,12 +50,12 @@ export function toDocPath(vaultPath, fullPath) {
 
 export function buildSearchIndex(vaultPath) {
   var started = Date.now();
-  var files = walkMarkdownTree(vaultPath).files;
+  var tree = walkMarkdownTree(vaultPath);
+  var files = tree.files;
   files.sort();
 
-  var documents = [];
-  var segments = new Map();
-  var documentFrequency = new Map();
+  var sources = [];
+  var pageFolders = new Set();
   for (var fileIndex = 0; fileIndex < files.length; fileIndex++) {
     var fullPath = files[fileIndex];
     try {
@@ -61,10 +64,84 @@ export function buildSearchIndex(vaultPath) {
       throw new Error(`Failed to read Markdown file "${fullPath}": ${error.message}`);
     }
 
-    var relativePath = toDocPath(vaultPath, fullPath);
-    var title = readFrontmatter(raw.split(/\r?\n/)).fields.title || basename(fullPath, '.md');
-    var pathWords = relativePath.replace(/\//g, ' ');
-    var sections = splitIntoSections(raw);
+    var markdownSections = splitIntoSections(raw);
+    for (var markdownIndex = 0; markdownIndex < markdownSections.length; markdownIndex++) {
+      markdownSections[markdownIndex].locator = `L${markdownSections[markdownIndex].startLine}`;
+    }
+    sources.push({
+      file: toDocPath(vaultPath, fullPath),
+      title: readFrontmatter(raw.split(/\r?\n/)).fields.title || basename(fullPath, '.md'),
+      sections: markdownSections,
+      fullPath,
+      raw,
+    });
+    pageFolders.add(dirname(fullPath));
+  }
+
+  var markdownCount = sources.length;
+  var bookPhrases = new Map();
+  for (var pdfIndex = 0; pdfIndex < tree.pdfs.length; pdfIndex++) {
+    var pdfPath = tree.pdfs[pdfIndex];
+    var pdfFile = toDocPath(vaultPath, pdfPath);
+    var pages = getPdfPages(vaultPath, pdfFile);
+    if (!pages) {
+      continue;
+    }
+
+    var pdfFolder = dirname(pdfPath);
+    if (pageFolders.has(pdfFolder)) {
+      var phrases = bookPhrases.get(pdfFolder);
+      if (!phrases) {
+        phrases = new Set();
+        for (var bookIndex = 0; bookIndex < markdownCount; bookIndex++) {
+          if (!sources[bookIndex].fullPath.startsWith(pdfFolder + sep)) {
+            continue;
+          }
+
+          var bookWords = tokenize(foldText(sources[bookIndex].raw));
+          for (var bookWordIndex = 5; bookWordIndex < bookWords.length; bookWordIndex++) {
+            phrases.add(bookWords[bookWordIndex - 5] + ' ' + bookWords[bookWordIndex - 4] + ' ' + bookWords[bookWordIndex - 3] + ' ' + bookWords[bookWordIndex - 2] + ' ' + bookWords[bookWordIndex - 1] + ' ' + bookWords[bookWordIndex]);
+          }
+        }
+        bookPhrases.set(pdfFolder, phrases);
+      }
+
+      var pdfText = '';
+      for (var textIndex = 0; textIndex < pages.length; textIndex++) {
+        pdfText += pages[textIndex] + '\n';
+      }
+      var pdfWords = tokenize(foldText(pdfText));
+      var copiedPhrases = 0;
+      for (var pdfWordIndex = 5; pdfWordIndex < pdfWords.length; pdfWordIndex++) {
+        if (phrases.has(pdfWords[pdfWordIndex - 5] + ' ' + pdfWords[pdfWordIndex - 4] + ' ' + pdfWords[pdfWordIndex - 3] + ' ' + pdfWords[pdfWordIndex - 2] + ' ' + pdfWords[pdfWordIndex - 1] + ' ' + pdfWords[pdfWordIndex])) {
+          copiedPhrases++;
+        }
+      }
+      if (copiedPhrases >= (pdfWords.length - 5) * BOOK_COPY_SHARE) {
+        continue;
+      }
+    }
+
+    var pdfSections = [];
+    var lineOffset = 0;
+    for (var pageIndex = 0; pageIndex < pages.length; pageIndex++) {
+      var lineCount = pages[pageIndex].split('\n').length;
+      if (pages[pageIndex].length >= MIN_PDF_PAGE_CHARS) {
+        pdfSections.push({ heading: '', level: 0, body: pages[pageIndex], locator: `S${pageIndex + 1}`, startLine: lineOffset + 1, endLine: lineOffset + lineCount });
+      }
+      lineOffset += lineCount;
+    }
+    sources.push({ file: pdfFile, title: basename(pdfPath).replace(/\.pdf$/i, ''), sections: pdfSections });
+  }
+
+  var documents = [];
+  var segments = new Map();
+  var documentFrequency = new Map();
+  for (var sourceIndex = 0; sourceIndex < sources.length; sourceIndex++) {
+    var source = sources[sourceIndex];
+    var title = source.title;
+    var pathWords = source.file.replace(/\//g, ' ');
+    var sections = source.sections;
     for (var sectionIndex = 0; sectionIndex < sections.length; sectionIndex++) {
       var section = sections[sectionIndex];
       var indexedHeading = section.heading;
@@ -87,11 +164,11 @@ export function buildSearchIndex(vaultPath) {
       };
       documents.push(document);
       segments.set(id, {
-        file: relativePath,
+        file: source.file,
         title,
         heading: section.heading,
         level: section.level,
-        locator: `L${section.startLine}`,
+        locator: section.locator,
         startLine: section.startLine,
         endLine: section.endLine,
       });

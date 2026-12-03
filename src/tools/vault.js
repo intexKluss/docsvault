@@ -1,6 +1,7 @@
 import { readFileSync, existsSync, statSync } from 'node:fs';
 import { join, basename, sep, resolve } from 'node:path';
 import { isSkippedDir, walkMarkdownTree } from '../vault-registry.js';
+import { getPdfPages } from './pdfText.js';
 import { getCachedSections, getCachedTitleIndex, getCachedSearchIndex } from './vault-cache.js';
 import { foldText, tokenize, queryTerms, splitIntoSections, normalizeSlashes, toDocPath, readFrontmatter } from './search-index.js';
 
@@ -33,7 +34,8 @@ export function listFiles(vaultPath, section, subfolder) {
     return [];
   }
 
-  var paths = walkMarkdownTree(searchDirectory).files;
+  var tree = walkMarkdownTree(searchDirectory);
+  var paths = tree.files.concat(tree.pdfs);
   var files = [];
   for (var pathIndex = 0; pathIndex < paths.length; pathIndex++) {
     files.push({ name: basename(paths[pathIndex], '.md'), path: toDocPath(vaultPath, paths[pathIndex]) });
@@ -46,8 +48,12 @@ export function listFiles(vaultPath, section, subfolder) {
 
 export function readDoc(vaultPath, docPath, maxLength, options = {}) {
   maxLength = clampInt(maxLength, MIN_READ_LENGTH, MAX_READ_LENGTH, DEFAULT_READ_LENGTH);
+  docPath = docPath.split('#')[0];
+  if (/\.pdf$/i.test(docPath)) {
+    return readPdf(vaultPath, normalizeSlashes(docPath), maxLength, options.locator);
+  }
 
-  docPath = docPath.split('#')[0].replace(/\.md$/i, '');
+  docPath = docPath.replace(/\.md$/i, '');
   var resolvedPath = docPath;
   var filePath = join(vaultPath, docPath + '.md');
   if (isInSkippedFolder(docPath) || !isInsideDirectory(vaultPath, filePath) || !existsSync(filePath)) {
@@ -216,11 +222,19 @@ export function searchDocs(vaultPath, query, options = {}) {
   var results = [];
   for (var resultIndex = 0; resultIndex < ranked.length && resultIndex < maxResults; resultIndex++) {
     var group = ranked[resultIndex].group;
-    var filePath = join(vaultPath, group.file + '.md');
-    try {
-      var lines = readFileSync(filePath, 'utf8').split(/\r?\n/);
-    } catch (error) {
-      throw new Error(`Failed to read Markdown file "${filePath}": ${error.message}`);
+    if (group.file.endsWith('.pdf')) {
+      var pdfPages = getPdfPages(vaultPath, group.file);
+      var lines = [];
+      for (var pdfPageIndex = 0; pdfPageIndex < pdfPages.length; pdfPageIndex++) {
+        lines = lines.concat(pdfPages[pdfPageIndex].split('\n'));
+      }
+    } else {
+      var filePath = join(vaultPath, group.file + '.md');
+      try {
+        lines = readFileSync(filePath, 'utf8').split(/\r?\n/);
+      } catch (error) {
+        throw new Error(`Failed to read Markdown file "${filePath}": ${error.message}`);
+      }
     }
 
     var headings = [];
@@ -277,6 +291,45 @@ export function unknownSectionError(vaultPath, section) {
     validSections += sections[sectionIndex];
   }
   return { error: `Section "${section}" not found. Valid sections: ${validSections}. Use the overview tool for subfolders.` };
+}
+
+function readPdf(vaultPath, docPath, maxLength, locator) {
+  var pages = getPdfPages(vaultPath, docPath);
+  if (!pages) {
+    return null;
+  }
+
+  var title = basename(docPath).replace(/\.pdf$/i, '');
+  var meta = { title, source: '', path: docPath };
+  var pageList = [];
+  var fullText = '';
+  for (var pageIndex = 0; pageIndex < pages.length; pageIndex++) {
+    var firstLine = pages[pageIndex].split('\n')[0].slice(0, 80);
+    if (!firstLine) {
+      firstLine = '(ohne Text)';
+    }
+    pageList.push({ locator: `S${pageIndex + 1}`, text: firstLine });
+    if (pages[pageIndex]) {
+      fullText += `[S${pageIndex + 1}]\n${pages[pageIndex]}\n\n`;
+    }
+  }
+
+  if (locator) {
+    var pageMatch = locator.match(/^S([1-9]\d*)$/);
+    var pageText = '';
+    if (pageMatch && Number(pageMatch[1]) <= pages.length) {
+      pageText = `Seite ${pageMatch[1]} von ${pages.length}\n\n${pages[Number(pageMatch[1]) - 1]}`;
+    }
+    return buildSectionResult(meta, pageText, `Seite "${locator}" gibt es in diesem PDF nicht.`, pageList, maxLength);
+  }
+
+  if (fullText.length <= maxLength) {
+    return { ...meta, content: fullText.trimEnd(), truncated: false, mode: 'full' };
+  }
+
+  var intro = `# ${title}\n\nPDF mit ${pages.length} Seiten.`;
+  var toc = renderToc(pageList, `Ganzes PDF ${fullText.length} Zeichen.`, maxLength - intro.length);
+  return { ...meta, content: intro + toc, truncated: true, mode: 'toc' };
 }
 
 function isInsideDirectory(directory, targetPath) {

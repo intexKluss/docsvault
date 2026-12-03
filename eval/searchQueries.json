@@ -137,7 +137,7 @@
     "kind": "task",
     "source": ".claude/skills/otris-gadgets/SKILL.md, vault/daily/2026-10-27.md (hasInvoicePlugin + gentableDefScriptName)",
     "note": "Antwort braucht hasInvoicePlugin=true und gentableDefScriptName am Mappentyp; Gadgets Handbuch/Gentable behandelt nur den Gadget-Weg",
-    "knownWeak": "Antwort steht im PDF (Platz 8 ohne PDF Suche), kommt mit der PDF Unterstützung."
+    "knownWeak": "Auch mit PDF Suche nicht in den Top 3, das PDF ist eine Druckfassung neben Seiten. Ranking prüfen."
   },
   {
     "query": "Gentable Änderungen greifen nicht Cache",
@@ -364,8 +364,7 @@
     ],
     "kind": "manual",
     "source": "vault/daily/2026-10-19.md (wpl.swl beim Volltextindexieren nicht lesbar)",
-    "note": "eigenständiges PDF, keine HTML-Seite vorhanden",
-    "knownWeak": "Antwort steht im PDF (nicht in den ersten 10 ohne PDF Suche), kommt mit der PDF Unterstützung."
+    "note": "eigenständiges PDF, keine HTML-Seite vorhanden"
   },
   {
     "query": "AutoText Feldwert Notation",
@@ -401,8 +400,7 @@
     ],
     "kind": "manual",
     "source": "vault/Projekte/otris-docs-vault.md (GenTable-XML-Referenz nur als PDF), vault/daily/2026-10-27.md",
-    "note": "eigenständiges PDF",
-    "knownWeak": "Antwort steht im PDF (nicht in den ersten 10 ohne PDF Suche), kommt mit der PDF Unterstützung."
+    "note": "eigenständiges PDF"
   },
   {
     "query": "Drop Office Add-In per MSI verteilen",
