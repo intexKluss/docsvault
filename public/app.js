@@ -949,7 +949,10 @@ function sendMessage(text) {
   }
 
   clearLengthHint();
-  if (!isChat) {
+  if (isChat) {
+    chatInputEl.value = '';
+    autoResize(chatInputEl);
+  } else {
     switchToChat();
   }
   lockVaultSelector();
@@ -967,8 +970,6 @@ function sendMessage(text) {
   scrollToBottom();
 
   setInputEnabled(false);
-  chatInputEl.value = '';
-  autoResize(chatInputEl);
 }
 
 function showLengthHint(length) {
@@ -985,8 +986,13 @@ function showLengthHint(length) {
 
 function switchToChat() {
   isChat = true;
-  document.body.classList.remove('landing');
-  document.body.classList.add('chat');
+  if (document.startViewTransition) {
+    document.startViewTransition(function () {
+      document.body.classList.replace('landing', 'chat');
+    });
+  } else {
+    document.body.classList.replace('landing', 'chat');
+  }
   chatSpeedButtonEl.dataset.mode = landingSpeedButtonEl.dataset.mode;
   updateSpeedDisplay(chatSpeedButtonEl);
   if (vaults.length >= 2) {
