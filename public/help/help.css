@@ -156,6 +156,12 @@ body {
 
 .help-layout {
   min-height: calc(100dvh - var(--help-header-h));
+  opacity: 0;
+  transition: opacity var(--dur) var(--ease-out);
+}
+
+.help-ready .help-layout {
+  opacity: 1;
 }
 
 .help-sidebar {

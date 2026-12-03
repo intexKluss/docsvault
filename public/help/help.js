@@ -38,11 +38,13 @@
         flattenChapters(data.chapters);
         preloadChapters();
         navigateFromHash();
+        if (chapters.length === 0) document.documentElement.classList.add('help-ready');
         $footer.innerHTML = 'made by intex' +
           (data.version ? ' &middot; ' + escapeHtml(data.version) : '');
       })
       .catch(function () {
         $article.innerHTML = '<p>Failed to load chapters.json</p>';
+        document.documentElement.classList.add('help-ready');
       });
   }
 
@@ -170,6 +172,7 @@
         renderMarkdown(md);
         buildToc();
         buildPrevNext();
+        document.documentElement.classList.add('help-ready');
         window.scrollTo(0, 0);
         if ($main && typeof $main.focus === 'function') {
           $main.focus({ preventScroll: true });
@@ -178,6 +181,7 @@
       .catch(function () {
         if (navId !== currentId) return;
         $article.innerHTML = '<p>Failed to load chapter.</p>';
+        document.documentElement.classList.add('help-ready');
       });
   }
 
