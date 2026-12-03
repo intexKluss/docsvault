@@ -1,0 +1,416 @@
+[
+  {
+    "query": "getFieldValue Nullable",
+    "expected": [
+      "Scripting/Portalscript API/DocFile"
+    ],
+    "kind": "api",
+    "source": "vault/daily/2026-10-27.md (leere numerische Felder von 0 unterscheiden)",
+    "note": "returnType 'Nullable' steht nur im Abschnitt getFieldValue der DocFile-Seite"
+  },
+  {
+    "query": "setFieldValue Bool Feld",
+    "expected": [
+      "Scripting/Portalscript API/Field Access Methods",
+      "Scripting/Portalscript API/DocFile"
+    ],
+    "kind": "api",
+    "source": "vault/daily/2026-10-20.md (Bool-Felder verlangen echte Booleans)",
+    "note": "Typtabelle Feldtyp zu JS-Wert steht in field-access-methods, DocFile zeigt setFieldValue mit BoolField-Beispiel"
+  },
+  {
+    "query": "ScriptCall addParameter",
+    "expected": [
+      "Scripting/Portalscript API/ScriptCall"
+    ],
+    "kind": "api",
+    "source": "vault/daily/2026-10-28.md (Starter übergibt ID per ScriptCall.addParameter)"
+  },
+  {
+    "query": "HitResultset getArchiveFile",
+    "expected": [
+      "Scripting/Portalscript API/DocHit",
+      "Scripting/Portalscript API/HitResultset"
+    ],
+    "kind": "api",
+    "source": "vault/daily/2026-11-02.md (Archivmappe über HitResultset plus getArchiveFile)",
+    "note": "getArchiveFile ist eine DocHit-Methode, HitResultset zeigt das vollständige Archiv-Beispiel"
+  },
+  {
+    "query": "context.getFileById",
+    "expected": [
+      "Scripting/Portalscript API/Context"
+    ],
+    "kind": "api",
+    "source": "repo/Manu-Dokuments-Scripting/src (18 Aufrufe), vault/daily/2026-11-03.md",
+    "note": "Context-2 ist der Name der"
+  },
+  {
+    "query": "registerGadgetAction transfer",
+    "expected": [
+      "Scripting/Gadget API/gadgetAPI",
+      "Handbücher/DOCUMENTS/Gadgets Handbuch/Grundkonzepte/Aufbau eines Gadgets",
+      "Scripting/Gadget API/Require mechanism"
+    ],
+    "kind": "api",
+    "source": ".claude/skills/otris-gadgets/SKILL.md (fehlendes transfer(), Gadget läuft nicht)",
+    "note": "Pflichtzeile context.returnValue = gadgetAPI.transfer() steht im Gerüst auf Aufbau eines Gadgets und require-mechanism"
+  },
+  {
+    "query": "gentableRegistry registerCallback",
+    "expected": [
+      "Scripting/Documents Client SDK/documents.sdk.gentable.gentableRegistry"
+    ],
+    "kind": "api",
+    "source": "vault/daily/2026-10-30.md, repo/Manu-Dokuments-Scripting/src (12 Aufrufe)"
+  },
+  {
+    "query": "otris.scriptlist.List addColumn",
+    "expected": [
+      "Scripting/Script Extensions API/List",
+      "Scripting/Script Extensions API/Column"
+    ],
+    "kind": "api",
+    "source": "repo/Manu-Dokuments-Scripting/src/Rechnung.cat/Rechnung.scriptList_test.js"
+  },
+  {
+    "query": "registerFileExitCallback",
+    "expected": [
+      "Scripting/Documents Client SDK/documents.sdk.exitRegistry"
+    ],
+    "kind": "api",
+    "source": "repo/Manu-Dokuments-Scripting/src (Client-Exits)"
+  },
+  {
+    "query": "DBConnection executeQuery",
+    "expected": [
+      "Scripting/Portalscript API/DBConnection"
+    ],
+    "kind": "api",
+    "source": "repo/Manu-Dokuments-Scripting/src/Rechnung.cat (new DBConnection)"
+  },
+  {
+    "query": "HTTP POST request from portal script",
+    "expected": [
+      "Scripting/Portalscript API/XMLHTTPRequest"
+    ],
+    "kind": "api",
+    "source": "repo/Manu-Dokuments-Scripting/src/Rechnung.cat/askClaude (new XMLHTTPRequest)",
+    "note": "englisch",
+    "knownWeak": "XMLHTTPRequest liegt in beiden Ständen nur auf Platz 8, weil die Suchbegriffe über mehrere Abschnitte der Klassenseite verteilt sind. Im alten Stand traf zufällig die TERAS-Seite aus einem einzigen Codeblock. Fix gehört ins docsvault-Ranking."
+  },
+  {
+    "query": "context.returnType Werte",
+    "expected": [
+      "HowTos/Allgemein/Skriptrückgabewerte",
+      "Scripting/Portalscript API/Context"
+    ],
+    "kind": "api",
+    "source": "repo/Manu-Dokuments-Scripting/src (returnType html, clientScript, scriptList, gadget)",
+    "note": "HowTo listet alle returnType-Werte, Context#returnType ebenfalls Context-2 ist der Name der"
+  },
+  {
+    "query": "Gadget als Register externer Aufruf",
+    "expected": [
+      "Handbücher/DOCUMENTS/Gadgets Handbuch/Integration von Gadgets/Integration in Mappen - Mappentyp"
+    ],
+    "kind": "task",
+    "source": "AGENTS.md (Register enthält Gadget nur als Typ Externer Aufruf)",
+    "note": "Abschnitt 'Gadget als Mappen-Register'"
+  },
+  {
+    "query": "Gadget Formular Button Daten absenden",
+    "expected": [
+      "Handbücher/DOCUMENTS/Gadgets Handbuch/Gadget-Typen und Beispiele/Formulare",
+      "Scripting/Gadget API/Form"
+    ],
+    "kind": "task",
+    "source": "repo/Manu-Dokuments-Scripting/src (getFormInstance, addButton, submitForm)",
+    "note": "Formulare erklärt GadgetActionButtons und formParams, die Form-API-Seite addButton und submitForm"
+  },
+  {
+    "query": "Gentable im Mappenformular anzeigen",
+    "expected": [
+      "Handbücher/DOCUMENTS/GenTable Administration",
+      "Properties/DlcFile"
+    ],
+    "kind": "task",
+    "source": ".claude/skills/otris-gadgets/SKILL.md, vault/daily/2026-10-27.md (hasInvoicePlugin + gentableDefScriptName)",
+    "note": "Antwort braucht hasInvoicePlugin=true und gentableDefScriptName am Mappentyp; Gadgets Handbuch/Gentable behandelt nur den Gadget-Weg",
+    "knownWeak": "Antwort steht im PDF (Platz 8 ohne PDF Suche), kommt mit der PDF Unterstützung."
+  },
+  {
+    "query": "Gentable Änderungen greifen nicht Cache",
+    "expected": [
+      "Handbücher/DOCUMENTS/Gadgets Handbuch/Gadget-Typen und Beispiele/Gentable"
+    ],
+    "kind": "task",
+    "source": ".claude/skills/otris-gadgets/SKILL.md (Cache-Falle)",
+    "note": "FAQ am Seitenende: ?cacheEvent=clearAll",
+    "knownWeak": "Seit dem neuen Crawl Platz 7. Ranking prüfen."
+  },
+  {
+    "query": "Mappe per Skript im Workflow weiterleiten",
+    "expected": [
+      "Scripting/Portalscript API/DocFile",
+      "Scripting/Portalscript API/WorkflowStep"
+    ],
+    "kind": "task",
+    "source": "vault/daily/2026-11-05.md (Gadget löst Kontrollfluss per forwardFile aus)",
+    "note": "gemeint ist forwardFile(controlFlowId); Handbuch-Treffer zum manuellen Weiterleiten zählen nicht",
+    "knownWeak": "Seit dem neuen Crawl nicht in den ersten 10. Ranking prüfen."
+  },
+  {
+    "query": "HitResultset oder FileResultset",
+    "expected": [
+      "HowTos/Portal-Scripts/Suchen nach Mappen"
+    ],
+    "kind": "task",
+    "source": "vault/daily/2026-11-03.md (lebende per FileResultset, archivierte per HitResultset)"
+  },
+  {
+    "query": "FileResultset Filter Datumsbereich",
+    "expected": [
+      "Scripting/Portalscript API/Filter",
+      "Scripting/Portalscript API/Filter Examples"
+    ],
+    "kind": "task",
+    "source": "vault/daily/2026-11-03.md (Auswahl über erstelldatum-Bereich)",
+    "knownWeak": "Seit dem neuen Crawl Platz 4. Ranking prüfen."
+  },
+  {
+    "query": "HitResultset an ScriptCall übergeben",
+    "expected": [
+      "Scripting/Portalscript API/HitResultset Persistence"
+    ],
+    "kind": "task",
+    "source": "vault/daily/2026-10-28.md (Beispiel 'Passing a HitResultSet into a ScriptCall')"
+  },
+  {
+    "query": "ScriptList Suche serverseitig",
+    "expected": [
+      "HowTos/Listen/Suchfunktion",
+      "Scripting/Script Extensions API/List"
+    ],
+    "kind": "task",
+    "source": "vault/daily/2026-10-28.md (ScriptList-Such- und Spaltenfilter)",
+    "note": "setSearchContext mit remoteSearch"
+  },
+  {
+    "query": "require is not defined",
+    "expected": [
+      "Scripting/Portalscript API/Context",
+      "Scripting/Gadget API/Require mechanism",
+      "HowTos/Portal-Scripts/Module"
+    ],
+    "kind": "task",
+    "source": ".claude/skills/otris-gadgets/SKILL.md (context.enableModules fehlt)",
+    "note": "Antwort ist Context#enableModules Context-2 ist der Name der"
+  },
+  {
+    "query": "Skript nach dem Speichern einer Mappe ausführen",
+    "expected": [
+      "Scripting/Portalscript API/Script-Exits",
+      "Properties/DlcFile"
+    ],
+    "kind": "task",
+    "source": "vault/daily/2026-10-20.md (Aftersave-Script)",
+    "note": "Script-Exit 'after saving a file' bzw. Eigenschaft afterSaveScript",
+    "knownWeak": "Seit dem neuen Crawl nicht in den ersten 10. Ranking prüfen."
+  },
+  {
+    "query": "otrUpgrade Eigenschaft am Mappentyp setzen",
+    "expected": [
+      "Scripting/otrUpgrade/API/API Dokumentation/otrUpgrade_FileType"
+    ],
+    "kind": "task",
+    "source": "vault/daily/2026-10-27.md (Eigenschaftsnamen brauchen im Upgrade-Aufruf das $)",
+    "note": "Seite nennt das Dollar-Präfix für benutzerdefinierte Eigenschaften",
+    "knownWeak": "Seit dem neuen Crawl Platz 6. Ranking prüfen."
+  },
+  {
+    "query": "send email with attachment from portal script",
+    "expected": [
+      "Scripting/Portalscript API/Email",
+      "Scripting/Portalscript API/DocFile"
+    ],
+    "kind": "task",
+    "source": "typisch",
+    "note": "englisch DocFile.sendMail verschickt die Mappe als Mail mit Anhängen und beantwortet die Frage ebenso."
+  },
+  {
+    "query": "add user to access profile by script",
+    "expected": [
+      "Scripting/Portalscript API/SystemUser",
+      "Scripting/Portalscript API/AccessProfile"
+    ],
+    "kind": "task",
+    "source": "typisch (Zugriffsprofile aus Consulting-Class-Notizen)",
+    "note": "englisch, SystemUser.addToAccessProfile",
+    "knownWeak": "Seit dem neuen Crawl nicht in den ersten 10. Ranking prüfen."
+  },
+  {
+    "query": "Mappentyp Eigenschaft hasInvoicePlugin",
+    "expected": [
+      "Properties/DlcFile"
+    ],
+    "kind": "property",
+    "source": "vault/Projekte/docsvault.md (Regressionsfall, lieferte früher 0 von 3)"
+  },
+  {
+    "query": "monitorGadgetConfig",
+    "expected": [
+      "Properties/DlcFile"
+    ],
+    "kind": "property",
+    "source": "vault/daily/2026-10-27.md"
+  },
+  {
+    "query": "lokale Anmeldung trotz LDAP",
+    "expected": [
+      "Properties/Systemuser",
+      "Properties/AccessProfile"
+    ],
+    "kind": "property",
+    "source": "vault/consulting/Doku/onboarding/Consulting Class/CS14 (no LDAP check)",
+    "note": "Eigenschaft noLdapCheck",
+    "knownWeak": "Seit dem neuen Crawl nicht in den ersten 10. Ranking prüfen."
+  },
+  {
+    "query": "Kommentarfunktion Mappe CommentField",
+    "expected": [
+      "Properties/DlcFile"
+    ],
+    "kind": "property",
+    "source": "vault/consulting/Doku/HowTo/DOCUMENTS/Kommentarfunktion aktivieren.md"
+  },
+  {
+    "query": "clientHeaderCode Skript",
+    "expected": [
+      "Properties/DlcGlobalOptions",
+      "Scripting/Script Extensions API/ClientHeaderCode"
+    ],
+    "kind": "property",
+    "source": ".claude/skills/otris-gadgets/SKILL.md (Gentable-Callbacks über ClientHeaderCode laden)"
+  },
+  {
+    "query": "Skript clientseitig freigeben clientExecutable",
+    "expected": [
+      "HowTos/Allgemein/Skriptausführung absichern",
+      "Properties/PortalScript"
+    ],
+    "kind": "property",
+    "source": "typisch"
+  },
+  {
+    "query": "enable JS debugger documents.ini",
+    "expected": [
+      "Handbücher/DOCUMENTS/VS Code DOCUMENTS Extension/Debugger/Getting Started",
+      "Properties/documents.ini"
+    ],
+    "kind": "property",
+    "source": "typisch (VS Code mit Otris-Extension laut AGENTS.md)",
+    "note": "englisch, JSDebugger und JSDebuggerPort"
+  },
+  {
+    "query": "Wissenssammlung anlegen indexText",
+    "expected": [
+      "Handbücher/DOCUMENTS/AI Toolkit Handbuch/API/Wissenssammlungen erstellen",
+      "Handbücher/DOCUMENTS/AI Toolkit Handbuch/API/API Dokumentation/otrAI.cat-aiToolkit/AIToolkit"
+    ],
+    "kind": "manual",
+    "source": "vault/tech/documents-ai-toolkit.md"
+  },
+  {
+    "query": "AI Toolkit semantic search queryIndex",
+    "expected": [
+      "Handbücher/DOCUMENTS/AI Toolkit Handbuch/Einrichtung & Konfiguration/Wissenssammlungen verwenden",
+      "Handbücher/DOCUMENTS/AI Toolkit Handbuch/API/API Dokumentation/otrAI.cat-aiToolkit/AIToolkit"
+    ],
+    "kind": "manual",
+    "source": "vault/tech/documents-ai-toolkit.md",
+    "note": "englisch"
+  },
+  {
+    "query": "aiRelevant Feld",
+    "expected": [
+      "Handbücher/DOCUMENTS/AI Toolkit Handbuch/Einrichtung & Konfiguration/Struktur von Mappentypen für KI beeinflussen",
+      "Properties/DlcField"
+    ],
+    "kind": "manual",
+    "source": "vault/tech/documents-ai-toolkit.md"
+  },
+  {
+    "query": "LDAP Gruppen als Zugriffsprofile importieren",
+    "expected": [
+      "Handbücher/LDAP-SSO/DOCUMENTS - LDAP Integration (Wizard)/Konfiguration/Gruppenimport- Zugriffsprofile",
+      "Handbücher/LDAP-SSO/DOCUMENTS - LDAP Integration (Mappe)/Einstellungen für die Synchronisation/Einstellungen für die Synchronisation"
+    ],
+    "kind": "manual",
+    "source": "typisch (LDAP und Zugriffsprofile aus Consulting-Class-Notizen)"
+  },
+  {
+    "query": "LDAPS Zertifikat einrichten",
+    "expected": [
+      "Handbücher/LDAP-SSO/DOCUMENTS - LDAP SSL/Voraussetzungen"
+    ],
+    "kind": "manual",
+    "source": "vault/consulting/Doku/onboarding/Consulting Class/CS26 (SSL- und LDAP-Zertifikate)"
+  },
+  {
+    "query": "Volltextindex Stoppwortliste wpl.swl",
+    "expected": [
+      "Handbücher/How To/Volltextindex"
+    ],
+    "kind": "manual",
+    "source": "vault/daily/2026-10-19.md (wpl.swl beim Volltextindexieren nicht lesbar)",
+    "note": "eigenständiges PDF, keine HTML-Seite vorhanden",
+    "knownWeak": "Antwort steht im PDF (nicht in den ersten 10 ohne PDF Suche), kommt mit der PDF Unterstützung."
+  },
+  {
+    "query": "AutoText Feldwert Notation",
+    "expected": [
+      "Handbücher/DOCUMENTS/AutoTexte/Allgemeines/Notation von AutoTexten",
+      "Handbücher/DOCUMENTS/AutoTexte/Mappen/Eigenschaften und Felder"
+    ],
+    "kind": "manual",
+    "source": "vault/consulting/Doku/HowTo/DOCUMENTS/Autotexte und Feldwert-Syntax.md",
+    "note": "Einstiegsseite AutoTexte/AutoTexte bewusst nicht erwartet, im Staging fehlt sie"
+  },
+  {
+    "query": "Auswahlliste mit Benutzern AutoText",
+    "expected": [
+      "Handbücher/DOCUMENTS/AutoTexte/Weitere AutoTexte/AutoTexte für Aufzählungsfelder"
+    ],
+    "kind": "manual",
+    "source": "vault/consulting/Doku/HowTo/DOCUMENTS/Autotexte und Feldwert-Syntax.md"
+  },
+  {
+    "query": "Workflow Entscheidung Wächter Bedingung",
+    "expected": [
+      "HowTos/Allgemein/Bedingungen (Wächter-Guards)",
+      "Handbücher/Workflow/D5 Guards"
+    ],
+    "kind": "manual",
+    "source": "typisch"
+  },
+  {
+    "query": "Gentable XML Definition numberFormat",
+    "expected": [
+      "Handbücher/DOCUMENTS/GenTable Administration"
+    ],
+    "kind": "manual",
+    "source": "vault/Projekte/otris-docs-vault.md (GenTable-XML-Referenz nur als PDF), vault/daily/2026-10-27.md",
+    "note": "eigenständiges PDF",
+    "knownWeak": "Antwort steht im PDF (nicht in den ersten 10 ohne PDF Suche), kommt mit der PDF Unterstützung."
+  },
+  {
+    "query": "Drop Office Add-In per MSI verteilen",
+    "expected": [
+      "Handbücher/DOCUMENTS/documentsOS Drop/Einleitung & Installation/Softwareverteilung"
+    ],
+    "kind": "manual",
+    "source": "typisch",
+    "note": "Umbenennung: aktuell 'DOCUMENTS Drop', im Staging 'documentsOS Drop'; je Stand existiert nur eine Variante"
+  }
+]

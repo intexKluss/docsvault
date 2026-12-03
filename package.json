@@ -11,7 +11,8 @@
     "dev": "node --watch src/server.js",
     "dev:codex": "node --watch src/server.js",
     "deps:update": "node scripts/update-dependencies.js",
-    "test": "node --test"
+    "test": "node --test",
+    "eval": "node scripts/searchEval.js"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.30.0",
