@@ -1,23 +1,9 @@
-import { readdirSync, readFileSync, existsSync, statSync } from 'node:fs';
-import { join, basename } from 'node:path';
+import { readdirSync, readFileSync, existsSync } from 'node:fs';
+import { basename } from 'node:path';
 import { isSkippedDir, walkMarkdownTree } from '../vault-registry.js';
 import { buildSearchIndex, readFrontmatter, toDocPath } from './search-index.js';
 
-var MANIFESTLESS_VALIDATION_INTERVAL_MS = 1000;
-
 var cache = new Map();
-
-export function getCachedManifest(vaultPath) {
-  var entry = getEntry(vaultPath);
-  if (entry.manifest === undefined) {
-    try {
-      entry.manifest = JSON.parse(readFileSync(join(vaultPath, '_manifest.json'), 'utf8'));
-    } catch {
-      entry.manifest = null;
-    }
-  }
-  return entry.manifest;
-}
 
 export function getCachedSections(vaultPath) {
   var entry = getEntry(vaultPath);
@@ -75,56 +61,11 @@ export function clearVaultCache(vaultPath) {
 
 function getEntry(vaultPath) {
   var entry = cache.get(vaultPath);
-  var hasManifest = existsSync(join(vaultPath, '_manifest.json'));
-  var now = Date.now();
-  if (
-    entry
-    && !hasManifest
-    && entry.manifestlessValidatedAt <= now
-    && entry.manifestlessValidUntil > now
-  ) {
-    return entry;
-  }
-
-  var changeKey = vaultChangeKey(vaultPath, hasManifest);
-  if (!entry || entry.changeKey !== changeKey) {
-    entry = { changeKey, manifestlessValidatedAt: 0, manifestlessValidUntil: 0 };
+  if (!entry) {
+    entry = {};
     cache.set(vaultPath, entry);
   }
-  if (!hasManifest) {
-    entry.manifestlessValidatedAt = now;
-    entry.manifestlessValidUntil = now + MANIFESTLESS_VALIDATION_INTERVAL_MS;
-  }
   return entry;
-}
-
-// crawled vaults only change together with their _manifest.json
-function vaultChangeKey(vaultPath, hasManifest) {
-  if (hasManifest) {
-    var manifestStats = statSync(join(vaultPath, '_manifest.json'));
-    return `manifest:${manifestStats.mtimeMs}:${manifestStats.size}`;
-  }
-
-  if (!existsSync(vaultPath)) {
-    return 'missing';
-  }
-
-  var tree = walkMarkdownTree(vaultPath);
-  var changes = [];
-  for (var directoryIndex = 0; directoryIndex < tree.directories.length; directoryIndex++) {
-    changes.push(`directory:${tree.directories[directoryIndex]}`);
-  }
-  for (var fileIndex = 0; fileIndex < tree.files.length; fileIndex++) {
-    var stats = statSync(tree.files[fileIndex]);
-    changes.push(`file:${tree.files[fileIndex]}:${stats.mtimeMs}:${stats.size}`);
-  }
-  changes.sort();
-
-  var changeKey = '';
-  for (var changeIndex = 0; changeIndex < changes.length; changeIndex++) {
-    changeKey += changes[changeIndex] + '\n';
-  }
-  return changeKey;
 }
 
 function buildTitleIndex(vaultPath) {

@@ -6,7 +6,7 @@ import { createMcpServer } from '../src/mcp-handler.js';
 import { createTempVaultsRoot } from './helpers/temp-vault.js';
 
 var REGISTRY = [
-  { name: 'otris', description: 'otris Docs', toolPrefix: 'otris', technicalSection: 'Scripting/TERAS API', path: '/tmp/otris' },
+  { name: 'otris', description: 'otris Docs', toolPrefix: 'otris', path: '/tmp/otris' },
   { name: 'Intex Regeln', description: 'Firmenregeln', toolPrefix: 'intex_regeln', path: '/tmp/intex' },
 ];
 var LONG_TOC_HEADING = 'Eine außergewöhnlich lange Überschrift die im finalen MCP-Text niemals abgeschnitten werden darf';
@@ -29,10 +29,10 @@ describe('MCP Handler', function () {
     assert.ok(typeof server.tool === 'function');
   });
 
-  it('registers the separate technical search only for configured vaults', function () {
+  it('registers the four tools for every vault', function () {
     var names = Object.keys(registryTools);
     var prefixes = ['otris', 'intex_regeln'];
-    var suffixes = ['search', 'read', 'list', 'overview', 'status'];
+    var suffixes = ['overview', 'search', 'read', 'list'];
 
     for (var prefixIndex = 0; prefixIndex < prefixes.length; prefixIndex++) {
       for (var suffixIndex = 0; suffixIndex < suffixes.length; suffixIndex++) {
@@ -40,33 +40,7 @@ describe('MCP Handler', function () {
         assert.ok(names.includes(toolName), `missing ${toolName}`);
       }
     }
-    assert.ok(names.includes('otris_technical_search'));
-    assert.ok(!names.includes('intex_regeln_technical_search'));
-    assert.equal(names.length, 11);
-  });
-
-  it('derives technical search from a vault technicalSection', function () {
-    var registry = [
-      { name: 'API Reference', description: 'API Docs', toolPrefix: 'api_reference', technicalSection: 'Reference/API', path: '/tmp/api-reference' },
-      { name: 'otris', description: 'otris Docs', toolPrefix: 'otris', path: '/tmp/otris' },
-    ];
-    var tools = createMcpServer(registry)._registeredTools;
-
-    assert.ok(tools.api_reference_technical_search);
-    assert.ok(!tools.otris_technical_search);
-    assert.equal(Object.keys(tools).length, 11);
-  });
-
-  it('searches only the configured technical section', async function () {
-    var vaultPath = `${MCP_VAULT_ROOT}/otris`;
-    var server = createMcpServer([
-      { name: 'API Reference', description: 'API Docs', toolPrefix: 'api_reference', technicalSection: 'long', path: vaultPath },
-    ]);
-    var result = await server._registeredTools.api_reference_technical_search.handler({ query: 'MCP' });
-    var hits = JSON.parse(result.content[0].text);
-
-    assert.equal(hits.length, 1);
-    assert.equal(hits[0].file, 'long/Read');
+    assert.equal(names.length, 8);
   });
 
   it('includes vault description in tool description', function () {

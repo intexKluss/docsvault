@@ -1,5 +1,5 @@
 import { isVaultFolder } from '../vault-registry.js';
-import { getCachedManifest, getCachedSections } from './vault-cache.js';
+import { getCachedSections } from './vault-cache.js';
 import { listFiles, normalizeSection, unknownSectionError } from './vault.js';
 
 var MAX_INLINE_SUBFOLDERS = 8;
@@ -11,12 +11,7 @@ export function handleOverview(vaultPath, params, vaultName = 'Documentation') {
     return renderSectionOverview(vaultPath, section);
   }
 
-  var manifest = getCachedManifest(vaultPath);
-  var output = `# ${vaultName}`;
-  if (manifest?.crawledAt) {
-    output += ` (updated: ${manifest.crawledAt.split('T')[0]})`;
-  }
-  output += '\n\n';
+  var output = `# ${vaultName}\n\n`;
 
   var sections = getCachedSections(vaultPath);
   for (var sectionIndex = 0; sectionIndex < sections.length; sectionIndex++) {

@@ -7,7 +7,6 @@ import { handleListPaged, DEFAULT_LIST_LIMIT, MAX_LIST_LIMIT } from './tools/lis
 import { handleOverview } from './tools/overview.js';
 import { handleRead, MAX_MCP_READ_LENGTH } from './tools/read.js';
 import { handleSearch } from './tools/search.js';
-import { handleStatus } from './tools/status.js';
 import {
   DEFAULT_READ_LENGTH,
   DEFAULT_MAX_RESULTS,
@@ -148,24 +147,6 @@ function registerVaultTools(server, vault) {
     }
   );
 
-  if (vault.technicalSection) {
-    server.tool(
-      `${vault.toolPrefix}_technical_search`,
-      `Exact technical API search in ${vault.technicalSection}.`,
-      {
-        query: z.string().describe('API term.'),
-        max_results: MAX_RESULTS_SCHEMA,
-        context_lines: CONTEXT_LINES_SCHEMA,
-        response_format: RESPONSE_FORMAT_SCHEMA,
-        max_tokens: MAX_TOKENS_SCHEMA,
-      },
-      READONLY_TOOL,
-      async function (params) {
-        return searchContent(vault.path, { ...params, section: vault.technicalSection });
-      }
-    );
-  }
-
   server.tool(
     `${vault.toolPrefix}_read`,
     `Read one page of: ${vault.description}\nUse "file" and "locator" from ${vault.toolPrefix}_search verbatim. "heading" remains a fallback; without either, long pages return intro plus a table of contents.`,
@@ -229,16 +210,6 @@ function registerVaultTools(server, vault) {
         text += `\n${listing.note}`;
       }
       return textContent(text);
-    }
-  );
-
-  server.tool(
-    `${vault.toolPrefix}_status`,
-    `Freshness of: ${vault.description}\nPage count, PDF count, vault age.`,
-    {},
-    READONLY_TOOL,
-    async function () {
-      return textContent(JSON.stringify(handleStatus(vault.path)));
     }
   );
 }

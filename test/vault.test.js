@@ -7,7 +7,7 @@ import { handleList } from '../src/tools/list.js';
 import { handleRead } from '../src/tools/read.js';
 import { splitIntoSections } from '../src/tools/search-index.js';
 import { handleSearch } from '../src/tools/search.js';
-import { getCachedManifest, getCachedSearchIndex, getCachedSections } from '../src/tools/vault-cache.js';
+import { getCachedSearchIndex, getCachedSections } from '../src/tools/vault-cache.js';
 import { listFiles, readDoc, searchDocs, DEFAULT_MAX_RESULTS } from '../src/tools/vault.js';
 import { createTempVaultsRoot } from './helpers/temp-vault.js';
 
@@ -20,7 +20,6 @@ var testVault = createTempVaultsRoot({
       'howtos/upload.md': '# Upload\n\nSo lädst du etwas hoch. function upload() benutzen.',
       'api/Crlf.md': '---\r\ntitle: CrlfPage\r\nsource: https://example.com\r\n---\r\n# CrlfPage\r\n\r\nDiese Seite nutzt carriage returns überall.\r\n',
       'crawl/crawler.md': '# crawler internals\n\nfunction crawl() läuft hier.',
-      'otris-teras-build/output/HTML.md': '# interne TERAS Build-Datei\n\nappendHtml internals.',
       'api/Uebersicht.md': '---\ntitle: Übersicht\n---\n# Übersicht\n\nDiese Seite ist eine Übersicht ueber alles.',
       'Scripting/PortalscriptAPI/classes/context.md': '---\ntitle: context\n---\n# context\n\nDie Klasse context stellt getDocument bereit.\n\n## getDocument\n\ncontext.getDocument() liefert das aktuelle Dokument.',
       'Scripting/TERAS API/Gadget API/HTML.md': '# HTML\n\nappendHtml(newHtml: string): void',
@@ -126,7 +125,6 @@ describe('Vault', function () {
       var sections = getCachedSections(VAULT_PATH);
       assert.ok(!sections.includes('crawl'));
       assert.ok(!sections.includes('node_modules'));
-      assert.ok(!sections.includes('otris-teras-build'));
     });
   });
 
@@ -637,7 +635,7 @@ describe('Vault', function () {
       assert.deepEqual(handleSearch(VAULT_PATH, { query: 'function', section: 'api//' }), handleSearch(VAULT_PATH, { query: 'function', section: 'api' }));
     });
 
-    it('accepts a nested technical section in search', function () {
+    it('accepts a nested section in search', function () {
       var result = handleSearch(VAULT_PATH, { query: 'appendHtml', section: 'Scripting/TERAS API' });
       assert.ok(Array.isArray(result));
       assert.equal(result[0].file, 'Scripting/TERAS API/Gadget API/HTML');
@@ -751,12 +749,6 @@ describe('Vault', function () {
       assert.equal(results[0].headings[0], 'Details');
       assert.match(doc.content, /NestedLocatorNeedle/);
       assert.doesNotMatch(doc.content, /First section body/);
-    });
-  });
-
-  describe('getCachedManifest', function () {
-    it('returns null for a vault without manifest', function () {
-      assert.equal(getCachedManifest(VAULT_PATH), null);
     });
   });
 });

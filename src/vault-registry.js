@@ -1,9 +1,8 @@
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
-var SKIP_DIRS = new Set(['crawl', 'node_modules', 'otris-teras', 'otris-teras-build']);
+var SKIP_DIRS = new Set(['crawl', 'node_modules']);
 var TOOL_PREFIX_PATTERN = /^[a-z][a-z0-9_]*$/;
-var DEFAULT_TECHNICAL_SECTION = 'Scripting/TERAS API';
 
 var reportedUnreadableFolders = new Set();
 
@@ -44,7 +43,6 @@ export function loadVaultRegistry(vaultsRoot) {
       description: readMetaText(meta, 'description', `Documentation vault '${name}'.`),
       toolPrefix: readMetaText(meta, 'toolPrefix', slugify(folderName)),
       searchHint: readMetaText(meta, 'searchHint', ''),
-      technicalSection: findTechnicalSection(vaultDir, meta),
       path: vaultDir,
     };
 
@@ -80,32 +78,15 @@ export function loadVaultRegistry(vaultsRoot) {
   return registry;
 }
 
-export function getToolSuffixes(vault) {
-  var suffixes = ['search'];
-  if (vault.technicalSection) {
-    suffixes.push('technical_search');
-  }
-  suffixes.push('read', 'list', 'overview', 'status');
-  return suffixes;
-}
-
 export function describeVaults(registry) {
   var vaultList = '';
   for (var vaultIndex = 0; vaultIndex < registry.length; vaultIndex++) {
     var vault = registry[vaultIndex];
-    var suffixes = getToolSuffixes(vault);
-    var tools = '';
-    for (var suffixIndex = 0; suffixIndex < suffixes.length; suffixIndex++) {
-      if (suffixIndex > 0) {
-        tools += ', ';
-      }
-      tools += `${vault.toolPrefix}_${suffixes[suffixIndex]}`;
-    }
-
+    var prefix = vault.toolPrefix;
     if (vaultIndex > 0) {
       vaultList += '\n\n';
     }
-    vaultList += `- **${vault.name}**: ${vault.description}\n  Tools: ${tools}`;
+    vaultList += `- **${vault.name}**: ${vault.description}\n  Tools: ${prefix}_overview, ${prefix}_search, ${prefix}_read, ${prefix}_list`;
   }
 
   return vaultList;
@@ -174,19 +155,6 @@ function readMetaText(meta, key, fallback) {
   }
 
   return String(meta[key]).trim() || fallback;
-}
-
-function findTechnicalSection(vaultDir, meta) {
-  var section = DEFAULT_TECHNICAL_SECTION;
-  if (meta && Object.hasOwn(meta, 'technicalSection')) {
-    section = String(meta.technicalSection).trim();
-  }
-
-  if (!isVaultFolder(vaultDir, section)) {
-    return undefined;
-  }
-
-  return section;
 }
 
 function hasSubdirectory(directory, name) {

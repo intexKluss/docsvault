@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs, { mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
 import { join, resolve } from 'node:path';
-import { slugify, loadVaultRegistry, getToolSuffixes, describeVaults, walkMarkdownTree } from '../src/vault-registry.js';
+import { slugify, loadVaultRegistry, describeVaults, walkMarkdownTree } from '../src/vault-registry.js';
 import { createTempVaultsRoot } from './helpers/temp-vault.js';
 
 describe('slugify', function () {
@@ -114,116 +114,6 @@ describe('loadVaultRegistry: basic scan', function () {
     after(cleanup);
 
     assert.equal(loadVaultRegistry(root)[0].searchHint, '');
-  });
-
-  it('keeps a configured technical section for a renamed vault', function () {
-    var { root, cleanup } = createTempVaultsRoot({
-      'api-reference': {
-        meta: { toolPrefix: 'api_reference', technicalSection: 'Reference/API' },
-        files: { 'Reference/API/DocFile.md': '# DocFile' },
-      },
-    });
-    after(cleanup);
-
-    var vault = loadVaultRegistry(root)[0];
-    assert.equal(vault.technicalSection, 'Reference/API');
-    assert.ok(getToolSuffixes(vault).includes('technical_search'));
-  });
-
-  it('does not assign a technical section to otris without configuration', function () {
-    var { root, cleanup } = createTempVaultsRoot({
-      otris: {
-        meta: { toolPrefix: 'otris' },
-        files: { 'api/DocFile.md': '# DocFile' },
-      },
-    });
-    after(cleanup);
-
-    var vault = loadVaultRegistry(root)[0];
-    assert.equal(vault.technicalSection, undefined);
-    assert.ok(!getToolSuffixes(vault).includes('technical_search'));
-  });
-
-  it('detects the TERAS API section only when it exists', function () {
-    var { root, cleanup } = createTempVaultsRoot({
-      otris: {
-        meta: { toolPrefix: 'otris' },
-        files: { 'Scripting/TERAS API/DocFile.md': '# DocFile' },
-      },
-    });
-    after(cleanup);
-
-    var vault = loadVaultRegistry(root)[0];
-    assert.equal(vault.technicalSection, 'Scripting/TERAS API');
-    assert.ok(getToolSuffixes(vault).includes('technical_search'));
-  });
-
-  it('rejects non-canonical technical section paths', function () {
-    var { root, cleanup } = createTempVaultsRoot({
-      outside: { files: { 'Doc.md': '# Outside' } },
-      parent: { files: { 'Guide.md': '# Guide' } },
-      absolute: { files: { 'Guide.md': '# Guide' } },
-      duplicate: { files: { 'Reference/API/Doc.md': '# Doc' } },
-    });
-    after(cleanup);
-
-    writeFileSync(join(root, 'parent', '_meta.json'), JSON.stringify({ toolPrefix: 'parent', technicalSection: '../outside' }));
-    writeFileSync(join(root, 'absolute', '_meta.json'), JSON.stringify({ toolPrefix: 'absolute', technicalSection: join(root, 'outside') }));
-    writeFileSync(join(root, 'duplicate', '_meta.json'), JSON.stringify({ toolPrefix: 'duplicate', technicalSection: 'Reference//API' }));
-
-    var registry = loadVaultRegistry(root);
-    assert.equal(findVault(registry, 'parent').technicalSection, undefined);
-    assert.equal(findVault(registry, 'absolute').technicalSection, undefined);
-    assert.equal(findVault(registry, 'duplicate').technicalSection, undefined);
-  });
-
-  it('accepts a technical section only when the search accepts it as a section', function (testContext) {
-    var { root, cleanup } = createTempVaultsRoot({
-      'wrong-case': { files: { 'Reference/API/Doc.md': '# Doc' } },
-      'trailing-slash': { files: { 'Reference/API/Doc.md': '# Doc' } },
-      'skipped-part': { files: { '_internal/API/Doc.md': '# Doc', 'Guide.md': '# Guide' } },
-    });
-    testContext.after(cleanup);
-
-    writeFileSync(join(root, 'wrong-case', '_meta.json'), JSON.stringify({ toolPrefix: 'wrong_case', technicalSection: 'reference/api' }));
-    writeFileSync(join(root, 'trailing-slash', '_meta.json'), JSON.stringify({ toolPrefix: 'trailing_slash', technicalSection: 'Reference/API/' }));
-    writeFileSync(join(root, 'skipped-part', '_meta.json'), JSON.stringify({ toolPrefix: 'skipped_part', technicalSection: '_internal/API' }));
-
-    var registry = loadVaultRegistry(root);
-    assert.equal(findVault(registry, 'wrong_case').technicalSection, undefined);
-    assert.equal(findVault(registry, 'trailing_slash').technicalSection, undefined);
-    assert.equal(findVault(registry, 'skipped_part').technicalSection, undefined);
-  });
-
-  it('rejects a technical section that escapes through a symbolic link', function (testContext) {
-    var { root, cleanup } = createTempVaultsRoot({
-      'api-reference': {
-        meta: { toolPrefix: 'api_reference', technicalSection: 'Reference/API' },
-        files: { 'Guide.md': '# Guide' },
-      },
-      outside: { files: { 'Doc.md': '# Outside' } },
-    });
-    after(cleanup);
-
-    var sectionDir = join(root, 'api-reference', 'Reference');
-    var linkType = 'dir';
-    if (process.platform === 'win32') {
-      linkType = 'junction';
-    }
-    mkdirSync(sectionDir, { recursive: true });
-
-    try {
-      symlinkSync(join(root, 'outside'), join(sectionDir, 'API'), linkType);
-    } catch (err) {
-      if (err.code !== 'EPERM' && err.code !== 'EACCES') {
-        throw err;
-      }
-
-      testContext.skip(`symbolic links unavailable: ${err.code}`);
-      return;
-    }
-
-    assert.equal(findVault(loadVaultRegistry(root), 'api_reference').technicalSection, undefined);
   });
 });
 
@@ -445,16 +335,6 @@ function listToolPrefixes(registry) {
   }
 
   return toolPrefixes;
-}
-
-function findVault(registry, toolPrefix) {
-  for (var vaultIndex = 0; vaultIndex < registry.length; vaultIndex++) {
-    if (registry[vaultIndex].toolPrefix === toolPrefix) {
-      return registry[vaultIndex];
-    }
-  }
-
-  return undefined;
 }
 
 function withUnreadableDirectory(lockedDirectory, action) {

@@ -4,7 +4,7 @@ Wenn der docsvault Server im LAN läuft, kannst du deinen Coding Agent direkt da
 
 ## Verfügbare Tools nach der Einrichtung
 
-Pro Wissensbereich (Vault) auf dem Server gibt es fünf Tools mit dem Vault Prefix. Bei einem Vault mit `toolPrefix: "docs"` sind das diese:
+Pro Wissensbereich (Vault) auf dem Server gibt es vier Tools mit dem Vault Prefix. Bei einem Vault mit `toolPrefix: "docs"` sind das diese:
 
 | Tool | Funktion |
 |------|----------|
@@ -12,7 +12,6 @@ Pro Wissensbereich (Vault) auf dem Server gibt es fünf Tools mit dem Vault Pref
 | `docs_read` | Einzelnes Dokument lesen |
 | `docs_list` | Dokumente auflisten |
 | `docs_overview` | Übersicht über verfügbare Inhalte |
-| `docs_status` | Serverstatus prüfen |
 
 Falls weitere Vaults konfiguriert sind (z.B. `team-notes`), kommen entsprechende Tools wie `team_notes_search` dazu. Die vollständige Liste liefert dir `http://<SERVER-IP>:3000/api/vaults`.
 

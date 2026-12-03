@@ -15,12 +15,11 @@ import { installLogCapture, recentLogs } from './log-buffer.js';
 import { handleSseGet, handleSsePost, handleStreamablePost } from './mcp-handler.js';
 import { SessionManager } from './session-manager.js';
 import { warmSearchIndex } from './tools/vault-cache.js';
-import { loadVaultRegistry, getToolSuffixes } from './vault-registry.js';
+import { loadVaultRegistry } from './vault-registry.js';
 
 var MODULE_PATH = fileURLToPath(import.meta.url);
 var PROJECT_ROOT = join(dirname(MODULE_PATH), '..');
 var CONTENT_SECURITY_POLICY = "default-src 'self'; script-src 'self' cdnjs.cloudflare.com 'unsafe-inline'; style-src 'self' cdnjs.cloudflare.com fonts.googleapis.com 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ws: wss:; font-src 'self' cdnjs.cloudflare.com fonts.gstatic.com data:";
-var TOOL_COUNT_WARNING_VAULTS = 20;
 var MAX_WS_PAYLOAD_BYTES = 16 * 1024;
 var HEARTBEAT_INTERVAL_MS = 30000;
 var BURN_RATE_INTERVAL_MS = 60000;
@@ -52,18 +51,13 @@ export async function createServer(options = {}) {
     console.warn(`[server] WARNING: no vaults found under ${vaultsRoot}, LLM will have no tools.`);
   } else {
     var toolPrefixes = '';
-    var toolCount = 0;
     for (var vaultIndex = 0; vaultIndex < vaultRegistry.length; vaultIndex++) {
       if (vaultIndex > 0) {
         toolPrefixes += ', ';
       }
       toolPrefixes += vaultRegistry[vaultIndex].toolPrefix;
-      toolCount += getToolSuffixes(vaultRegistry[vaultIndex]).length;
     }
     console.log(`[server] loaded ${vaultRegistry.length} vault(s): ${toolPrefixes}`);
-    if (vaultRegistry.length > TOOL_COUNT_WARNING_VAULTS) {
-      console.warn(`[server] WARNING: ${vaultRegistry.length} vaults = ${toolCount} tools, some agents may hit tool-count limits.`);
-    }
   }
 
   var vaultSummaries = [];

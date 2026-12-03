@@ -1,16 +1,15 @@
 import { describe, it, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createTempVaultsRoot } from './helpers/temp-vault.js';
-import { loadVaultRegistry, getToolSuffixes } from '../src/vault-registry.js';
+import { loadVaultRegistry } from '../src/vault-registry.js';
 import { createMcpServer } from '../src/mcp-handler.js';
 import { handleSearch } from '../src/tools/search.js';
 
 describe('Multi-vault integration', function () {
   var { root, cleanup } = createTempVaultsRoot({
     otris: {
-      meta: { name: 'otris', toolPrefix: 'otris', description: 'otris Doku', technicalSection: 'api/technical' },
+      meta: { name: 'otris', toolPrefix: 'otris', description: 'otris Doku' },
       files: {
-        'api/technical/DocApi.md': '# DocApi',
         'api/DocFile.md': '# DocFile\n\nDas ist eine otris-API-Klasse zur Dateiverwaltung.',
         'howtos/upload.md': '# Upload\n\nSo lädst du Dateien hoch.',
       },
@@ -39,28 +38,16 @@ describe('Multi-vault integration', function () {
   it('creates each vault\'s configured tools with correct prefixes', function () {
     var registry = loadVaultRegistry(root);
     var tools = createMcpServer(registry)._registeredTools;
-    var toolCount = 0;
-    var vaultsByPrefix = {};
-    for (var vaultIndex = 0; vaultIndex < registry.length; vaultIndex++) {
-      toolCount += getToolSuffixes(registry[vaultIndex]).length;
-      vaultsByPrefix[registry[vaultIndex].toolPrefix] = registry[vaultIndex];
-    }
-    assert.equal(Object.keys(tools).length, toolCount);
+    var suffixes = ['overview', 'search', 'read', 'list'];
+    assert.equal(Object.keys(tools).length, registry.length * suffixes.length);
 
     var toolPrefixes = ['otris', 'intex_regeln'];
     for (var prefixIndex = 0; prefixIndex < toolPrefixes.length; prefixIndex++) {
-      var suffixes = getToolSuffixes(vaultsByPrefix[toolPrefixes[prefixIndex]]);
       for (var suffixIndex = 0; suffixIndex < suffixes.length; suffixIndex++) {
         var toolName = `${toolPrefixes[prefixIndex]}_${suffixes[suffixIndex]}`;
         assert.ok(tools[toolName], `missing tool ${toolName}`);
       }
     }
-  });
-
-  it('registers technical search only for the configured vault', function () {
-    var tools = createMcpServer(loadVaultRegistry(root))._registeredTools;
-    assert.ok(tools.otris_technical_search);
-    assert.ok(!tools.intex_regeln_technical_search);
   });
 
   it('search isolates per-vault content', function () {
