@@ -25,23 +25,9 @@
   var $main     = document.querySelector('main');
 
   initTheme();
-  configureMarked();
   loadConfig();
   initArticleDelegation();
   initTocDelegation();
-
-  function configureMarked() {
-    marked.setOptions({
-      highlight: function (code, lang) {
-        if (lang && hljs.getLanguage(lang)) {
-          return hljs.highlight(code, { language: lang }).value;
-        }
-        return hljs.highlightAuto(code).value;
-      },
-      breaks: false,
-      gfm: true,
-    });
-  }
 
   function loadConfig() {
     fetch('chapters.json')
@@ -538,13 +524,6 @@
     if (window.innerWidth > 768) closeSidebar();
   });
 
-  function setHljsTheme(dark) {
-    var light = document.getElementById('hljs-light');
-    var darkSheet = document.getElementById('hljs-dark');
-    if (light) light.disabled = dark;
-    if (darkSheet) darkSheet.disabled = !dark;
-  }
-
   function applyTheme(theme) {
     var dark = theme === 'dark';
     if (dark) {
@@ -552,7 +531,6 @@
     } else {
       document.documentElement.removeAttribute('data-theme');
     }
-    setHljsTheme(dark);
     if ($theme) $theme.setAttribute('aria-pressed', dark ? 'true' : 'false');
   }
 
