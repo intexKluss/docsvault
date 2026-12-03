@@ -157,10 +157,16 @@
 
     var navId = id; // race guard: snapshot for stale-fetch detection below
     var cached = chapterTexts[id];
-    var promise = cached
-      ? Promise.resolve(cached)
-      : fetch(ch.file)
-          .then(function (r) { return r.ok ? r.text() : '# Not Found'; });
+    var promise = Promise.resolve(cached);
+    if (!cached) {
+      promise = fetch(ch.file).then(function (response) {
+        if (!response.ok) {
+          return '# Nicht gefunden';
+        }
+
+        return response.text();
+      });
+    }
 
     promise
       .then(function (md) {
