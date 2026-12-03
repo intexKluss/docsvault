@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { fileURLToPath } from 'node:url';
 import { updateDependencies } from '../scripts/update-dependencies.js';
 
 var NPM_CLI_PATH = 'C:\\nodejs\\node_modules\\npm\\bin\\npm-cli.js';
@@ -24,7 +23,7 @@ test('updates unique direct dependencies in one install and runs every gate', fu
     createSpawn(calls, 0),
     runtime
   );
-  var imageTag = calls[5][1][4];
+  var imageTag = calls[4][1][4];
 
   assert.equal(exitCode, 0);
   assert.match(imageTag, /^docsvault-dependency-check:[0-9a-f-]{36}$/);
@@ -33,7 +32,6 @@ test('updates unique direct dependencies in one install and runs every gate', fu
     [runtime.execPath, [NPM_CLI_PATH, 'ls'], INHERIT_STDIO],
     [runtime.execPath, [NPM_CLI_PATH, 'audit', '--omit=dev', '--audit-level=high'], INHERIT_STDIO],
     [runtime.execPath, [NPM_CLI_PATH, 'test'], INHERIT_STDIO],
-    [runtime.execPath, [fileURLToPath(new URL('../src/codex-model.js', import.meta.url))], INHERIT_STDIO],
     ['docker', ['build', '--platform', 'linux/amd64', '-t', imageTag, '.'], INHERIT_STDIO],
     ['docker', ['image', 'rm', imageTag], INHERIT_STDIO],
   ]);
@@ -119,24 +117,6 @@ test('rejects inherited object properties before spawning commands', function (t
     assert.equal(exitCode, 1, inheritedNames[nameIndex]);
     assert.deepEqual(calls, [], inheritedNames[nameIndex]);
   }
-});
-
-test('stops before Docker when the model check fails', function (testContext) {
-  testContext.mock.method(console, 'log', function () {});
-  var commands = [];
-  function spawn(command, args) {
-    commands.push(command);
-    if (args[0].endsWith('codex-model.js')) {
-      return { status: 5 };
-    }
-
-    return { status: 0 };
-  }
-
-  var exitCode = updateDependencies(['ws'], { ws: '^8.21.3' }, spawn, process);
-
-  assert.equal(exitCode, 5);
-  assert.equal(commands.includes('docker'), false);
 });
 
 function createSpawn(calls, status) {

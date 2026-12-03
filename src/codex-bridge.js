@@ -3,7 +3,6 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Codex } from '@openai/codex-sdk';
 import { buildSystemPrompt } from './system-prompt.js';
-import { resolveCodexModel } from './codex-model.js';
 
 var MCP_CWD = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 var CODEX_DEBUG = process.env.CODEX_DEBUG === '1' || process.env.CODEX_DEBUG === 'true';
@@ -11,9 +10,12 @@ var FAST_MODE_PREFIX = '[SCHNELL] Der Nutzer will eine zügige Antwort. Recherch
 var THOROUGH_MODE_PREFIX = '[GRÜNDLICH] Recherchiere gründlich. Lies alle nach dem Recherche-Protokoll relevanten Dokumente vollständig. Prüfe Voraussetzungen, Versionshinweise und Konsistenz, bevor du antwortest.\n\n';
 
 export class CodexBridge {
-  constructor(vaultRegistry, mcpPort, resolveModel = resolveCodexModel) {
-    this.resolveModel = resolveModel;
+  constructor(vaultRegistry, mcpPort) {
     this.vaultRegistry = vaultRegistry;
+    this.selection = {
+      model: process.env.CODEX_MODEL || 'gpt-5.6-luna',
+      reasoningEffort: process.env.CODEX_REASONING_EFFORT || 'low',
+    };
 
     var noProxy = '127.0.0.1,localhost';
     var existingNoProxy = process.env.NO_PROXY || process.env.no_proxy;
@@ -49,20 +51,7 @@ export class CodexBridge {
       registry = [scopedVault];
     }
 
-    var modelSelection = this.modelSelection;
-    if (!modelSelection) {
-      modelSelection = this.resolveModel();
-      this.modelSelection = modelSelection;
-    }
-    try {
-      var selection = await modelSelection;
-    } catch (err) {
-      if (this.modelSelection === modelSelection) {
-        this.modelSelection = null;
-      }
-      throw err;
-    }
-
+    var selection = this.selection;
     var systemPrompt = buildSystemPrompt(registry);
     var destroyed = false;
     var warmedUp = false;

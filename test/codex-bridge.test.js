@@ -3,54 +3,31 @@ import { test } from 'node:test';
 import { Codex } from '@openai/codex-sdk';
 import { CodexBridge } from '../src/codex-bridge.js';
 
-test('uses the selected model and shares one check across concurrent sessions', async function (testContext) {
+test('uses the configured model and reasoning effort', async function (testContext) {
   testContext.mock.method(console, 'log', function () {});
   var threadOptions = [];
   testContext.mock.method(Codex.prototype, 'startThread', function (options) {
     threadOptions.push(options);
     return {};
   });
-  var checks = 0;
-  var bridge = new CodexBridge([], 3000, async function () {
-    checks++;
-    return { model: 'available-model', reasoningEffort: 'high' };
-  });
+  restoreEnvAfter(testContext, 'CODEX_MODEL');
+  restoreEnvAfter(testContext, 'CODEX_REASONING_EFFORT');
 
-  var sessions = await Promise.all([bridge.createSession(), bridge.createSession()]);
+  delete process.env.CODEX_MODEL;
+  delete process.env.CODEX_REASONING_EFFORT;
+  var defaultSession = await new CodexBridge([], 3000).createSession();
+  process.env.CODEX_MODEL = 'chosen-model';
+  process.env.CODEX_REASONING_EFFORT = 'high';
+  var chosenSession = await new CodexBridge([], 3000).createSession();
 
-  assert.equal(checks, 1);
-  assert.equal(threadOptions.length, 2);
-  for (var options of threadOptions) {
-    assert.equal(options.model, 'available-model');
-    assert.equal(options.modelReasoningEffort, 'high');
-    assert.equal(options.sandboxMode, 'read-only');
-    assert.equal(options.webSearchEnabled, false);
-  }
-  for (var session of sessions) {
-    await session.destroy();
-  }
-});
-
-test('retries the model check after login or connection failure', async function (testContext) {
-  testContext.mock.method(console, 'log', function () {});
-  testContext.mock.method(Codex.prototype, 'startThread', function () {
-    return {};
-  });
-  var checks = 0;
-  var bridge = new CodexBridge([], 3000, async function () {
-    checks++;
-    if (checks === 1) {
-      throw new Error('Codex Login fehlt');
-    }
-
-    return { model: 'available-model', reasoningEffort: 'low' };
-  });
-
-  await assert.rejects(bridge.createSession(), /Codex Login fehlt/);
-  var session = await bridge.createSession();
-
-  assert.equal(checks, 2);
-  await session.destroy();
+  assert.equal(threadOptions[0].model, 'gpt-5.6-luna');
+  assert.equal(threadOptions[0].modelReasoningEffort, 'low');
+  assert.equal(threadOptions[1].model, 'chosen-model');
+  assert.equal(threadOptions[1].modelReasoningEffort, 'high');
+  assert.equal(threadOptions[1].sandboxMode, 'read-only');
+  assert.equal(threadOptions[1].webSearchEnabled, false);
+  await defaultSession.destroy();
+  await chosenSession.destroy();
 });
 
 test('repeats the vault research rules for every user question', async function (testContext) {
@@ -74,7 +51,7 @@ test('repeats the vault research rules for every user question', async function 
   });
   var bridge = new CodexBridge([
     { name: 'otris DOCUMENTS API', description: 'otris Doku.', toolPrefix: 'otris', path: '/x' },
-  ], 3000, resolveAvailableModel('high'));
+  ], 3000);
   var session = await bridge.createSession();
 
   await session.warmUp();
@@ -102,11 +79,11 @@ test('points codex at the own /mcp endpoint as a required server', async functio
   restoreEnvAfter(testContext, 'API_TOKEN');
 
   delete process.env.API_TOKEN;
-  var openSession = await new CodexBridge([], 3123, resolveAvailableModel('low')).createSession();
+  var openSession = await new CodexBridge([], 3123).createSession();
   process.env.API_TOKEN = 'secret \n';
-  var tokenSession = await new CodexBridge([], 3123, resolveAvailableModel('low')).createSession();
+  var tokenSession = await new CodexBridge([], 3123).createSession();
   process.env.API_TOKEN = '   ';
-  var blankTokenSession = await new CodexBridge([], 3123, resolveAvailableModel('low')).createSession();
+  var blankTokenSession = await new CodexBridge([], 3123).createSession();
 
   assert.deepEqual(configs[0], {
     features: { shell_tool: false },
@@ -135,7 +112,7 @@ test('keeps loopback calls of codex away from an http proxy', async function (te
   restoreEnvAfter(testContext, 'NO_PROXY');
 
   process.env.NO_PROXY = 'intern.example';
-  var session = await new CodexBridge([], 3000, resolveAvailableModel('low')).createSession();
+  var session = await new CodexBridge([], 3000).createSession();
 
   assert.equal(envs[0].NO_PROXY, 'intern.example,127.0.0.1,localhost');
   assert.equal(envs[0].no_proxy, 'intern.example,127.0.0.1,localhost');
@@ -183,12 +160,6 @@ test('reports a failed turn only once', async function (testContext) {
   assert.deepEqual(result.types, ['error', 'done']);
 });
 
-function resolveAvailableModel(reasoningEffort) {
-  return async function () {
-    return { model: 'available-model', reasoningEffort };
-  };
-}
-
 function restoreEnvAfter(testContext, name) {
   var previousValue = process.env[name];
   testContext.after(function () {
@@ -213,7 +184,7 @@ async function sendWithEvents(testContext, events) {
       },
     };
   });
-  var bridge = new CodexBridge([], 3000, resolveAvailableModel('low'));
+  var bridge = new CodexBridge([], 3000);
   var session = await bridge.createSession();
   await session.warmUp();
 
