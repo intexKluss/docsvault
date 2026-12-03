@@ -135,6 +135,11 @@ var responseStartTs = 0;
 var reportPending = false;
 var userScrolledUp = false;
 var clientLog = [];
+var apiToken = '';
+try {
+  apiToken = sessionStorage.getItem('docsvaultToken') || '';
+} catch {
+}
 
 marked.setOptions({ gfm: true, breaks: true });
 
@@ -143,7 +148,24 @@ scrollButtonEl.innerHTML = SVG_SCROLL_DOWN;
 chatEl.appendChild(scrollButtonEl);
 
 updateThemeButtons();
-connect();
+fetch('/api/vaults?token=' + encodeURIComponent(apiToken)).then(function (response) {
+  if (response.status !== 401) {
+    connect();
+    return;
+  }
+
+  var enteredToken = prompt('Der Server verlangt einen API Token.');
+  if (!enteredToken) {
+    setSessionStatus('error', '', 'Ohne API Token ist der Chat gesperrt. Lade die Seite neu, um ihn einzugeben.');
+    return;
+  }
+
+  try {
+    sessionStorage.setItem('docsvaultToken', enteredToken.trim());
+  } catch {
+  }
+  location.reload();
+});
 
 landingInputEl.addEventListener('input', function () {
   autoResize(landingInputEl);
@@ -247,8 +269,11 @@ function updateThemeButtons() {
 }
 
 function connect() {
-  var protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
-  var socket = new WebSocket(protocol + '//' + location.host);
+  var protocol = 'ws:';
+  if (location.protocol === 'https:') {
+    protocol = 'wss:';
+  }
+  var socket = new WebSocket(protocol + '//' + location.host + '/?token=' + encodeURIComponent(apiToken));
   ws = socket;
 
   socket.onmessage = function (event) {
