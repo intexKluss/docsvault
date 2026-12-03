@@ -252,14 +252,6 @@ describe('Vault', function () {
       assert.equal(results[0].file, 'api/Interface');
     });
 
-    it('exposes a numeric score on each result', function () {
-      var results = searchDocs(VAULT_PATH, 'function');
-      assert.ok(results.length > 0);
-      for (var resultIndex = 0; resultIndex < results.length; resultIndex++) {
-        assert.equal(typeof results[resultIndex].score, 'number');
-      }
-    });
-
     it('strips trailing carriage returns from snippets', function () {
       var results = searchDocs(VAULT_PATH, 'carriage');
       assert.ok(results.length > 0);
@@ -279,11 +271,7 @@ describe('Vault', function () {
       var results = searchDocs(VAULT_PATH, 'function');
       assert.ok(results.length > 0);
       for (var resultIndex = 0; resultIndex < results.length; resultIndex++) {
-        assert.ok('file' in results[resultIndex]);
-        assert.ok('title' in results[resultIndex]);
-        assert.equal(typeof results[resultIndex].heading, 'string');
-        assert.equal(typeof results[resultIndex].snippet, 'string');
-        assert.ok(!('matches' in results[resultIndex]), 'concise darf keine matches enthalten');
+        assert.deepEqual(Object.keys(results[resultIndex]), ['file', 'heading', 'locator', 'snippet']);
       }
     });
 
@@ -379,19 +367,6 @@ describe('Vault', function () {
     it('fuzzy-matches an unknown term even when another term has exact hits', function () {
       var results = searchDocs(VAULT_PATH, 'CommonSearchToken RareCorrectedNeedl');
       assert.equal(results[0].file, 'fuzzy/Target');
-    });
-
-    it('does not score a fuzzy query above the equivalent exact query', function () {
-      var fuzzyResults = searchDocs(VAULT_PATH, 'CommonSearchToken RareCorrectedNeedl');
-      var exactResults = searchDocs(VAULT_PATH, 'CommonSearchToken RareCorrectedNeedle');
-      assert.ok(fuzzyResults[0].score <= exactResults[0].score);
-    });
-
-    it('scores results in descending order', function () {
-      var results = searchDocs(VAULT_PATH, 'Mappentyp Eigenschaft');
-      for (var resultIndex = 1; resultIndex < results.length; resultIndex++) {
-        assert.ok(results[resultIndex - 1].score >= results[resultIndex].score);
-      }
     });
 
     it('sorts equal-score results by file path', function (testContext) {

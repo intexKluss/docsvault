@@ -243,16 +243,12 @@ export function searchDocs(vaultPath, query, options = {}) {
     if (topSegment.level >= 2) {
       heading = topSegment.heading;
     }
-    var result = {
+    results.push({
       file: group.file,
-      title: group.title,
       heading,
       locator: topSegment.locator,
       snippet: buildSnippet(lines, topSegment, terms, index.idf),
-      score: Math.round(ranked[resultIndex].score * 10) / 10,
-    };
-
-    results.push(result);
+    });
   }
 
   return results;
