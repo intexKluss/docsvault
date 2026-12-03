@@ -10,7 +10,10 @@
   <script>
     (function () {
       var theme = 'dark';
-      try { theme = localStorage.getItem('theme') || 'dark'; } catch (e) {}
+      try {
+        theme = localStorage.getItem('theme') || 'dark';
+        localStorage.setItem('help-theme', theme);
+      } catch (e) {}
       document.documentElement.setAttribute('data-theme', theme);
     })();
   </script>
