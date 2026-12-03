@@ -1,4 +1,4 @@
-import { renderMarkdown } from './markdown-renderer.js';
+import { renderMarkdown } from './markdownRenderer.js';
 import { advanceTypewriter } from './typewriter.js';
 
 var TOOL_LABELS = {
@@ -26,7 +26,7 @@ var PLACEHOLDERS = [
   'Bevor du den Aktenkeller durchwühlst: frag mich',
   'Welche Akte raubt dir gerade den Schlaf?',
   'Papierstau im Kopf? Einfach fragen.',
-  'Suchst du die Nadel im Akten-Heuhaufen?',
+  'Suchst du die Nadel im Aktenheuhaufen?',
   'Welches PDF macht dir gerade Ärger?',
 ];
 
@@ -62,7 +62,6 @@ var INPUT_MAX_HEIGHT_PX = 200;
 var SCROLLED_UP_PX = 40;
 var AT_BOTTOM_PX = 20;
 var RESET_WITH_DATE_MS = 22 * 3600 * 1000;
-// matches the server default of the MAX_MESSAGE_LENGTH env variable
 var MAX_MESSAGE_LENGTH = 2000;
 
 var SVG_SPINNER = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10" stroke-dasharray="20 44"/></svg>';
@@ -191,9 +190,10 @@ landingSendButtonEl.addEventListener('click', function () {
 chatSendButtonEl.addEventListener('click', function () {
   if (isProcessing) {
     cancelRequest();
-  } else {
-    sendMessage(chatInputEl.value);
+    return;
   }
+
+  sendMessage(chatInputEl.value);
 });
 
 installButtonEl.addEventListener('click', function () {
@@ -292,7 +292,7 @@ function connect() {
     setInputEnabled(false);
     if (reportPending) {
       reportPending = false;
-      reportErrorEl.textContent = 'Die Verbindung wurde unterbrochen. Bitte sende den Bug-Report erneut.';
+      reportErrorEl.textContent = 'Die Verbindung wurde unterbrochen. Bitte sende den Bugreport erneut.';
       reportErrorEl.classList.remove('hidden', 'success');
       reportSendButtonEl.disabled = !reportTextEl.value.trim();
     }
@@ -317,7 +317,6 @@ function logClient(text) {
 }
 
 function handleEvent(msg) {
-  // after a cancel only drop streaming events, the session_ready of the new socket must get through
   if (cancelled && STREAMING_EVENTS[msg.type]) {
     return;
   }
@@ -344,7 +343,6 @@ function handleEvent(msg) {
       break;
 
     case 'session_ready':
-      // a quick vault switch can still deliver the session_ready of the previous warm-up
       if (msg.toolPrefix !== activeVaultPrefix) {
         break;
       }
@@ -409,7 +407,7 @@ function handleEvent(msg) {
     case 'report_saved':
       reportPending = false;
       if (reportOverlayEl.classList.contains('hidden')) {
-        appendNotice('msg-system', 'Bug-Report gespeichert. Danke!');
+        appendNotice('msg-system', 'Bugreport gespeichert. Danke!');
         break;
       }
 
@@ -557,7 +555,6 @@ function setSessionStatus(state, iconSvg, text) {
   sessionStatusEl.classList.add(state);
   sessionStatusEl.innerHTML = iconSvg;
 
-  // never via innerHTML, the text can contain vault names from the server
   var statusText = document.createElement('span');
   statusText.textContent = text;
   sessionStatusEl.appendChild(statusText);
@@ -756,7 +753,7 @@ function updateBurnRate(burnRate) {
 
   var title = '';
   if (burnRate.planType) {
-    title = 'KI-Kontingent (' + burnRate.planType + ')';
+    title = 'KI Kontingent (' + burnRate.planType + ')';
   }
   var usageWindows = [burnRate.primary, burnRate.secondary];
   for (var windowIndex = 0; windowIndex < usageWindows.length; windowIndex++) {
@@ -885,12 +882,10 @@ function attemptReconnect() {
   }
 
   reconnectAttempts++;
-  if (isChat) {
-    if (!reconnectNoticeEl) {
-      reconnectNoticeEl = appendNotice('msg-system reconnecting', RECONNECTING_TEXT).parentNode;
-    }
-  } else {
+  if (!isChat) {
     setSessionStatus('loading', SVG_SPINNER, RECONNECTING_TEXT);
+  } else if (!reconnectNoticeEl) {
+    reconnectNoticeEl = appendNotice('msg-system reconnecting', RECONNECTING_TEXT).parentNode;
   }
 
   reconnectTimer = setTimeout(function () {
@@ -974,7 +969,10 @@ function sendMessage(text) {
 }
 
 function showLengthHint(length) {
-  var input = isChat ? chatInputEl : landingInputEl;
+  var input = landingInputEl;
+  if (isChat) {
+    input = chatInputEl;
+  }
   var inputBox = input.closest('.input-box');
   var hint = inputBox.querySelector('.length-hint');
   if (!hint) {
@@ -1137,7 +1135,6 @@ function showCopyResult(copyButton, copied) {
   }, COPY_FEEDBACK_MS);
 }
 
-// navigator.clipboard is missing outside a secure context, such as http on an ip address
 function fallbackCopy(text) {
   var textarea = document.createElement('textarea');
   textarea.value = text;

@@ -432,7 +432,6 @@ function createDiffBody(diff) {
   return body;
 }
 
-// icon markup comes from the constant table above, never from server data
 function createIcon(name) {
   var template = document.createElement('template');
   template.innerHTML = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">' + ICONS[name] + '</svg>';
