@@ -69,7 +69,7 @@ for (var queryIndex = 0; queryIndex < queries.length; queryIndex++) {
 
 console.log(`Suchprüfung mit ${queries.length} Fragen gegen ${vaultPath}`);
 console.log(`Platz 1: ${topOne}, Top ${TOP_COUNT}: ${topThree}, verfehlt: ${queries.length - topThree} (davon bekannt schwach: ${queries.length - topThree - failures})`);
-console.log(`Zeichen im Schnitt: search ${Math.round(searchChars / queries.length)}, read Abschnitt ${Math.round(sectionChars / readCount)}, read Seite ${Math.round(pageChars / readCount)}`);
+console.log(`Zeichen im Schnitt: search ${Math.round(searchChars / queries.length)}, read Abschnitt ${Math.round(sectionChars / Math.max(readCount, 1))}, read Seite ${Math.round(pageChars / Math.max(readCount, 1))}`);
 console.log(`\nRang pro Frage (0 = nicht in den ersten Treffern, ! verfehlt, ~ bekannt schwach)\n${report}`);
 if (failures > 0) {
   process.exitCode = 1;
