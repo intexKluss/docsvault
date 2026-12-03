@@ -48,9 +48,44 @@ export function listFiles(vaultPath, section, subfolder) {
 export function readDoc(vaultPath, docPath, maxLength, options = {}) {
   maxLength = clampInt(maxLength, MIN_READ_LENGTH, MAX_READ_LENGTH, DEFAULT_READ_LENGTH);
   docPath = docPath.split('#')[0];
-  var pdfPages = getPdfPages(vaultPath, normalizeSlashes(docPath));
+  var pdfPath = normalizeSlashes(docPath);
+  var pdfPages = getPdfPages(vaultPath, pdfPath);
   if (pdfPages) {
-    return readPdf(normalizeSlashes(docPath), pdfPages, maxLength, options.locator);
+    var pdfTitle = basename(pdfPath).replace(/\.pdf$/i, '');
+    var pdfMeta = { title: pdfTitle, source: '', path: pdfPath };
+    var pageList = [];
+    var fullText = '';
+    for (var pageIndex = 0; pageIndex < pdfPages.length; pageIndex++) {
+      var firstLine = pdfPages[pageIndex].split('\n')[0].slice(0, 80);
+      if (!firstLine) {
+        firstLine = '(ohne Text)';
+      }
+      pageList.push({ locator: `S${pageIndex + 1}`, text: firstLine });
+      if (pdfPages[pageIndex]) {
+        fullText += `[S${pageIndex + 1}]\n${pdfPages[pageIndex]}\n\n`;
+      }
+    }
+
+    if (options.locator) {
+      var pageMatch = options.locator.match(/^S([1-9]\d*)$/);
+      var pageText = '';
+      if (pageMatch && Number(pageMatch[1]) <= pdfPages.length) {
+        pageText = `Seite ${pageMatch[1]} von ${pdfPages.length}\n\n${pdfPages[Number(pageMatch[1]) - 1]}`;
+      }
+      return buildSectionResult(pdfMeta, pageText, `Seite "${options.locator}" gibt es in diesem PDF nicht.`, pageList, maxLength);
+    }
+
+    if (!fullText) {
+      return { ...pdfMeta, content: `Dieses PDF hat ${pdfPages.length} Seiten, aber keinen lesbaren Text.`, truncated: false, mode: 'full' };
+    }
+
+    if (fullText.length <= maxLength) {
+      return { ...pdfMeta, content: fullText.trimEnd(), truncated: false, mode: 'full' };
+    }
+
+    var pdfIntro = `# ${pdfTitle}\n\nPDF mit ${pdfPages.length} Seiten.`;
+    var pdfToc = renderToc(pageList, `Ganzes PDF ${fullText.length} Zeichen.`, maxLength - pdfIntro.length);
+    return { ...pdfMeta, content: pdfIntro + pdfToc, truncated: true, mode: 'toc' };
   }
 
   docPath = docPath.replace(/\.md$/i, '');
@@ -281,44 +316,6 @@ export function unknownSectionError(vaultPath, section) {
     validSections += sections[sectionIndex];
   }
   return { error: `Section "${section}" not found. Valid sections: ${validSections}. Use the overview tool for subfolders.` };
-}
-
-function readPdf(docPath, pages, maxLength, locator) {
-  var title = basename(docPath).replace(/\.pdf$/i, '');
-  var meta = { title, source: '', path: docPath };
-  var pageList = [];
-  var fullText = '';
-  for (var pageIndex = 0; pageIndex < pages.length; pageIndex++) {
-    var firstLine = pages[pageIndex].split('\n')[0].slice(0, 80);
-    if (!firstLine) {
-      firstLine = '(ohne Text)';
-    }
-    pageList.push({ locator: `S${pageIndex + 1}`, text: firstLine });
-    if (pages[pageIndex]) {
-      fullText += `[S${pageIndex + 1}]\n${pages[pageIndex]}\n\n`;
-    }
-  }
-
-  if (locator) {
-    var pageMatch = locator.match(/^S([1-9]\d*)$/);
-    var pageText = '';
-    if (pageMatch && Number(pageMatch[1]) <= pages.length) {
-      pageText = `Seite ${pageMatch[1]} von ${pages.length}\n\n${pages[Number(pageMatch[1]) - 1]}`;
-    }
-    return buildSectionResult(meta, pageText, `Seite "${locator}" gibt es in diesem PDF nicht.`, pageList, maxLength);
-  }
-
-  if (!fullText) {
-    return { ...meta, content: `Dieses PDF hat ${pages.length} Seiten, aber keinen lesbaren Text.`, truncated: false, mode: 'full' };
-  }
-
-  if (fullText.length <= maxLength) {
-    return { ...meta, content: fullText.trimEnd(), truncated: false, mode: 'full' };
-  }
-
-  var intro = `# ${title}\n\nPDF mit ${pages.length} Seiten.`;
-  var toc = renderToc(pageList, `Ganzes PDF ${fullText.length} Zeichen.`, maxLength - intro.length);
-  return { ...meta, content: intro + toc, truncated: true, mode: 'toc' };
 }
 
 function isInsideDirectory(directory, targetPath) {
