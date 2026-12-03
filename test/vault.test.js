@@ -736,6 +736,24 @@ describe('Vault', function () {
     });
   });
 
+  describe('locator', function () {
+    it('opens exactly the section of a duplicate heading that search found', function (testContext) {
+      var duplicateVault = createTempVaultsRoot({
+        docs: { files: { 'api/Duplicate.md': '# Duplicate\n\n## First\n\n### Details\n\nFirst section body.\n\n## Second\n\n### Details\n\nNestedLocatorNeedle belongs to the second section.' } },
+      });
+      testContext.after(duplicateVault.cleanup);
+      var vaultPath = join(duplicateVault.root, 'docs');
+
+      var results = searchDocs(vaultPath, 'NestedLocatorNeedle');
+      var doc = readDoc(vaultPath, results[0].file, 8000, { locator: results[0].locator });
+
+      assert.equal(results[0].file, 'api/Duplicate');
+      assert.equal(results[0].headings[0], 'Details');
+      assert.match(doc.content, /NestedLocatorNeedle/);
+      assert.doesNotMatch(doc.content, /First section body/);
+    });
+  });
+
   describe('getCachedManifest', function () {
     it('returns null for a vault without manifest', function () {
       assert.equal(getCachedManifest(VAULT_PATH), null);
