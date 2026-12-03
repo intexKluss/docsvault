@@ -110,7 +110,7 @@ function registerVaultTools(server, vault) {
     `${vault.toolPrefix}_search`,
     `Search ${vault.name}. Best hits first.`,
     {
-      query: z.string().describe('Search terms.'),
+      query: z.string().max(300).describe('Search terms.'),
       section: z.string().optional().describe('Limit to one section.'),
       max_results: z.number().int().min(1).max(MAX_RESULTS).optional().describe(`Default ${DEFAULT_MAX_RESULTS}.`),
     },

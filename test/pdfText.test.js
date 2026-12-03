@@ -79,6 +79,55 @@ describe('pdf text', function () {
   });
 });
 
+describe('pdf edge cases', function () {
+  var edgeVault = createTempVaultsRoot({
+    edge: {
+      files: {
+        'x/Broken.pdf': createPdf(['Kaputter Seitenbaum mit Kaputtmarker und noch etwas mehr Text dazu.']).replace('/Kids [4 0 R ]', '/Kids [2 0 R ]'),
+        'x/Good.pdf': createPdf(['Dieses PDF ist heil und enthält den Gutmarker in einem ganz normalen Satz.']),
+        'x/Upper.PDF': createPdf(['Grossgeschriebene Endung mit dem Endungsmarker in einem ganz normalen Satz.']),
+        'x/weird.pdf.md': '# Weird\n\nMarkdown Seite mit Seltsammarker im Namen.',
+        'x/Leer.pdf': createPdf(['   ']),
+        'y/Page.md': '# Page\n\nEine Seite neben einem kurzen PDF.',
+        'y/Kurz.pdf': createPdf(['Kurzpdfmarkerwort Superlangeswortnummerzwei Drittelangeswortimtext']),
+      },
+    },
+  });
+  var edgePath = join(edgeVault.root, 'edge');
+
+  before(async function () {
+    await loadPdfTexts(edgePath, join(mkdtempSync(join(tmpdir(), 'docsvault-pdf-')), 'missing', 'folder'));
+  });
+
+  after(edgeVault.cleanup);
+
+  it('keeps the other pdfs when one has a broken page tree', function () {
+    assert.equal(searchDocs(edgePath, 'Gutmarker')[0].file, 'x/Good.pdf');
+  });
+
+  it('treats an upper case extension like a pdf', function () {
+    var results = searchDocs(edgePath, 'Endungsmarker');
+
+    assert.equal(results[0].file, 'x/Upper.PDF');
+    assert.match(readDoc(edgePath, results[0].file, 4000, { locator: results[0].locator }).content, /Endungsmarker/);
+  });
+
+  it('opens a markdown page whose name ends in .pdf', function () {
+    var results = searchDocs(edgePath, 'Seltsammarker');
+
+    assert.equal(results[0].file, 'x/weird.pdf');
+    assert.match(readDoc(edgePath, results[0].file).content, /Seltsammarker/);
+  });
+
+  it('says when a pdf has no readable text', function () {
+    assert.match(readDoc(edgePath, 'x/Leer.pdf').content, /keinen lesbaren Text/);
+  });
+
+  it('searches a short pdf next to book pages', function () {
+    assert.equal(searchDocs(edgePath, 'Kurzpdfmarkerwort')[0].file, 'y/Kurz.pdf');
+  });
+});
+
 function createPdf(pageTexts) {
   var objects = ['<< /Type /Catalog /Pages 2 0 R >>'];
   var kids = '';

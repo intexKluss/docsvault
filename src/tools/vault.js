@@ -49,8 +49,9 @@ export function listFiles(vaultPath, section, subfolder) {
 export function readDoc(vaultPath, docPath, maxLength, options = {}) {
   maxLength = clampInt(maxLength, MIN_READ_LENGTH, MAX_READ_LENGTH, DEFAULT_READ_LENGTH);
   docPath = docPath.split('#')[0];
-  if (/\.pdf$/i.test(docPath)) {
-    return readPdf(vaultPath, normalizeSlashes(docPath), maxLength, options.locator);
+  var pdfPages = getPdfPages(vaultPath, normalizeSlashes(docPath));
+  if (pdfPages) {
+    return readPdf(normalizeSlashes(docPath), pdfPages, maxLength, options.locator);
   }
 
   docPath = docPath.replace(/\.md$/i, '');
@@ -222,8 +223,8 @@ export function searchDocs(vaultPath, query, options = {}) {
   var results = [];
   for (var resultIndex = 0; resultIndex < ranked.length && resultIndex < maxResults; resultIndex++) {
     var group = ranked[resultIndex].group;
-    if (group.file.endsWith('.pdf')) {
-      var pdfPages = getPdfPages(vaultPath, group.file);
+    var pdfPages = getPdfPages(vaultPath, group.file);
+    if (pdfPages) {
       var lines = [];
       for (var pdfPageIndex = 0; pdfPageIndex < pdfPages.length; pdfPageIndex++) {
         lines = lines.concat(pdfPages[pdfPageIndex].split('\n'));
@@ -293,12 +294,7 @@ export function unknownSectionError(vaultPath, section) {
   return { error: `Section "${section}" not found. Valid sections: ${validSections}. Use the overview tool for subfolders.` };
 }
 
-function readPdf(vaultPath, docPath, maxLength, locator) {
-  var pages = getPdfPages(vaultPath, docPath);
-  if (!pages) {
-    return null;
-  }
-
+function readPdf(docPath, pages, maxLength, locator) {
   var title = basename(docPath).replace(/\.pdf$/i, '');
   var meta = { title, source: '', path: docPath };
   var pageList = [];
@@ -321,6 +317,10 @@ function readPdf(vaultPath, docPath, maxLength, locator) {
       pageText = `Seite ${pageMatch[1]} von ${pages.length}\n\n${pages[Number(pageMatch[1]) - 1]}`;
     }
     return buildSectionResult(meta, pageText, `Seite "${locator}" gibt es in diesem PDF nicht.`, pageList, maxLength);
+  }
+
+  if (!fullText) {
+    return { ...meta, content: `Dieses PDF hat ${pages.length} Seiten, aber keinen lesbaren Text.`, truncated: false, mode: 'full' };
   }
 
   if (fullText.length <= maxLength) {

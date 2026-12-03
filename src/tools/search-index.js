@@ -117,7 +117,7 @@ export function buildSearchIndex(vaultPath) {
           copiedPhrases++;
         }
       }
-      if (copiedPhrases >= (pdfWords.length - 5) * BOOK_COPY_SHARE) {
+      if (pdfWords.length > 5 && copiedPhrases >= (pdfWords.length - 5) * BOOK_COPY_SHARE) {
         continue;
       }
     }
