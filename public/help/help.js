@@ -43,7 +43,7 @@
           (data.version ? ' &middot; ' + escapeHtml(data.version) : '');
       })
       .catch(function () {
-        $article.innerHTML = '<p>Failed to load chapters.json</p>';
+        $article.innerHTML = '<p>Die Kapitel konnten nicht geladen werden.</p>';
         document.documentElement.classList.add('help-ready');
       });
   }
@@ -180,7 +180,7 @@
       })
       .catch(function () {
         if (navId !== currentId) return;
-        $article.innerHTML = '<p>Failed to load chapter.</p>';
+        $article.innerHTML = '<p>Das Kapitel konnte nicht geladen werden.</p>';
         document.documentElement.classList.add('help-ready');
       });
   }
@@ -246,7 +246,7 @@
       var btn = document.createElement('button');
       btn.className = 'help-copy-btn';
       btn.type = 'button';
-      btn.textContent = 'Copy';
+      btn.textContent = 'Kopieren';
       pre.appendChild(btn);
     });
   }
@@ -262,8 +262,8 @@
       var text = code ? code.textContent : pre.textContent;
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(text).then(function () {
-          btn.textContent = 'Copied!';
-          setTimeout(function () { btn.textContent = 'Copy'; }, 1500);
+          btn.textContent = 'Kopiert';
+          setTimeout(function () { btn.textContent = 'Kopieren'; }, 1500);
         });
       }
     });
@@ -409,12 +409,12 @@
 
     if (idx > 0) {
       var prev = chapters[idx - 1];
-      html += '<a href="#' + encodeURIComponent(prev.id) + '" class="prev"><span class="prev-label">Previous</span><br>' + escapeHtml(prev.title) + '</a>';
+      html += '<a href="#' + encodeURIComponent(prev.id) + '" class="prev"><span class="prev-label">Zurück</span><br>' + escapeHtml(prev.title) + '</a>';
     }
 
     if (idx < chapters.length - 1) {
       var next = chapters[idx + 1];
-      html += '<a href="#' + encodeURIComponent(next.id) + '" class="next"><span class="next-label">Next</span><br>' + escapeHtml(next.title) + '</a>';
+      html += '<a href="#' + encodeURIComponent(next.id) + '" class="next"><span class="next-label">Weiter</span><br>' + escapeHtml(next.title) + '</a>';
     }
 
     if (html) {
@@ -438,7 +438,7 @@
       return;
     }
     if (!chaptersReady) {
-      $results.innerHTML = '<div class="help-search-empty">Indexing…</div>';
+      $results.innerHTML = '<div class="help-search-empty">Suche wird vorbereitet...</div>';
       $results.classList.add('active');
       return;
     }
@@ -493,7 +493,7 @@
     });
 
     if (results.length === 0) {
-      $results.innerHTML = '<div class="help-search-empty">No results found</div>';
+      $results.innerHTML = '<div class="help-search-empty">Keine Treffer</div>';
     } else {
       $results.innerHTML = results.slice(0, 10).map(function (r) {
         return '<a class="help-search-result" href="#' + encodeURIComponent(r.id) + '">' +
