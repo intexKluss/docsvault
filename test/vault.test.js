@@ -336,27 +336,6 @@ describe('Vault', function () {
       var results = searchDocs(VAULT_PATH, 'context', { maxResults: 9999 });
       assert.ok(results.length <= 100);
     });
-
-    it('honors max_tokens as a hard budget', function () {
-      var budget = 60;
-      var results = searchDocs(VAULT_PATH, 'function', { maxResults: 5, maxTokens: budget });
-      assert.ok(results.length >= 1, 'budget darf nicht alles wegschneiden');
-      assert.ok(
-        JSON.stringify(results).length <= budget * 4,
-        `budget verletzt: ${JSON.stringify(results).length} > ${budget * 4}`
-      );
-    });
-
-    it('returns no result when a long path and heading cannot fit the exact budget', function () {
-      var budget = 50;
-      var full = searchDocs(VAULT_PATH, 'BudgetMarker');
-      var results = searchDocs(VAULT_PATH, 'BudgetMarker', { maxTokens: budget });
-      assert.equal(full.length, 1);
-      assert.match(full[0].file, /very-long-path-name/);
-      assert.match(full[0].headings[0], /außergewöhnlich lange Überschrift/i);
-      assert.deepEqual(results, []);
-      assert.ok(JSON.stringify(results).length <= budget * 4);
-    });
   });
 
   describe('searchDocs BM25 ranking', function () {
@@ -485,17 +464,16 @@ describe('Vault', function () {
       var doc = readDoc(VAULT_PATH, 'guides/Many Sections', 8000, { heading: 'GibtEsNicht' });
       assert.equal(doc.mode, 'heading-not-found');
       assert.ok(!/Inhalt eins/.test(doc.content), 'darf nicht den Seiteninhalt dumpen');
-      assert.match(doc.content, /Ein \| Zwei \| Drei/);
-      assert.match(doc.content, /heading=/);
+      assert.match(doc.content, /L\d+ Ein\nL\d+ Zwei\nL\d+ Drei/);
     });
 
     it('returns intro plus toc for a long page with many sections', function () {
       var doc = readDoc(VAULT_PATH, 'guides/Many Sections', 200);
       assert.equal(doc.mode, 'toc');
       assert.equal(doc.truncated, true);
-      assert.match(doc.content, /Abschnitte \(6\)/);
-      assert.match(doc.content, /Ein \| Zwei \| Drei \| Vier \| Fünf \| Sechs/);
-      assert.match(doc.content, /heading=/);
+      assert.match(doc.content, /6 Abschnitte/);
+      assert.match(doc.content, /L\d+ Ein\nL\d+ Zwei\nL\d+ Drei/);
+      assert.match(doc.content, /\+2 weitere, max_length erhöhen/);
       assert.ok(!/Inhalt sechs/.test(doc.content), 'TOC-Modus darf keine Abschnittsinhalte enthalten');
     });
 
@@ -503,26 +481,14 @@ describe('Vault', function () {
       var doc = readDoc(VAULT_PATH, 'guides/Long Flat', 300);
       assert.equal(doc.mode, 'truncated');
       assert.equal(doc.truncated, true);
-      assert.match(doc.content, /Hinten/);
-      assert.match(doc.content, /heading=/);
-    });
-
-    it('honors max_tokens as a read budget', function () {
-      var doc = readDoc(VAULT_PATH, 'guides/Long Flat', 8000, { maxTokens: 100 });
-      assert.ok(doc.content.length <= 100 * 4 + 600, `budget verletzt: ${doc.content.length}`);
+      assert.match(doc.content, /L\d+ Hinten/);
     });
 
     it('caps the table of contents by the budget too', function () {
       var wide = readDoc(VAULT_PATH, 'guides/Many Sections', 800);
       var tight = readDoc(VAULT_PATH, 'guides/Many Sections', 200);
       assert.ok(tight.content.length < wide.content.length, 'kleineres budget muss kürzer sein');
-      assert.match(tight.content, /Abschnitte \(6\)/);
-    });
-
-    it('keeps long navigation content within the exact read budget', function () {
-      var budget = 50;
-      var doc = readDoc(VAULT_PATH, 'guides/Very Long Navigation', 8000, { maxTokens: budget });
-      assert.ok(doc.content.length <= budget * 4, `budget verletzt: ${doc.content.length} > ${budget * 4}`);
+      assert.match(tight.content, /6 Abschnitte/);
     });
   });
 

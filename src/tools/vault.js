@@ -4,17 +4,13 @@ import { isSkippedDir, walkMarkdownTree } from '../vault-registry.js';
 import { getCachedSections, getCachedTitleIndex, getCachedSearchIndex } from './vault-cache.js';
 import { foldText, tokenize, queryTerms, splitIntoSections, normalizeSlashes, toDocPath, readFrontmatter } from './search-index.js';
 
-export var DEFAULT_READ_LENGTH = 8000;
-export var MAX_READ_LENGTH = 200000;
+export var DEFAULT_READ_LENGTH = 4000;
+export var MAX_READ_LENGTH = 25000;
 export var DEFAULT_MAX_RESULTS = 5;
 export var MAX_RESULTS = 100;
-export var MIN_TOKEN_BUDGET = 50;
-export var MAX_TOKEN_BUDGET = 50000;
-export var CHARS_PER_TOKEN = 4;
 var MIN_READ_LENGTH = 200;
 var MAX_HEADINGS_PER_RESULT = 3;
-var MAX_SNIPPET_CHARS = 300;
-var MAX_SNIPPET_LINE_CHARS = 200;
+var MAX_SNIPPET_CHARS = 160;
 var MAX_HEAL_CANDIDATES = 8;
 var TOC_MIN_HEADINGS = 5;
 var MAX_TOC_ENTRIES = 200;
@@ -50,8 +46,6 @@ export function listFiles(vaultPath, section, subfolder) {
 
 export function readDoc(vaultPath, docPath, maxLength, options = {}) {
   maxLength = clampInt(maxLength, MIN_READ_LENGTH, MAX_READ_LENGTH, DEFAULT_READ_LENGTH);
-  var tokenBudget = clampInt(options.maxTokens, MIN_TOKEN_BUDGET, MAX_TOKEN_BUDGET, maxLength / CHARS_PER_TOKEN);
-  maxLength = Math.min(maxLength, tokenBudget * CHARS_PER_TOKEN);
 
   docPath = docPath.split('#')[0].replace(/\.md$/i, '');
   var resolvedPath = docPath;
@@ -95,7 +89,7 @@ export function readDoc(vaultPath, docPath, maxLength, options = {}) {
       continue;
     }
 
-    subHeadings.push({ text: bodySection.heading, line: bodySection.startLine - 1 });
+    subHeadings.push({ text: bodySection.heading, line: bodySection.startLine - 1, locator: `L${bodySection.startLine + frontmatter.bodyStart}` });
   }
 
   if (options.locator) {
@@ -115,7 +109,7 @@ export function readDoc(vaultPath, docPath, maxLength, options = {}) {
   }
 
   if (subHeadings.length >= TOC_MIN_HEADINGS) {
-    var intro = cutAtLineBoundary(joinLines(body.split('\n'), 0, subHeadings[0].line), Math.floor(maxLength / 3));
+    var intro = cutAtLineBoundary(joinLines(body.split('\n'), 0, subHeadings[0].line).replace(/\[([^\]]*)\]\(#[^)]*\)/g, '$1'), Math.floor(maxLength / 3));
     if (!intro) {
       intro = `# ${meta.title || resolvedPath}`;
     }
@@ -253,7 +247,7 @@ export function searchDocs(vaultPath, query, options = {}) {
     results.push(result);
   }
 
-  return applyTokenBudget(results, options.maxTokens);
+  return results;
 }
 
 export function clampInt(value, min, max, fallback) {
@@ -417,32 +411,20 @@ function renderToc(headings, note, budget) {
     return '';
   }
 
-  var output = `\n\n---\n${note}\nWeiter mit heading="<name>", zum Beispiel heading="${headings[0].text}".\n\nAbschnitte (${headings.length}):\n`;
-  if (output.length > budget) {
-    output = `\n\nWeiter mit heading="${headings[0].text}".\n\nAbschnitte (${headings.length}):\n`;
-  }
-  if (output.length > budget) {
-    output = `\n\nAbschnitte (${headings.length}):\n`;
-  }
-
+  var output = `\n\n---\n${note}\nAbschnitte, lesen mit locator:`;
   var shown = 0;
   while (shown < headings.length && shown < MAX_TOC_ENTRIES) {
-    var separator = '';
-    if (shown > 0) {
-      separator = ' | ';
-    }
-    if (output.length + separator.length + headings[shown].text.length > budget) {
+    var entry = `\n${headings[shown].locator} ${headings[shown].text}`;
+    if (output.length + entry.length > budget) {
       break;
     }
 
-    output += separator + headings[shown].text;
+    output += entry;
     shown++;
   }
 
-  var rest = headings.length - shown;
-  var restText = ` | ... +${rest} weitere, hol sie mit einem größeren max_length`;
-  if (rest > 0 && output.length + restText.length <= budget) {
-    output += restText;
+  if (shown < headings.length) {
+    output += `\n+${headings.length - shown} weitere, max_length erhöhen`;
   }
   return output;
 }
@@ -597,24 +579,7 @@ function buildSnippet(lines, segment, terms, idf) {
     return '';
   }
 
-  var snippet = '';
-  var snippetStart = Math.max(start, bestIndex - 1);
-  var snippetEnd = Math.min(end, bestIndex + 2);
-  for (var snippetIndex = snippetStart; snippetIndex < snippetEnd; snippetIndex++) {
-    var snippetLine = lines[snippetIndex].trim();
-    if (snippetIndex !== bestIndex && isNoiseLine(snippetLine)) {
-      continue;
-    }
-
-    if (snippetLine.length > MAX_SNIPPET_LINE_CHARS) {
-      snippetLine = snippetLine.slice(0, MAX_SNIPPET_LINE_CHARS) + '…';
-    }
-    if (snippet) {
-      snippet += '\n';
-    }
-    snippet += snippetLine;
-  }
-
+  var snippet = lines[bestIndex].trim().replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\s+/g, ' ');
   if (snippet.length > MAX_SNIPPET_CHARS) {
     snippet = snippet.slice(0, MAX_SNIPPET_CHARS) + '…';
   }
@@ -639,20 +604,4 @@ function lineWeight(line, terms, idf) {
     }
   }
   return weight;
-}
-
-function applyTokenBudget(results, maxTokens) {
-  if (!maxTokens) {
-    return results;
-  }
-
-  var maxChars = maxTokens * CHARS_PER_TOKEN;
-  while (results.length > 1 && JSON.stringify(results).length > maxChars) {
-    results.pop();
-  }
-  if (JSON.stringify(results).length > maxChars) {
-    return [];
-  }
-
-  return results;
 }

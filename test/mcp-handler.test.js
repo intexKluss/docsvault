@@ -43,22 +43,16 @@ describe('MCP Handler', function () {
     assert.equal(names.length, 8);
   });
 
-  it('includes vault description in tool description', function () {
-    assert.ok(registryTools.otris_search.description.includes('otris Docs'));
-    assert.ok(registryTools.intex_regeln_search.description.includes('Firmenregeln'));
+  it('names the vault description only in the overview tool', function () {
+    assert.ok(registryTools.otris_overview.description.includes('otris Docs'));
+    assert.ok(registryTools.intex_regeln_overview.description.includes('Firmenregeln'));
+    assert.ok(!registryTools.otris_search.description.includes('otris Docs'));
   });
 
   it('handles empty registry', function () {
     var server = createMcpServer([]);
     assert.ok(server);
     assert.equal(Object.keys(server._registeredTools).length, 0);
-  });
-
-  it('search description documents the file -> read chaining contract', function () {
-    var description = registryTools.otris_search.description;
-    assert.match(description, /file/);
-    assert.match(description, /headings/);
-    assert.match(description, /otris_read/);
   });
 
   it('keeps all tool descriptions of one vault under 300 tokens', function () {
@@ -78,12 +72,6 @@ describe('MCP Handler', function () {
       }
     }
     assert.ok(Math.round(chars / 4) < 300, `tool descriptions zu groß: ~${Math.round(chars / 4)} tokens`);
-  });
-
-  it('overview description explains the overview -> search -> read flow', function () {
-    var description = registryTools.otris_overview.description;
-    assert.match(description, /otris_search/);
-    assert.match(description, /otris_read/);
   });
 
   it('read accepts optional heading and locator params and bounds max_length', function () {
@@ -107,17 +95,6 @@ describe('MCP Handler', function () {
     assert.ok(!schema.safeParse({ query: 'x', max_results: 0 }).success);
   });
 
-  it('search accepts max_tokens', function () {
-    var schema = registryTools.otris_search.inputSchema;
-    assert.ok(schema.safeParse({ query: 'x', max_tokens: 500 }).success);
-    assert.ok(!schema.safeParse({ query: 'x', max_tokens: 10 }).success);
-  });
-
-  it('read accepts max_tokens', function () {
-    var schema = registryTools.otris_read.inputSchema;
-    assert.ok(schema.safeParse({ path: 'a/b', max_tokens: 500 }).success);
-  });
-
   it('marks an unknown overview section as a tool error', async function () {
     var vaultPath = `${MCP_VAULT_ROOT}/otris`;
     var server = createMcpServer([{ name: 'otris', description: 'otris Docs', toolPrefix: 'otris', path: vaultPath }]);
@@ -127,13 +104,24 @@ describe('MCP Handler', function () {
     assert.equal(result.content[0].text, 'Section "nope" not found. Valid sections: general, long. Use the overview tool for subfolders.');
   });
 
-  it('caps the final read text including title and source at max_tokens', async function () {
+  it('returns search hits as a path line and a locator line', async function () {
     var vaultPath = `${MCP_VAULT_ROOT}/otris`;
     var server = createMcpServer([{ name: 'otris', description: 'otris Docs', toolPrefix: 'otris', path: vaultPath }]);
-    var result = await server._registeredTools.otris_read.handler({ path: 'long/Read', max_tokens: 50 });
+    var result = await server._registeredTools.otris_search.handler({ query: 'general documentation' });
+
+    assert.equal(result.content[0].text, 'general/Other\n  L1 Other: MCP general documentation.');
+  });
+
+  it('lists the sections of a cut page with their locator', async function () {
+    var vaultPath = `${MCP_VAULT_ROOT}/otris`;
+    var server = createMcpServer([{ name: 'otris', description: 'otris Docs', toolPrefix: 'otris', path: vaultPath }]);
+    var result = await server._registeredTools.otris_read.handler({ path: 'long/Read', max_length: 400 });
     var text = result.content[0].text;
-    assert.ok(text.length <= 50 * 4, `budget verletzt: ${text.length} > ${50 * 4}`);
+
+    assert.match(text, /^Source: https:\/\/example\.com/);
+    assert.ok(!text.includes('Ein außergewöhnlich langer MCP-Titel'), 'der Titel steht schon als Überschrift auf der Seite');
     assert.ok(text.includes(LONG_TOC_HEADING), 'TOC-Heading darf nicht abgeschnitten werden');
+    assert.match(text, /\nL\d+ Zwei\n/);
   });
 
   it('list accepts max_results', function () {
@@ -145,9 +133,9 @@ describe('MCP Handler', function () {
   describe('instructions', function () {
     it('carries the research method once per server', async function () {
       var text = await readInstructions(REGISTRY);
-      assert.match(text, /Never guess or construct a path/i);
+      assert.match(text, /Never construct a path/i);
       assert.match(text, /search again/i);
-      assert.match(text, /Check every relevant type/i);
+      assert.match(text, /check each relevant type/i);
       assert.match(text, /_overview.+_search.+_read/s);
     });
 

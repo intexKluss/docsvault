@@ -5,37 +5,22 @@ import { z } from 'zod';
 import { readIntEnv } from './env.js';
 import { handleListPaged, DEFAULT_LIST_LIMIT, MAX_LIST_LIMIT } from './tools/list.js';
 import { handleOverview } from './tools/overview.js';
-import { handleRead, MAX_MCP_READ_LENGTH } from './tools/read.js';
+import { handleRead } from './tools/read.js';
 import { handleSearch } from './tools/search.js';
-import {
-  DEFAULT_READ_LENGTH,
-  DEFAULT_MAX_RESULTS,
-  MAX_RESULTS,
-  MIN_TOKEN_BUDGET,
-  MAX_TOKEN_BUDGET,
-  CHARS_PER_TOKEN,
-} from './tools/vault.js';
+import { DEFAULT_READ_LENGTH, DEFAULT_MAX_RESULTS, MAX_READ_LENGTH, MAX_RESULTS } from './tools/vault.js';
 
 var MAX_SSE_SESSIONS = readIntEnv('MAX_SSE_SESSIONS', 100);
 // without readOnlyHint the codex cli moves calls from a read-only sandbox into an approval flow and cancels them headless
 var READONLY_TOOL = { readOnlyHint: true, openWorldHint: false };
-var MAX_RESULTS_SCHEMA = z.number().int().min(1).max(MAX_RESULTS).optional();
-var MAX_TOKENS_SCHEMA = z.number().int().min(MIN_TOKEN_BUDGET).max(MAX_TOKEN_BUDGET).optional();
-var BASE_INSTRUCTIONS = `Read-only documentation vaults. Each vault has its own tool prefix.
-
-Flow: <prefix>_overview for section names, <prefix>_search for the term, <prefix>_read for the page.
-
-Search results are section-level. Each hit is { file, title, headings, locator, snippet, score }.
-Pass "file" verbatim as _read's "path" and "locator" as its "locator" to get the exact section.
-The heading fallback stays supported. Reading without either value returns intro plus a table of contents.
+var BASE_INSTRUCTIONS = `Read-only documentation. Every vault has its own tool prefix.
+<prefix>_overview lists the sections, <prefix>_search finds sections, <prefix>_read opens one.
+A search hit is two lines: the path, then locator, heading and snippet. Pass path and locator verbatim to _read.
 
 Rules:
-- Never guess or construct a path. Only use "file"/"path" values a tool returned.
-- Snippets are pointers, not the answer. Open the page before answering.
-- Thin results: search again with other words (synonym, German and English, method and concept name).
-- Concept/handbook, API reference and properties/config pages answer different parts of a question.
-  Check every relevant type, not just the first hit.
-- Tight context budget: set max_tokens on search and read.`;
+- Never construct a path, only use paths a tool returned.
+- Snippets only point to the answer, read the section before answering.
+- Weak hits: search again with other words, German and English.
+- Handbooks, API reference and properties answer different parts of a question, check each relevant type.`;
 
 var sseSessions = new Map();
 
@@ -104,16 +89,11 @@ function buildInstructions(vaultRegistry) {
 }
 
 function registerVaultTools(server, vault) {
-  var hintReference = '';
-  if (vault.searchHint) {
-    hintReference = ` See this server's instructions for what lives where.`;
-  }
-
   server.tool(
     `${vault.toolPrefix}_overview`,
-    `Sections and page counts of: ${vault.description}\nStart here, then ${vault.toolPrefix}_search, then ${vault.toolPrefix}_read. With "section": its subfolders and their page counts.`,
+    `Sections of ${vault.description}\nStart here. With section: its subfolders.`,
     {
-      section: z.string().optional().describe('Section name, exactly as listed without this parameter.'),
+      section: z.string().optional().describe('Section name as listed.'),
     },
     READONLY_TOOL,
     async function (params) {
@@ -128,57 +108,58 @@ function registerVaultTools(server, vault) {
 
   server.tool(
     `${vault.toolPrefix}_search`,
-    `Full-text search in: ${vault.description}\nReturns hits as { file, title, headings, locator, snippet, score }, best first. Pass "file" and "locator" verbatim to ${vault.toolPrefix}_read.${hintReference}`,
+    `Search ${vault.name}. Best hits first.`,
     {
       query: z.string().describe('Search terms.'),
       section: z.string().optional().describe('Limit to one section.'),
-      max_results: MAX_RESULTS_SCHEMA.describe(`Default ${DEFAULT_MAX_RESULTS}.`),
-      max_tokens: MAX_TOKENS_SCHEMA.describe('Hard response budget.'),
+      max_results: z.number().int().min(1).max(MAX_RESULTS).optional().describe(`Default ${DEFAULT_MAX_RESULTS}.`),
     },
     READONLY_TOOL,
     async function (params) {
-      return searchContent(vault.path, params);
+      var results = handleSearch(vault.path, params);
+      if (results.error) {
+        return errorContent(results.error);
+      }
+
+      if (results.length === 0) {
+        return textContent('Keine Treffer.');
+      }
+
+      var text = '';
+      for (var resultIndex = 0; resultIndex < results.length; resultIndex++) {
+        var hit = results[resultIndex];
+        var heading = hit.title;
+        if (hit.headings.length > 0) {
+          heading = hit.headings[0];
+        }
+        text += `${hit.file}\n  ${hit.locator} ${heading}: ${hit.snippet}\n`;
+      }
+      return textContent(text.trimEnd());
     }
   );
 
   server.tool(
     `${vault.toolPrefix}_read`,
-    `Read one page of: ${vault.description}\nUse "file" and "locator" from ${vault.toolPrefix}_search verbatim. "heading" remains a fallback; without either, long pages return intro plus a table of contents.`,
+    `Read a page of ${vault.name}. Without locator long pages return intro and section list.`,
     {
-      path: z.string().describe('Exact "file" value from a search/list result, without .md.'),
-      heading: z.string().optional().describe('Returns only that section. Preferred on API/properties pages.'),
-      locator: z.string().optional().describe('Exact section locator from search.'),
-      max_length: z.number().int().min(1).max(MAX_MCP_READ_LENGTH).optional().describe(`Characters. Default ${DEFAULT_READ_LENGTH}, capped at ${MAX_MCP_READ_LENGTH}.`),
-      max_tokens: MAX_TOKENS_SCHEMA.describe('Hard response budget.'),
+      path: z.string().describe('Path from search or list.'),
+      locator: z.string().optional().describe('Locator from search or the section list.'),
+      heading: z.string().optional().describe('Section heading, alternative to locator.'),
+      max_length: z.number().int().min(1).max(MAX_READ_LENGTH).optional().describe(`Characters, default ${DEFAULT_READ_LENGTH}.`),
     },
     READONLY_TOOL,
     async function (params) {
-      var doc = handleRead(vault.path, params, MAX_MCP_READ_LENGTH);
+      var doc = handleRead(vault.path, params);
       if (doc.error) {
         return errorContent(doc.error);
       }
 
-      var text = '';
-      if (doc.title) {
-        text += `# ${doc.title}\n\n`;
-      }
+      var text = doc.content;
       if (doc.source) {
-        text += `Source: ${doc.source}\n\n`;
+        text = `Source: ${doc.source}\n\n${text}`;
       }
-      text += doc.content;
-      // the other truncated modes already carry their follow-up hint in the text
       if (doc.truncated && doc.mode === 'heading') {
-        text += '\n\n[section truncated, raise max_length]';
-      }
-
-      if (params.max_tokens) {
-        var maxChars = params.max_tokens * CHARS_PER_TOKEN;
-        if (text.length > maxChars && doc.content.includes('heading="')) {
-          text = doc.content;
-        }
-        if (text.length > maxChars) {
-          text = text.slice(0, maxChars);
-        }
+        text += '\n\n[Abschnitt gekürzt, max_length erhöhen]';
       }
       return textContent(text);
     }
@@ -186,7 +167,7 @@ function registerVaultTools(server, vault) {
 
   server.tool(
     `${vault.toolPrefix}_list`,
-    `Page titles in a section or subfolder of: ${vault.description}\nSection and subfolder names come from ${vault.toolPrefix}_overview. Long listings are capped.`,
+    `Pages in a section or subfolder of ${vault.name}.`,
     {
       section: z.string().describe('Section name.'),
       subfolder: z.string().optional().describe('Subfolder within the section.'),
@@ -199,11 +180,14 @@ function registerVaultTools(server, vault) {
         return errorContent(listing.error);
       }
 
-      var text = JSON.stringify(listing.files);
-      if (listing.truncated) {
-        text += `\n${listing.note}`;
+      var text = '';
+      for (var fileIndex = 0; fileIndex < listing.files.length; fileIndex++) {
+        text += listing.files[fileIndex].path + '\n';
       }
-      return textContent(text);
+      if (listing.truncated) {
+        text += listing.note;
+      }
+      return textContent(text.trimEnd());
     }
   );
 }
@@ -214,13 +198,4 @@ function errorContent(text) {
 
 function textContent(text) {
   return { content: [{ type: 'text', text }] };
-}
-
-function searchContent(vaultPath, params) {
-  var results = handleSearch(vaultPath, params);
-  if (results.error) {
-    return errorContent(results.error);
-  }
-
-  return textContent(JSON.stringify(results));
 }

@@ -17,7 +17,6 @@ export function handleSearch(vaultPath, params) {
     return searchDocs(vaultPath, params.query, {
       section,
       maxResults: params.max_results,
-      maxTokens: params.max_tokens,
     });
   } catch (err) {
     console.error(`[search] index unavailable: ${err.message}`);
