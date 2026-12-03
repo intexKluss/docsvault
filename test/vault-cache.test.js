@@ -4,7 +4,6 @@ import { writeFileSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { handleSearch } from '../src/tools/search.js';
 import { buildSearchIndex } from '../src/tools/search-index.js';
-import { clearVaultCache } from '../src/tools/vault-cache.js';
 import { createTempVaultsRoot } from './helpers/temp-vault.js';
 
 var testVault = createTempVaultsRoot({
@@ -38,7 +37,6 @@ describe('vault cache', function () {
   });
 
   it('skips a page that vanished after indexing and logs it', function (testContext) {
-    clearVaultCache(BROKEN_VAULT_PATH);
     var first = handleSearch(BROKEN_VAULT_PATH, { query: 'MissingMarkdownNeedle' });
     assert.equal(first.length, 1);
 

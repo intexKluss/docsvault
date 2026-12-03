@@ -1,9 +1,7 @@
 import assert from 'node:assert/strict';
-import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { WebSocket } from 'ws';
 import { createServer } from '../src/server.js';
-import { clearVaultCache } from '../src/tools/vault-cache.js';
 import { fakeBridge } from './helpers/fake-bridge.js';
 import { startTestServer } from './helpers/test-server.js';
 import { waitForOpen, waitForType } from './helpers/websocket.js';
@@ -67,7 +65,6 @@ describe('Server', function () {
     await new Promise(function (resolve) {
       setImmediate(resolve);
     });
-    clearVaultCache(join(testServer.vaultsRoot, 'otris'));
 
     var logMock = testContext.mock.method(console, 'log', function () {});
     var started = await createServer({ port: 0, bridge: fakeBridge() });

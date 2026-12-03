@@ -56,13 +56,6 @@ export function warmSearchIndex(vaultPath) {
   }
 }
 
-export function clearVaultCache(vaultPath) {
-  if (vaultPath) {
-    cache.delete(vaultPath);
-  } else {
-    cache.clear();
-  }
-}
 
 function getEntry(vaultPath) {
   var entry = cache.get(vaultPath);
