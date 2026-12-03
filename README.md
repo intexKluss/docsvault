@@ -17,7 +17,7 @@ Web Chat UI und MCP Server für deine Markdown Dokumentation. Als AI Backend lä
 
 Gerankt wird primär nach der abgedeckten **IDF Masse** der Query, nicht nach der rohen BM25 Summe. Eine Seite die den seltenen Begriff trifft schlägt damit eine Seite die nur die häufigen Wörter der Query oft enthält. Umlaute werden symmetrisch gefaltet (`ue`/`ü`, `ae`/`ä`, `ss`/`ß`).
 
-Der Startup ist deterministisch: Die Vault Registry ist nach `toolPrefix` sortiert, danach werden die Indizes nacheinander und vollständig aufgebaut, bevor der HTTP Server bereit ist. Der stdio Transport verbindet sich dagegen sofort und baut den Index erst bei der ersten Suche, damit der Handshake nicht vom Indexaufbau abhängt. Ein gemessener Vault mit etwa 1800 Seiten braucht für den Aufbau ungefähr 2 bis 8 Sekunden und 100 MB Heap. Externe Suchbinaries braucht der Server nicht mehr.
+Der Startup ist deterministisch: Die Vault Registry ist nach `toolPrefix` sortiert, danach werden die Indizes nacheinander und vollständig aufgebaut, bevor der HTTP Server bereit ist. Ein gemessener Vault mit etwa 1800 Seiten braucht für den Aufbau ungefähr 2 bis 8 Sekunden und 100 MB Heap. Externe Suchbinaries braucht der Server nicht mehr.
 
 ### Antwortgröße im Griff behalten
 

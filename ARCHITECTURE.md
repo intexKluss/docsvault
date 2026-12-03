@@ -12,7 +12,6 @@ src/
   codex-usage.js         KI-Kontingent aus den Codex Rollouts lesen
   api-routes.js          REST API für externe MCP-Clients
   mcp-handler.js         MCP SSE + Streamable HTTP Endpoints (createMcpServer, version 0.2.0)
-  mcp-stdio.js           MCP stdio-Transport (lokaler Start ohne HTTP-Server, z.B. für CLI-Clients)
   vault-registry.js      Vault-Discovery, _meta.json, toolPrefix, describeVaults(), walkMarkdownTree()
   change-tracker.js      Änderungshistorie der Vaults (Snapshot, Diffs, History in DATA_DIR)
   line-diff.js           Zeilen-Diff und Hunks für die Änderungsansicht
@@ -32,7 +31,7 @@ public/
   help/                  Installationshilfe
 ```
 
-Transporte für die MCP Tools: SSE (`/sse` + `/messages`), Streamable HTTP (`/mcp`) und stdio (`src/mcp-stdio.js`, für lokal gestartete MCP Clients ohne laufenden HTTP Server).
+Transporte für die MCP Tools: SSE (`/sse` + `/messages`) und Streamable HTTP (`/mcp`).
 
 ## Architektur Überblick
 
@@ -106,9 +105,8 @@ Kein Reconnect, kein Session Persist. Jeder Page Load ist eine frische Session.
 
 Die Tools liegen in `src/tools/` und sind über diese Schnittstellen erreichbar:
 1. **MCP Streamable HTTP** (`/mcp`): Hauptweg für externe MCP Clients (Codex CLI, Claude Code) und für den Web Chat.
-2. **MCP stdio** (`src/mcp-stdio.js`): Für lokal gestartete MCP Clients ohne laufenden HTTP Server.
-3. **MCP SSE** (`/sse` + `/messages`): Legacy Transport für Clients ohne Streamable HTTP (Gemini CLI, ältere Clients).
-4. **REST API** (`/api/*`): Für simple HTTP Clients.
+2. **MCP SSE** (`/sse` + `/messages`): Legacy Transport für Clients ohne Streamable HTTP (Gemini CLI, ältere Clients).
+3. **REST API** (`/api/*`): Für simple HTTP Clients.
 
 ### MCP im Web Chat
 
@@ -143,7 +141,7 @@ Gerankt wird in zwei Stufen:
 1. **Abschnitt**: BM25 Score, gewichtet mit der IDF Masse die dieser Abschnitt selbst abdeckt, plus Boost wenn die Überschrift komplett aus Query Tokens besteht (`## hasInvoicePlugin`).
 2. **Datei**: bester Abschnitt mal der quadrierten IDF Abdeckung der ganzen Datei. Damit schlägt eine Datei die den seltenen Token trifft eine Datei die nur häufige Tokens oft trifft.
 
-Die Registry sortiert Vaults nach `toolPrefix`. Der HTTP Startup baut deren Indizes anschließend nacheinander mit `warmSearchIndex()` auf, bevor die Bridge verbunden wird. Damit hängt die erste Suche im Web Chat nicht von einem Lazy Aufbau ab. Der stdio Startup verbindet sich sofort und überlässt den Aufbau der ersten Suche, damit der Handshake nicht vom Indexaufbau abhängt. Als Seite zählt überall dasselbe: Dateien mit kleiner Endung `.md`, ohne übersprungene Ordner (`isSkippedDir`) und ohne Symlinks. Registry, Suchindex, Titel Cache, Änderungskennung, `list`, `overview`, `status` und Change Tracker nutzen dafür denselben `walkMarkdownTree` aus `vault-registry.js`. Unlesbare Unterordner überspringt er mit einer einmaligen Warnung im Log, nur ein unlesbarer Startordner ist ein Fehler. Sections und Subfolder von `search`, `list` und `overview` sowie die `technicalSection` prüft `isVaultFolder` nach denselben Regeln, mit exakter Groß- und Kleinschreibung. `read` öffnet einen genau angegebenen Pfad direkt und lehnt dabei Pfade durch übersprungene Ordner ab. Symlinks im Pfad und die Schreibweise der Endung prüft `read` nicht, dafür bräuchte jeder Lesezugriff den Index. Der Cache invalidiert über mtime und Größe von `_manifest.json`. Ohne Manifest verwendet er eine rekursive Änderungskennung aus Pfad, mtime und Größe aller Markdown Dateien. Diese teure Prüfung läuft höchstens einmal pro Sekunde; Änderungen in manifestlosen Vaults werden daher mit maximal einer Sekunde Verzögerung erkannt. Ein gemessener Vault mit etwa 1800 Seiten benötigt ungefähr 2 bis 8 Sekunden und 100 MB Heap.
+Die Registry sortiert Vaults nach `toolPrefix`. Der HTTP Startup baut deren Indizes anschließend nacheinander mit `warmSearchIndex()` auf, bevor die Bridge verbunden wird. Damit hängt die erste Suche im Web Chat nicht von einem Lazy Aufbau ab. Als Seite zählt überall dasselbe: Dateien mit kleiner Endung `.md`, ohne übersprungene Ordner (`isSkippedDir`) und ohne Symlinks. Registry, Suchindex, Titel Cache, Änderungskennung, `list`, `overview`, `status` und Change Tracker nutzen dafür denselben `walkMarkdownTree` aus `vault-registry.js`. Unlesbare Unterordner überspringt er mit einer einmaligen Warnung im Log, nur ein unlesbarer Startordner ist ein Fehler. Sections und Subfolder von `search`, `list` und `overview` sowie die `technicalSection` prüft `isVaultFolder` nach denselben Regeln, mit exakter Groß- und Kleinschreibung. `read` öffnet einen genau angegebenen Pfad direkt und lehnt dabei Pfade durch übersprungene Ordner ab. Symlinks im Pfad und die Schreibweise der Endung prüft `read` nicht, dafür bräuchte jeder Lesezugriff den Index. Der Cache invalidiert über mtime und Größe von `_manifest.json`. Ohne Manifest verwendet er eine rekursive Änderungskennung aus Pfad, mtime und Größe aller Markdown Dateien. Diese teure Prüfung läuft höchstens einmal pro Sekunde; Änderungen in manifestlosen Vaults werden daher mit maximal einer Sekunde Verzögerung erkannt. Ein gemessener Vault mit etwa 1800 Seiten benötigt ungefähr 2 bis 8 Sekunden und 100 MB Heap.
 
 ### Antwortbudgets und REST Kompatibilität
 
@@ -165,7 +163,7 @@ Codex Bridge: nutzt MCP über die Codex CLI Config.
 | Variable | Default | Beschreibung |
 |---|---|---|
 | `PORT` | `3000` | Server Port |
-| `VAULTS_ROOT` | `./vaults` | Wurzel Verzeichnis der Vaults (Volume Mount). Docker Image setzt `/app/vaults`. (`VAULT_PATH` ist deprecated) |
+| `VAULTS_ROOT` | `./vaults` | Wurzel Verzeichnis der Vaults (Volume Mount). Docker Image setzt `/app/vaults`. |
 | `MAX_SESSIONS` | `50` | Max gleichzeitige Sessions |
 | `RATE_LIMIT_PER_MIN` | `10` | Max WebSocket Messages pro Minute/IP |
 | `MAX_MESSAGE_LENGTH` | `2000` | Max Zeichen pro Nachricht |

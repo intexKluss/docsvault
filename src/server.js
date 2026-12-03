@@ -38,9 +38,6 @@ var MAX_CLIENT_LOG_MESSAGE_LENGTH = 500;
 export async function createServer(options = {}) {
   installLogCapture();
   var vaultsRoot = process.env.VAULTS_ROOT || join(PROJECT_ROOT, 'vaults');
-  if (process.env.VAULT_PATH && !process.env.VAULTS_ROOT) {
-    console.warn('[server] VAULT_PATH is deprecated, use VAULTS_ROOT (pointing to the parent dir containing vault folders).');
-  }
 
   var config = {
     port: options.port ?? readIntEnv('PORT', 3000),

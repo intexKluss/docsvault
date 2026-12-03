@@ -1,5 +1,6 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { SSEServerTransport } from '@modelcontextprotocol/sdk/server/sse.js';
+import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { z } from 'zod';
 import { readIntEnv } from './env.js';
 import { handleListPaged, DEFAULT_LIST_LIMIT, MAX_LIST_LIMIT } from './tools/list.js';
@@ -86,8 +87,6 @@ export async function handleSsePost(req, res) {
 }
 
 export async function handleStreamablePost(req, res, vaultRegistry) {
-  // loaded on demand so the stdio server does not pull in the http transport
-  var { StreamableHTTPServerTransport } = await import('@modelcontextprotocol/sdk/server/streamableHttp.js');
   var transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
   var server = createMcpServer(vaultRegistry);
   await server.connect(transport);
