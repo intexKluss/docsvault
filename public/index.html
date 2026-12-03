@@ -8,11 +8,10 @@
   <link rel="stylesheet" href="style.css">
   <link id="hljs-theme" rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
   <script>
-    (function() {
-      var t = localStorage.getItem('theme') || 'dark';
-      document.documentElement.setAttribute('data-theme', t);
-      if (t === 'light') document.getElementById('hljs-theme').href = 'https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css';
-    })();
+    document.documentElement.setAttribute('data-theme', localStorage.getItem('theme') || 'dark');
+    if (document.documentElement.getAttribute('data-theme') === 'light') {
+      document.getElementById('hljs-theme').href = 'https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css';
+    }
   </script>
 </head>
 <body class="landing">
@@ -29,7 +28,7 @@
         <img src="logo.png" alt="intex" class="logo-img">
       </div>
       <h1>Stelle eine Frage zur Dokumentation</h1>
-      <p class="subtitle">Durchsuche API-Referenzen, Handbücher, HowTos und interne Regeln</p>
+      <p class="subtitle">Durchsuche API Referenzen, Handbücher, HowTos und interne Regeln</p>
       <a href="/help/" class="help-link">Wie installiere ich es?</a>
       <a href="/changes.html" class="help-link">Was hat sich an der Doku geändert?</a>
     </div>
@@ -88,11 +87,10 @@
 
     <div id="messages"></div>
 
-    <!-- bug report overlay -->
     <div id="report-overlay" class="overlay hidden">
       <div class="overlay-box">
         <h3>Bug melden</h3>
-        <p class="overlay-desc">Beschreibe was passiert ist. Der Chat-Verlauf und die Logs (Browser + Server) werden automatisch mitgeschickt.</p>
+        <p class="overlay-desc">Beschreibe was passiert ist. Der Chatverlauf und die Logs (Browser + Server) werden automatisch mitgeschickt.</p>
         <textarea id="report-text" placeholder="Was ist passiert?" rows="4"></textarea>
         <p id="report-error" class="overlay-error hidden"></p>
         <div class="overlay-actions">
