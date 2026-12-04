@@ -122,6 +122,29 @@ test('keeps loopback calls of codex away from an http proxy', async function (te
   await session.destroy();
 });
 
+test('names the usage limit and its reset time when the warm up fails on it', async function (testContext) {
+  testContext.mock.method(console, 'log', function () {});
+  testContext.mock.method(console, 'error', function () {});
+  testContext.mock.method(Codex.prototype, 'startThread', function () {
+    return {
+      async run() {
+        throw new Error("You've hit your usage limit. Upgrade to Pro or try again at 2:21 PM.");
+      },
+    };
+  });
+  var session = await new CodexBridge([], 3000).createSession();
+
+  await assert.rejects(session.warmUp(), function (error) {
+    assert.deepEqual(error.chatEvent, {
+      type: 'error',
+      kind: 'limit',
+      message: 'Das KI Kontingent ist aufgebraucht (Codex Usage Limit). Neue Anfragen erst wieder ab 2:21 PM.',
+    });
+    return true;
+  });
+  await session.destroy();
+});
+
 test('does not report a counted reconnect attempt as an error', async function (testContext) {
   var result = await sendWithEvents(testContext, [
     { type: 'error', message: 'Reconnecting... 1/2 (stream disconnected)' },

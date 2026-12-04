@@ -315,6 +315,11 @@ function warmUpSession(ws, manager, toolPrefix) {
       userMessage = 'Der KI Chat erreicht die Dokumentation gerade nicht. Bitte informiere einen Administrator.';
     }
     console.error(`[server] warm-up failed for ${ws.clientId}: ${errorText}`);
+    if (err && err.chatEvent) {
+      sendJson(ws, err.chatEvent);
+      return;
+    }
+
     sendJson(ws, { type: 'error', message: userMessage });
   }).finally(function () {
     if (ws.warmUp && ws.warmUp.promise === warmUpPromise) {

@@ -120,6 +120,10 @@ export class CodexBridge {
           }
 
           console.error(`[codex-sdk] ${id} warm-up error: ${err.message}`);
+          var limitEvent = buildErrorEvent(err.message, '');
+          if (limitEvent.kind) {
+            err.chatEvent = limitEvent;
+          }
           throw err;
         } finally {
           activeAbort = null;
