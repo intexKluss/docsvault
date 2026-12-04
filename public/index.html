@@ -26,8 +26,9 @@
     <section id="file-panel" class="file-panel hidden">
       <button id="file-panel-toggle" class="file-panel-header" aria-expanded="false">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
-        <span>Dateien</span>
+        <span class="file-panel-title">Dateien</span>
         <span id="file-panel-count" class="file-panel-count"></span>
+        <svg class="file-panel-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
       </button>
       <div id="file-panel-body" class="file-panel-body hidden">
         <ul id="file-list" class="file-list"></ul>
@@ -65,7 +66,7 @@
         <div id="landing-chips" class="attachment-chips"></div>
         <textarea id="landing-input" placeholder="Wo stehst du auf dem Schlauch?" rows="1" maxlength="20000" disabled></textarea>
         <div class="input-controls">
-          <button id="landing-attach" class="attach-btn" title="Datei anhängen">
+          <button id="landing-attach" class="attach-btn" title="Dateien anhängen (max. 10 MB pro Datei)">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
           </button>
           <button id="landing-speed" class="speed-toggle" data-mode="fast" title="Schnell">
@@ -136,7 +137,7 @@
         <div id="chat-chips" class="attachment-chips"></div>
         <textarea id="chat-input" placeholder="Wo stehst du auf dem Schlauch?" rows="1" maxlength="20000"></textarea>
         <div class="input-controls">
-          <button id="chat-attach" class="attach-btn" title="Datei anhängen">
+          <button id="chat-attach" class="attach-btn" title="Dateien anhängen (max. 10 MB pro Datei)">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
           </button>
           <button id="chat-speed" class="speed-toggle" data-mode="fast" title="Schnell">
