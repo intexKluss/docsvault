@@ -11,13 +11,9 @@ vaults
 .env.*
 .auth-profile
 
-# scratch- und repro-dateien
+# scratch und repro Dateien
 __repro.mjs
 *.repro.*
 *.log
 README.md
-ARCHITECTURE.md
 CLAUDE.md
-INSTALL-SERVER.md
-INSTALL-DEVELOPER.md
-UPDATE-VAULT.md

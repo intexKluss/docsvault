@@ -6,13 +6,8 @@
   <title>docsvault</title>
   <link rel="icon" type="image/png" href="logo.png">
   <link rel="stylesheet" href="style.css">
-  <link id="hljs-theme" rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
   <script>
-    (function() {
-      var t = localStorage.getItem('theme') || 'dark';
-      document.documentElement.setAttribute('data-theme', t);
-      if (t === 'light') document.getElementById('hljs-theme').href = 'https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css';
-    })();
+    document.documentElement.setAttribute('data-theme', localStorage.getItem('theme') || 'dark');
   </script>
 </head>
 <body class="landing">
@@ -29,19 +24,15 @@
         <img src="logo.png" alt="intex" class="logo-img">
       </div>
       <h1>Stelle eine Frage zur Dokumentation</h1>
-      <p class="subtitle">Durchsuche API-Referenzen, Handbücher, HowTos und interne Regeln</p>
+      <p class="subtitle">Durchsuche API Referenzen, Handbücher, HowTos und interne Regeln</p>
       <a href="/help/" class="help-link">Wie installiere ich es?</a>
       <a href="/changes.html" class="help-link">Was hat sich an der Doku geändert?</a>
     </div>
-    <div class="session-status" id="session-status">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+    <div class="session-status loading" id="session-status">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10" stroke-dasharray="20 44"/></svg>
       <span>Wird alles vorbereitet...</span>
     </div>
     <div class="input-area landing-input">
-      <div class="burn-rate hidden" data-burn title="">
-        <div class="burn-rate-track"><div class="burn-rate-fill"></div></div>
-        <span class="burn-rate-label"></span>
-      </div>
       <div class="input-box">
         <textarea id="landing-input" placeholder="Wo stehst du auf dem Schlauch?" rows="1" maxlength="2000" disabled></textarea>
         <div class="input-controls">
@@ -68,6 +59,10 @@
         </span>
       </div>
       <div class="header-right">
+        <div id="burn-rate" class="burn-rate hidden">
+          <div class="burn-rate-track"><div class="burn-rate-fill"></div></div>
+          <span class="burn-rate-label"></span>
+        </div>
         <button id="btn-theme" class="header-btn" title="Theme wechseln">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
         </button>
@@ -88,11 +83,10 @@
 
     <div id="messages"></div>
 
-    <!-- bug report overlay -->
     <div id="report-overlay" class="overlay hidden">
       <div class="overlay-box">
         <h3>Bug melden</h3>
-        <p class="overlay-desc">Beschreibe was passiert ist. Der Chat-Verlauf und die Logs (Browser + Server) werden automatisch mitgeschickt.</p>
+        <p class="overlay-desc">Beschreibe was passiert ist. Der Chatverlauf und die Logs (Browser + Server) werden automatisch mitgeschickt.</p>
         <textarea id="report-text" placeholder="Was ist passiert?" rows="4"></textarea>
         <p id="report-error" class="overlay-error hidden"></p>
         <div class="overlay-actions">
@@ -103,10 +97,6 @@
     </div>
 
     <div class="input-area chat-input">
-      <div class="burn-rate hidden" data-burn title="">
-        <div class="burn-rate-track"><div class="burn-rate-fill"></div></div>
-        <span class="burn-rate-label"></span>
-      </div>
       <div class="input-box">
         <textarea id="chat-input" placeholder="Wo stehst du auf dem Schlauch?" rows="1" maxlength="2000"></textarea>
         <div class="input-controls">
@@ -122,9 +112,9 @@
     </div>
   </div>
 
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js" integrity="sha512-xeUh+KxNyTufZOje++oQHstlMQ8/rpyzPuM+gjMFYK3z5ILJGE7l2NvYL+XfliKURMpBIKKp1XoPN/qswlSMFA==" crossorigin="anonymous"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js" integrity="sha512-D9gUyxqja7hBtkWpPWGt9wfbfaMGVt9gnyCvYa+jojwwPHLCzUm5i8rpk7vD7wNee9bA35eYIjobYPaQuKS1MQ==" crossorigin="anonymous"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js" integrity="sha512-jB0TkTBeQC9ZSkBqDhdmfTv1qdfbWpGE72yJ/01Srq6hEzZIz2xkz1e57p9ai7IeHMwEG7HpzG6NdptChif5Pg==" crossorigin="anonymous"></script>
-  <script type="module" src="app.js"></script>
+  <script src="vendor/marked.min.js"></script>
+  <script src="vendor/highlight.min.js"></script>
+  <script src="vendor/purify.min.js"></script>
+  <script type="module" src="chat/app.js"></script>
 </body>
 </html>
