@@ -5,11 +5,15 @@ import express from 'express';
 import { WebSocketServer } from 'ws';
 import { requireToken, wsAuthOk } from './http/auth.js';
 import { createApiRouter } from './http/apiRoutes.js';
+import { createWorkspaceRouter } from './http/workspaceRoutes.js';
 import { trackVaultChanges } from './vault/changeTracker.js';
+import { ChatService } from './chat/chatService.js';
 import { handleChatSocket } from './chat/chatSocket.js';
+import { ChatStore } from './chat/chatStore.js';
+import { CodexBridge } from './chat/codexBridge.js';
 import { readIntEnv } from './http/env.js';
 import { installLogCapture } from './chat/logBuffer.js';
-import { handleSseGet, handleSsePost, handleStreamablePost } from './mcp/mcpHandler.js';
+import { handleChatMcpPost, handleSseGet, handleSsePost, handleStreamablePost } from './mcp/mcpHandler.js';
 import { RateLimiter } from './chat/rateLimiter.js';
 import { loadPdfTexts } from './vault/pdfText.js';
 import { warmSearchIndex } from './vault/vaultCache.js';
@@ -58,6 +62,7 @@ export async function createServer(options = {}) {
     maxMessageLength: readIntEnv('MAX_MESSAGE_LENGTH', 20000),
   };
   var dataDir = options.dataDir ?? process.env.DATA_DIR;
+  var chatDataDir = dataDir || join(PROJECT_ROOT, 'data');
 
   var vaultRegistry = loadVaultRegistry(vaultsRoot);
   if (vaultRegistry.length === 0) {
@@ -88,7 +93,11 @@ export async function createServer(options = {}) {
     recordChanges(vault, dataDir);
   }
 
+  var chatStore = new ChatStore(chatDataDir);
+  chatStore.loadIndex();
+  var bridge = options.bridge ?? new CodexBridge(vaultRegistry);
   var rateLimiter = new RateLimiter(config);
+  var chatService = new ChatService({ bridge, chatStore, vaultRegistry, maxActiveTurns: config.maxSessions });
 
   var app = express();
   var trustProxy = process.env.TRUST_PROXY;
@@ -113,6 +122,7 @@ export async function createServer(options = {}) {
   });
 
   app.use(createApiRouter(vaultRegistry, dataDir));
+  app.use(createWorkspaceRouter(chatStore, chatService));
   app.get('/sse', catchRouteErrors('/sse', function (req, res) {
     return handleSseGet(req, res, vaultRegistry);
   }));
@@ -124,6 +134,15 @@ export async function createServer(options = {}) {
     res.writeHead(405).end();
   });
   app.delete('/mcp', function (req, res) {
+    res.writeHead(405).end();
+  });
+  app.post('/mcp/chat/:mcpToken', catchRouteErrors('/mcp/chat', function (req, res) {
+    return handleChatMcpPost(req, res, vaultRegistry, chatStore, chatService);
+  }));
+  app.get('/mcp/chat/:mcpToken', function (req, res) {
+    res.writeHead(405).end();
+  });
+  app.delete('/mcp/chat/:mcpToken', function (req, res) {
     res.writeHead(405).end();
   });
   app.use(express.static(join(PROJECT_ROOT, 'public')));
@@ -152,6 +171,8 @@ export async function createServer(options = {}) {
   server.on('close', function () {
     clearInterval(heartbeatInterval);
     wss.close();
+    chatService.shutdown();
+    bridge.stop();
   });
 
   wss.on('connection', function (ws, req) {
@@ -160,12 +181,17 @@ export async function createServer(options = {}) {
       ws.isAlive = true;
     });
 
-    handleChatSocket(ws, req, { rateLimiter, vaultRegistry, config });
+    handleChatSocket(ws, req, { chatService, rateLimiter, vaultRegistry, config });
   });
 
   return new Promise(function (resolve) {
     server.listen(config.port, function () {
-      resolve({ server, port: server.address().port });
+      var port = server.address().port;
+      bridge.start(port).catch(function (err) {
+        console.error(`[server] codex start failed: ${err.message}`);
+      });
+      chatService.start();
+      resolve({ server, port });
     });
   });
 }
