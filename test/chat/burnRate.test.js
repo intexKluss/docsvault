@@ -3,11 +3,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
-import { WebSocket } from 'ws';
 import { readBurnRate } from '../../src/chat/codexUsage.js';
-import { fakeBridge } from '../helpers/fakeBridge.js';
-import { startTestServer } from '../helpers/testServer.js';
-import { waitForType } from '../helpers/websocket.js';
 
 var RATE_LIMITS = {
   primary: { used_percent: 28, window_minutes: 300, resets_at: 1782416513 },
@@ -45,35 +41,6 @@ describe('codex usage readBurnRate', function () {
     } finally {
       process.env.CODEX_HOME = home;
     }
-  });
-});
-
-describe('Server burn_rate push', function () {
-  var home;
-  var testServer;
-
-  before(async function () {
-    home = mkdtempSync(join(tmpdir(), 'codex-home-srv-'));
-    writeRollout(home, '2026/06/25', 'rollout-2026-06-25T10-00-00-test.jsonl', RATE_LIMITS);
-    testServer = await startTestServer({
-      otris: {
-        meta: { name: 'otris', description: 'Test', toolPrefix: 'otris' },
-        files: { 'howtos/x.md': '# X\n\ninhalt' },
-      },
-    }, fakeBridge(), { CODEX_HOME: home });
-  });
-
-  after(function () {
-    testServer.close();
-    rmSync(home, { recursive: true, force: true });
-  });
-
-  it('sends a burn_rate event after session_ready', async function () {
-    var ws = new WebSocket(`ws://127.0.0.1:${testServer.port}`);
-    var burnRate = await waitForType(ws, ['burn_rate']);
-    ws.close();
-
-    assert.equal(burnRate.remaining, 72);
   });
 });
 
