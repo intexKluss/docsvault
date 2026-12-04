@@ -86,6 +86,7 @@ docker inspect --format='{{.State.Health.Status}}' docsvault
 | `TYPINGS_DIR` | kein, im Image `/app/typings` | Ordner mit den DOCUMENTS Typings (`*.d.ts`) für `docsvault_check`. Ohne Typings meldet das Tool, dass keine eingebunden sind |
 | `REPORTS_PATH` | `reports.json` im Repo, im Image `/app/reports.json` | Datei für die Bug Reports |
 | `API_TOKEN` | kein | Schaltet die Token Auth ein, siehe [Sicherheit und Auth](#sicherheit-und-auth) |
+| `CODEX_HOME` | `~/.codex` | Ordner mit Login und Konfiguration von Codex. Lokal einen eigenen Ordner nehmen, der muss existieren. Im Container ist es das Volume `/home/node/.codex` |
 | `CODEX_MODEL` | `gpt-6.2-sol` | Modell für den Chat. Kennt der Account den Namen nicht, scheitern die Antworten und der Grund steht im Log |
 | `CODEX_AUTO_COMPACT_TOKENS` | `400000` | Ab so vielen Tokens im Kontext fasst Codex einen Chat automatisch zusammen |
 | `CODEX_PATH` | kein | Eigene Codex CLI statt der aus `@openai/codex` |
