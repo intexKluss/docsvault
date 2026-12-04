@@ -1,5 +1,6 @@
 var WEEK_DAYS = 7;
 var MAX_TITLE_LENGTH = 80;
+var PREFERRED_VAULT = 'otris';
 
 var SVG_SPINNER = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10" stroke-dasharray="20 44"/></svg>';
 var SVG_PENCIL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>';
@@ -63,6 +64,20 @@ export function chatGroupLabel(lastActiveAt, now) {
   }
 
   return 'Älter';
+}
+
+export function defaultVault(vaults, storedVault) {
+  var fallbackVault = vaults[0].toolPrefix;
+  for (var vaultIndex = 0; vaultIndex < vaults.length; vaultIndex++) {
+    var toolPrefix = vaults[vaultIndex].toolPrefix;
+    if (toolPrefix === storedVault) {
+      return toolPrefix;
+    }
+    if (toolPrefix === PREFERRED_VAULT) {
+      fallbackVault = toolPrefix;
+    }
+  }
+  return fallbackVault;
 }
 
 function handleChatListClick(event, handlers) {
