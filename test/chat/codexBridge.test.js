@@ -110,13 +110,15 @@ test('keeps loopback calls of codex away from an http proxy', async function (te
     return {};
   });
   restoreEnvAfter(testContext, 'NO_PROXY');
+  restoreEnvAfter(testContext, 'DOCSVAULT_ENV_MARKER');
 
   process.env.NO_PROXY = 'intern.example';
+  process.env.DOCSVAULT_ENV_MARKER = 'inherited';
   var session = await new CodexBridge([], 3000).createSession();
 
   assert.equal(envs[0].NO_PROXY, 'intern.example,127.0.0.1,localhost');
   assert.equal(envs[0].no_proxy, 'intern.example,127.0.0.1,localhost');
-  assert.equal(envs[0].PATH, process.env.PATH);
+  assert.equal(envs[0].DOCSVAULT_ENV_MARKER, 'inherited');
   await session.destroy();
 });
 
