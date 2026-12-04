@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 
 var STOP_TIMEOUT_MS = 5000;
+var ANSI_CODES = /\x1b\[[0-9;]*m/g;
 var NOT_SUPPORTED = { code: -32601, message: 'not supported by docsvault' };
 
 export class AppServer {
@@ -33,7 +34,7 @@ export class AppServer {
       appServer.#handleLine(line);
     });
     createInterface({ input: child.stderr, crlfDelay: Infinity }).on('line', function (line) {
-      console.warn(`[codex] ${line}`);
+      console.warn(`[codex] ${line.replace(ANSI_CODES, '')}`);
     });
     child.stdin.on('error', function (err) {
       console.warn(`[codex] stdin: ${err.message}`);

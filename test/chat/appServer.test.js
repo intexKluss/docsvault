@@ -158,13 +158,13 @@ describe('AppServer', function () {
     assert.match(warnings[0], /^\[codex\] handling bad failed: Error: listener broke/);
   });
 
-  it('logs stderr line by line', async function () {
+  it('logs stderr line by line without terminal colors', async function () {
     appServer.start();
 
-    fake.writeStderr('erste Zeile\nzweite Zeile\n');
+    fake.writeStderr('erste Zeile\n\x1b[2m2026-12-04T14:15:13Z\x1b[0m \x1b[31mERROR\x1b[0m zweite Zeile\n');
     await settle();
 
-    assert.deepEqual(warnings, ['[codex] erste Zeile', '[codex] zweite Zeile']);
+    assert.deepEqual(warnings, ['[codex] erste Zeile', '[codex] 2026-12-04T14:15:13Z ERROR zweite Zeile']);
   });
 
   it('rejects pending requests and reports the exit once', async function () {
