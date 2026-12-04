@@ -24,6 +24,8 @@ git clone https://github.com/<org>/<repo>.git /srv/docsvault/vaults/docs
 
 `git clone` legt fehlende Ordner selbst an. Gehört `/srv` root, nimm `sudo` oder einen Ordner in deinem Home. Unter Windows geht zum Beispiel `C:\docsvault\vaults`. Wie ein Vault aufgebaut ist und wie du weitere anlegst, steht in [updateVault.md](updateVault.md).
 
+Für `docsvault_check` legst du die DOCUMENTS Typings, also die `*.d.ts` Dateien, in einen eigenen Ordner, zum Beispiel `/srv/docsvault/typings`. Fehlen sie, läuft alles andere weiter, nur meldet `docsvault_check`, dass keine Typings eingebunden sind.
+
 ### 3. Container starten
 
 ```bash
@@ -32,6 +34,7 @@ docker run -d \
   --restart unless-stopped \
   -p 3000:3000 \
   -v /srv/docsvault/vaults:/app/vaults:ro \
+  -v /srv/docsvault/typings:/app/typings:ro \
   -v docsvault-codex:/home/node/.codex \
   -v docsvaultData:/app/data \
   docsvault
@@ -40,13 +43,14 @@ docker run -d \
 Unter Windows in der PowerShell, Pfade mit Forward Slashes:
 
 ```powershell
-docker run -d --name docsvault --restart unless-stopped -p 3000:3000 -v "C:/docsvault/vaults:/app/vaults:ro" -v docsvault-codex:/home/node/.codex -v docsvaultData:/app/data docsvault
+docker run -d --name docsvault --restart unless-stopped -p 3000:3000 -v "C:/docsvault/vaults:/app/vaults:ro" -v "C:/docsvault/typings:/app/typings:ro" -v docsvault-codex:/home/node/.codex -v docsvaultData:/app/data docsvault
 ```
 
-Ein `-v` hat die Form `Quelle:Containerpfad:Optionen`, die Quelle ist ein Host Pfad oder ein Named Volume. Anpassen musst du nur den Host Pfad der Vaults, also den Ordner aus Schritt 2:
+Ein `-v` hat die Form `Quelle:Containerpfad:Optionen`, die Quelle ist ein Host Pfad oder ein Named Volume. Anpassen musst du nur die Host Pfade der Vaults und der Typings, also die Ordner aus Schritt 2:
 - `/app/vaults`: deine Vaults. `:ro` hängt sie read only ein, der Container schreibt dort nie.
-- `docsvault-codex`: Named Volume für den Codex Login, übersteht Neustart und Neubau.
-- `docsvaultData`: PDF Textcache und Änderungsverlauf. Ohne das Volume liest der erste Start nach jedem Neubau alle PDFs neu, und der Verlauf fängt von vorn an.
+- `/app/typings`: die DOCUMENTS Typings für `docsvault_check`, ebenfalls read only.
+- `docsvault-codex`: Named Volume für den Codex Login und die Gesprächsverläufe von Codex, übersteht Neustart und Neubau. Ohne das Volume verliert jeder Chat nach einem Neubau seinen Gesprächskontext.
+- `docsvaultData`: Chats mit Verlauf und Arbeitsordnern, PDF Textcache und Änderungsverlauf. Ohne das Volume sind nach jedem Neubau alle Chats weg, der erste Start liest alle PDFs neu, und der Änderungsverlauf fängt von vorn an.
 
 Bug Reports landen in `/app/reports.json` im Container und sind nach `docker rm` weg. Willst du sie behalten, ergänze `-e REPORTS_PATH=/app/data/reports.json`, dann liegen sie im Datenvolume.
 
@@ -78,17 +82,18 @@ docker inspect --format='{{.State.Health.Status}}' docsvault
 |----------|---------|---------|
 | `PORT` | `3000` | Port des Servers |
 | `VAULTS_ROOT` | `vaults/` im Repo, im Image `/app/vaults` | Ordner mit den Vaults |
-| `DATA_DIR` | kein, im Image `/app/data` | PDF Textcache und Änderungsverlauf. Ohne Wert gibt es beides nicht |
+| `DATA_DIR` | kein, im Image `/app/data` | Chats mit Verlauf und Arbeitsordnern, PDF Textcache und Änderungsverlauf. Ohne Wert liegen die Chats in `data/` im Repo, Textcache und Änderungsverlauf gibt es dann nicht |
+| `TYPINGS_DIR` | kein, im Image `/app/typings` | Ordner mit den DOCUMENTS Typings (`*.d.ts`) für `docsvault_check`. Ohne Typings meldet das Tool, dass keine eingebunden sind |
 | `REPORTS_PATH` | `reports.json` im Repo, im Image `/app/reports.json` | Datei für die Bug Reports |
 | `API_TOKEN` | kein | Schaltet die Token Auth ein, siehe [Sicherheit und Auth](#sicherheit-und-auth) |
-| `CODEX_MODEL` | `gpt-5.6-luna` | Modell für den Chat. Kennt der Account den Namen nicht, scheitert der Warm up und der Grund steht im Log |
-| `CODEX_REASONING_EFFORT` | `low` | Reasoning Stufe für den Chat |
-| `CODEX_PATH` | kein | Eigene Codex CLI statt der aus dem SDK |
-| `CODEX_DEBUG` | kein | `1` oder `true` loggt jedes Codex Event |
-| `MAX_SESSIONS` | `50` | Gleichzeitige Chat Sessions |
+| `CODEX_MODEL` | `gpt-6.2-sol` | Modell für den Chat. Kennt der Account den Namen nicht, scheitern die Antworten und der Grund steht im Log |
+| `CODEX_AUTO_COMPACT_TOKENS` | `400000` | Ab so vielen Tokens im Kontext fasst Codex einen Chat automatisch zusammen |
+| `CODEX_PATH` | kein | Eigene Codex CLI statt der aus `@openai/codex` |
+| `CODEX_DEBUG` | kein | `1` oder `true` loggt auch die Nachrichten des `codex app-server`, die der Server sonst ignoriert |
+| `MAX_SESSIONS` | `50` | Gleichzeitig laufende Antworten über alle Chats |
 | `MAX_SSE_SESSIONS` | `100` | Gleichzeitige MCP Verbindungen über SSE |
-| `MAX_MESSAGE_LENGTH` | `2000` | Zeichen pro Chat Nachricht. Der Web Chat selbst prüft fest auf 2000 |
-| `RATE_LIMIT_PER_MIN` | `10` | WebSocket Nachrichten pro Minute und IP |
+| `MAX_MESSAGE_LENGTH` | `20000` | Zeichen pro Chat Nachricht. Der Web Chat selbst prüft fest auf 20000 |
+| `RATE_LIMIT_PER_MIN` | `10` | Nachrichten, neue, umbenannte und gelöschte Chats sowie Bug Reports pro Minute und IP |
 | `API_RATE_LIMIT_PER_MIN` | `60` | Requests auf `/api` pro Minute und IP |
 | `ALLOWED_ORIGINS` | kein | Weitere erlaubte WebSocket Origins, mit Komma getrennt. Same origin ist immer erlaubt |
 | `ALLOW_NO_ORIGIN` | kein | Jeder Wert erlaubt WebSocket Verbindungen ohne Origin Header, also Clients außerhalb des Browsers |
@@ -107,8 +112,10 @@ Zahlen müssen ganze Zahlen ab 1 sein, `1e3` gilt als 1000. Bei ungültigen Wert
 | `/api/vaults` | REST | Alle Vaults mit Präfix, Name und Beschreibung |
 | `/api/<prefix>/changes` | REST | Änderungsverlauf eines Vaults |
 | `/api/<prefix>/changes/:id` | REST | Eine Änderung mit Diffs |
+| `/api/chats/:chatId/files` | REST | Arbeitsordner eines Chats: Liste, Dateien lesen, schreiben, löschen, `/api/chats/:chatId/uploads` zum Hochladen |
 | `/mcp` | MCP | Streamable HTTP |
 | `/sse` und `/messages` | MCP | SSE, der alte Transport |
+| `/mcp/chat/:mcpToken` | MCP | nur für den Codex app-server im selben Container, nimmt nur Aufrufe von Loopback an |
 
 `<prefix>` ist der `toolPrefix` aus der `_meta.json` des Vaults. Suchen und Lesen gibt es nur über MCP.
 
@@ -117,6 +124,8 @@ Zahlen müssen ganze Zahlen ab 1 sein, `1e3` gilt als 1000. Bei ungültigen Wert
 Ohne `API_TOKEN` sind `/api` und MCP (`/sse`, `/messages`, `/mcp`) ohne Login und ohne Origin Check erreichbar. Wer den Port erreicht, kann alle Vaults lesen. Die Origin Prüfung gilt nur für den WebSocket des Web Chats, und Rate Limiting bremst nur, es schützt nicht.
 
 Mit `API_TOKEN`, also zum Beispiel `-e API_TOKEN=<geheim>`, verlangen `/api` außer `/api/health`, `/sse`, `/messages`, `/mcp` und der WebSocket den Token, als `Authorization: Bearer <token>` oder als `?token=<token>`. `/api/health` bleibt offen, weil der Docker Health Check keinen Token schickt. Web Chat und Änderungsseite fragen einmal nach dem Token und merken ihn sich im sessionStorage des Browsers. Läuft der Server nicht nur im internen Netz, setz den Token oder leg den Port hinter Reverse Proxy oder VPN.
+
+Chats und ihre Arbeitsordner hängen an einem zufälligen Schlüssel, den der Browser beim ersten Besuch erzeugt und in seinem localStorage ablegt. Der Server speichert nur einen Hash davon. Die Dateiendpunkte unter `/api/chats` verlangen den Schlüssel im Header `X-Docsvault-Key`, mit `API_TOKEN` zusätzlich den Token. Wer den Schlüssel kennt, sieht die Chats und Dateien dieses Browsers. Chats ohne Aktivität seit 30 Tagen löscht der Server samt Dateien.
 
 Der Container läuft als User `node` (uid 1000), prüft seine Gesundheit alle 30 s mit 120 s Startphase und schickt auf allen Antworten einen CSP Header.
 
@@ -133,13 +142,15 @@ docker build -t docsvault .
 docker stop docsvault && docker rm docsvault
 ```
 
-Danach denselben `docker run` wie in Schritt 3. Login, Daten und Vaults liegen in Volumes oder auf dem Host und bleiben erhalten.
+Danach denselben `docker run` wie in Schritt 3. Login, Chats, Daten, Vaults und Typings liegen in Volumes oder auf dem Host und bleiben erhalten.
+
+Die Codex Version ist in `package.json` exakt gepinnt und ändert sich nur mit neuem Code. Wer sie anhebt, macht das per `npm install --save-exact @openai/codex@<version>`, Details in [architecture.md](architecture.md#entwickeln).
 
 ## Nützliche Befehle
 
 ```bash
 docker logs docsvault -f                          # Logs live verfolgen
-docker logs docsvault 2>&1 | grep "tool-calls"    # Tool Aufrufe pro Frage
+docker logs docsvault 2>&1 | grep "\[codex\]"     # Meldungen des Codex app-server
 docker exec docsvault codex login status          # Codex Login prüfen
 docker exec docsvault tail -5 /app/reports.json   # letzte Bug Reports, sonst dein REPORTS_PATH
 ```
@@ -167,8 +178,9 @@ Rufst du die Seite direkt über `http://<server>:3000` auf, sind Origins nie das
 ### Chat antwortet nicht
 
 - Login prüfen mit `docker exec docsvault codex login status`, neu einloggen mit `docker exec -it docsvault codex login --device-auth`
-- Die Startseite zeigt, woran der Warm up scheitert: abgelaufene Anmeldung heißt neu einloggen, keine Verbindung zur Doku heißt, der interne MCP Aufruf auf `127.0.0.1` klappt nicht
-- Ein unbekanntes `CODEX_MODEL` lässt den Warm up scheitern, der Grund steht in `docker logs docsvault`
+- Der Chat zeigt den Zustand der KI: fehlende oder abgelaufene Anmeldung heißt neu einloggen. Meldet eine Antwort, dass die Doku nicht erreichbar ist, klappt der interne MCP Aufruf auf `127.0.0.1` nicht
+- Stürzt der `codex app-server` ab, startet der Server ihn selbst neu. Die laufende Antwort ist dann verloren, die nächste Frage im selben Chat hat wieder den Kontext
+- Ein unbekanntes `CODEX_MODEL` lässt die Antworten scheitern, der Grund steht in `docker logs docsvault`
 
 ### MCP Client verbindet nicht
 
