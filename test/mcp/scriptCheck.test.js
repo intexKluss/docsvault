@@ -97,6 +97,35 @@ describe('checkScript', function () {
   });
 });
 
+describe('checkScript with the real typings from CHECK_REAL_TYPINGS', function () {
+  var REAL_SCRIPT = 'var file = context.file;\nif (!file) {\n  return \'Keine Mappe\';\n}\nvar refid = file.getFieldValue(\'refid\');\nutil.out(\'debug: \' + refid + \' \' + context.getSystemUser().login);\nfile.setFieldValue(\'itxStatus\', \'neu\');\nif (!file.sync()) {\n  throw new Error(file.getLastError());\n}\n';
+
+  it('keeps a correct script clean and finds a misspelled DocFile method quickly', function (testContext) {
+    if (!process.env.CHECK_REAL_TYPINGS) {
+      testContext.skip('CHECK_REAL_TYPINGS is not set');
+      return;
+    }
+
+    var previousTypingsDir = process.env.TYPINGS_DIR;
+    process.env.TYPINGS_DIR = process.env.CHECK_REAL_TYPINGS;
+    try {
+      var clean = checkScript(REAL_SCRIPT, 'real.js');
+      var startedAt = Date.now();
+      var typo = checkScript(REAL_SCRIPT.replace('file.sync()', 'file.synch()'), 'real.js');
+      var followUpMs = Date.now() - startedAt;
+
+      assert.ok(clean.typingsCount > 1);
+      assert.deepEqual(clean.diagnostics, []);
+      assert.equal(typo.diagnostics.length, 1);
+      assert.equal(typo.diagnostics[0].code, 2551);
+      assert.equal(typo.diagnostics[0].line, 8);
+      assert.ok(followUpMs < 1000, `follow up check took ${followUpMs}ms`);
+    } finally {
+      restoreTypingsDir(previousTypingsDir);
+    }
+  });
+});
+
 describe('docsvault_check', function () {
   var previousTypingsDir;
   var workspaceDir;
