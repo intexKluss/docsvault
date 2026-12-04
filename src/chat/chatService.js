@@ -14,8 +14,6 @@ var IDLE_THREAD_MS = 30 * 60 * 1000;
 var IDLE_CHECK_INTERVAL_MS = 5 * 60 * 1000;
 var CHAT_MISSING_MESSAGE = 'Diesen Chat gibt es nicht mehr.';
 var TURN_STARTING_MESSAGE = 'Einen Moment, die Antwort startet gerade.';
-var STEER_FAILED_MESSAGE = 'Die Nachricht kam nicht mehr in die laufende Antwort. Bitte sende sie noch einmal.';
-var GENERIC_ERROR_MESSAGE = 'Fehler bei der Verarbeitung. Bitte versuche es erneut.';
 
 export class ChatService {
   #listeners = new Set();
@@ -220,7 +218,7 @@ export class ChatService {
     }
 
     var status = this.bridge.status;
-    if (status.state !== 'ready') {
+    if (status.state === 'starting' || status.state === 'restarting') {
       throw chatError(503, status.message || 'Die KI ist gerade nicht bereit. Versuch es gleich noch einmal.');
     }
     if (!this.#vaultPrefixes.has(chat.vault)) {
@@ -251,7 +249,7 @@ export class ChatService {
       } catch (err) {
         console.warn(`[chat] ${chatId} steer into ${runningTurn.turnId} failed: ${err.message}`);
         if (err.stillActive) {
-          throw chatError(409, STEER_FAILED_MESSAGE);
+          throw chatError(409, err.message);
         }
       }
 
@@ -262,7 +260,7 @@ export class ChatService {
     }
 
     if (!steered && this.#turns.has(chatId)) {
-      throw chatError(409, STEER_FAILED_MESSAGE);
+      throw chatError(409, 'Die Nachricht ließ sich nicht an die laufende Antwort anhängen. Bitte sende sie noch einmal.');
     }
     if (!steered && this.#turns.size >= this.maxActiveTurns) {
       throw chatError(503, 'Gerade sind sehr viele Anfragen unterwegs. Versuch es gleich noch einmal.');
@@ -468,7 +466,7 @@ export class ChatService {
       this.#changedFiles.delete(turn.chatId);
     } catch (err) {
       console.error(`[chat] ${turn.chatId} turn start failed: ${err.message}`);
-      this.#finishTurn(turn, 'failed', null, { message: err.userMessage || GENERIC_ERROR_MESSAGE });
+      this.#finishTurn(turn, 'failed', null, { message: err.message });
       return;
     }
 
