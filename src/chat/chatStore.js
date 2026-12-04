@@ -1,0 +1,200 @@
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmdirSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+var BROWSER_KEY_PATTERN = /^[A-Za-z0-9_-]{43}$/;
+var MAX_CHATS_PER_KEY = 200;
+
+export class ChatStore {
+  #chatsDir;
+  #chats = new Map();
+  #chatIdsByToken = new Map();
+
+  constructor(dataDir) {
+    this.#chatsDir = join(dataDir, 'chats');
+  }
+
+  loadIndex() {
+    if (!existsSync(this.#chatsDir)) {
+      return;
+    }
+
+    var keyDirs = readdirSync(this.#chatsDir, { withFileTypes: true });
+    for (var keyIndex = 0; keyIndex < keyDirs.length; keyIndex++) {
+      if (!keyDirs[keyIndex].isDirectory()) {
+        continue;
+      }
+
+      var keyHash = keyDirs[keyIndex].name;
+      var chatDirs = readdirSync(join(this.#chatsDir, keyHash), { withFileTypes: true });
+      for (var chatIndex = 0; chatIndex < chatDirs.length; chatIndex++) {
+        if (!chatDirs[chatIndex].isDirectory()) {
+          continue;
+        }
+
+        var chatId = chatDirs[chatIndex].name;
+        var metaPath = join(this.#chatsDir, keyHash, chatId, 'meta.json');
+        try {
+          var meta = JSON.parse(readFileSync(metaPath, 'utf8'));
+        } catch (err) {
+          console.warn(`[chats] skipping ${metaPath}: ${err.message}`);
+          continue;
+        }
+
+        this.#chats.set(chatId, { keyHash, meta });
+        this.#chatIdsByToken.set(meta.mcpToken, chatId);
+      }
+    }
+  }
+
+  listChats(keyHash) {
+    var chats = [];
+    for (var entry of this.#chats.values()) {
+      if (entry.keyHash === keyHash) {
+        chats.push(entry.meta);
+      }
+    }
+
+    chats.sort(function (first, second) {
+      return Date.parse(second.lastActiveAt) - Date.parse(first.lastActiveAt);
+    });
+    return chats;
+  }
+
+  getChat(keyHash, chatId) {
+    var entry = this.#chats.get(chatId);
+    if (!entry || entry.keyHash !== keyHash) {
+      return null;
+    }
+
+    return entry.meta;
+  }
+
+  findChatByMcpToken(token) {
+    var chatId = this.#chatIdsByToken.get(token);
+    if (!chatId) {
+      return null;
+    }
+
+    return this.#chats.get(chatId);
+  }
+
+  createChat(keyHash, vault) {
+    if (this.listChats(keyHash).length >= MAX_CHATS_PER_KEY) {
+      throw new Error(`Du hast schon ${MAX_CHATS_PER_KEY} Chats. Lösche alte Chats, um neue anzulegen.`);
+    }
+
+    var now = new Date().toISOString();
+    var meta = { id: randomUUID(), title: 'Neuer Chat', vault, threadId: null, mcpToken: randomBytes(32).toString('hex'), createdAt: now, lastActiveAt: now };
+    var chatDir = join(this.#chatsDir, keyHash, meta.id);
+    var metaPath = join(chatDir, 'meta.json');
+    mkdirSync(join(chatDir, 'files'), { recursive: true });
+    writeFileSync(`${metaPath}.tmp`, JSON.stringify(meta));
+    renameSync(`${metaPath}.tmp`, metaPath);
+
+    this.#chats.set(meta.id, { keyHash, meta });
+    this.#chatIdsByToken.set(meta.mcpToken, meta.id);
+    return meta;
+  }
+
+  updateChat(keyHash, chatId, fields) {
+    var oldMeta = this.getChat(keyHash, chatId);
+    if (!oldMeta) {
+      return null;
+    }
+
+    var meta = { ...oldMeta, ...fields };
+    var metaPath = join(this.#chatsDir, keyHash, chatId, 'meta.json');
+    writeFileSync(`${metaPath}.tmp`, JSON.stringify(meta));
+    renameSync(`${metaPath}.tmp`, metaPath);
+
+    this.#chats.get(chatId).meta = meta;
+    return meta;
+  }
+
+  deleteChat(keyHash, chatId) {
+    var meta = this.getChat(keyHash, chatId);
+    if (!meta) {
+      return null;
+    }
+
+    var keyDir = join(this.#chatsDir, keyHash);
+    rmSync(join(keyDir, chatId), { recursive: true, force: true });
+    this.#chats.delete(chatId);
+    this.#chatIdsByToken.delete(meta.mcpToken);
+    if (readdirSync(keyDir).length === 0) {
+      rmdirSync(keyDir);
+    }
+
+    return meta;
+  }
+
+  appendHistory(keyHash, chatId, entry) {
+    if (!this.getChat(keyHash, chatId)) {
+      return false;
+    }
+
+    appendFileSync(join(this.#chatsDir, keyHash, chatId, 'history.jsonl'), JSON.stringify(entry) + '\n');
+    return true;
+  }
+
+  readHistory(keyHash, chatId) {
+    if (!this.getChat(keyHash, chatId)) {
+      return null;
+    }
+
+    var historyPath = join(this.#chatsDir, keyHash, chatId, 'history.jsonl');
+    if (!existsSync(historyPath)) {
+      return [];
+    }
+
+    var lines = readFileSync(historyPath, 'utf8').split('\n');
+    var history = [];
+    for (var lineIndex = 0; lineIndex < lines.length; lineIndex++) {
+      if (lines[lineIndex] === '') {
+        continue;
+      }
+
+      try {
+        history.push(JSON.parse(lines[lineIndex]));
+      } catch {
+        console.warn(`[chats] skipping broken line ${lineIndex + 1} in ${historyPath}`);
+      }
+    }
+
+    return history;
+  }
+
+  workspaceDir(keyHash, chatId) {
+    if (!this.getChat(keyHash, chatId)) {
+      return null;
+    }
+
+    return join(this.#chatsDir, keyHash, chatId, 'files');
+  }
+
+  removeInactiveChats(nowMs, maxAgeMs) {
+    var removed = [];
+    for (var [chatId, entry] of this.#chats) {
+      if (nowMs - Date.parse(entry.meta.lastActiveAt) <= maxAgeMs) {
+        continue;
+      }
+
+      try {
+        removed.push(this.deleteChat(entry.keyHash, chatId));
+      } catch (err) {
+        console.warn(`[chats] could not remove inactive chat ${chatId}: ${err.message}`);
+      }
+    }
+
+    return removed;
+  }
+}
+
+export function hashBrowserKey(key) {
+  if (typeof key !== 'string' || !BROWSER_KEY_PATTERN.test(key)) {
+    return null;
+  }
+
+  return createHash('sha256').update(key).digest('hex').slice(0, 32);
+}
