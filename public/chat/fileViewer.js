@@ -30,7 +30,7 @@ var statusTimer = null;
 
 editButtonEl.addEventListener('click', startEditing);
 saveButtonEl.addEventListener('click', saveText);
-cancelButtonEl.addEventListener('click', showText);
+cancelButtonEl.addEventListener('click', discardEdits);
 downloadButtonEl.addEventListener('click', downloadFile);
 
 closeButtonEl.addEventListener('click', function () {
@@ -90,6 +90,11 @@ export function noticeFileChange(chatId, fileChange) {
     return;
   }
 
+  loadFile();
+}
+
+function discardEdits() {
+  editing = false;
   loadFile();
 }
 
@@ -212,10 +217,7 @@ function showConflict(change) {
   var reloadButton = document.createElement('button');
   reloadButton.type = 'button';
   reloadButton.textContent = 'Neu laden';
-  reloadButton.addEventListener('click', function () {
-    editing = false;
-    loadFile();
-  });
+  reloadButton.addEventListener('click', discardEdits);
   statusEl.appendChild(reloadButton);
 }
 
