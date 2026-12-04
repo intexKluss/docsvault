@@ -51,6 +51,7 @@ public/
   chat/filePanel.js         Dateiliste in der Seitenleiste
   chat/fileViewer.js        Viewer und Editor für eine Datei
   chat/upload.js            Upload, Drag and Drop, Einfügen, Anhang Chips
+  chat/fileApi.js           Datei URL, Fehlermeldungen und Größen für den Arbeitsordner
   chat/markdownRenderer.js  Markdown zu HTML (marked und DOMPurify)
   changes.html              Änderungsansicht, Code in changes/
   help/                     Hilfe zum Verbinden der Coding Agents, Kapitel in help/chapters/

@@ -171,6 +171,7 @@ docker logs docsvault 2>&1 | grep "ws rejected"
 
 - **Origin passt nicht zum Host**: Ein Proxy schreibt den `Host` Header um. Entweder den Header durchreichen (nginx: `proxy_set_header Host $host;`) oder die Origin aus dem Log exakt, mit Protokoll und Port, in `ALLOWED_ORIGINS` eintragen.
 - **Kein Origin Header**: Clients außerhalb des Browsers brauchen `ALLOW_NO_ORIGIN`.
+- **Upload ab 1 MB scheitert mit 413**: Ein vorgeschalteter nginx erlaubt standardmäßig nur 1 MB pro Anfrage. Für die 10 MB pro Datei `client_max_body_size 11m;` setzen.
 - **Kein Eintrag im Log**: Bei gesetztem `API_TOKEN` fehlt der Token oder stimmt nicht. Das loggt der Server nicht.
 
 Rufst du die Seite direkt über `http://<server>:3000` auf, sind Origins nie das Problem. Dann eher Firewall oder Port Mapping.
