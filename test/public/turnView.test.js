@@ -1,0 +1,56 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { toolLabel, workStepsLabel } from '../../public/chat/turnView.js';
+
+describe('toolLabel', function () {
+  it('names the search query while running and when done', function () {
+    var item = { tool: 'otris_search', arguments: { query: 'Gadget Feld lesen' } };
+
+    assert.equal(toolLabel(item), 'Durchsuche Doku: Gadget Feld lesen');
+    assert.equal(toolLabel({ ...item, status: 'completed' }), 'Doku durchsucht: Gadget Feld lesen');
+  });
+
+  it('names the read path of a vault tool', function () {
+    var item = { tool: 'bc_read', status: 'completed', arguments: { path: 'handbuch/mappen.md', locator: 'L12' } };
+
+    assert.equal(toolLabel(item), 'Gelesen: handbuch/mappen.md');
+  });
+
+  it('keeps list and overview labels without details', function () {
+    assert.equal(toolLabel({ tool: 'otris_list', status: 'completed', arguments: { section: 'Portalscript' } }), 'Verzeichnis durchsucht');
+    assert.equal(toolLabel({ tool: 'otris_overview', arguments: { section: 'Portalscript' } }), 'Lade Übersicht');
+  });
+
+  it('prefers the workspace tool names over the vault suffixes', function () {
+    assert.equal(toolLabel({ tool: 'workspace_read', status: 'completed', arguments: { path: 'rechnung.js' } }), 'Datei gelesen: rechnung.js');
+    assert.equal(toolLabel({ tool: 'workspace_list', status: 'completed', arguments: {} }), 'Arbeitsordner gelesen');
+    assert.equal(toolLabel({ tool: 'workspace_write', arguments: { path: 'neu/a.js', content: 'x' } }), 'Schreibe Datei: neu/a.js');
+    assert.equal(toolLabel({ tool: 'workspace_delete', status: 'failed', arguments: { path: 'a.js' } }), 'Lösche Datei: a.js');
+  });
+
+  it('shows the first result line of docsvault_check when done', function () {
+    var item = { tool: 'docsvault_check', arguments: { path: 'rechnung.js' } };
+
+    assert.equal(toolLabel(item), 'Prüfe Code: rechnung.js');
+    assert.equal(toolLabel({ ...item, status: 'completed', result: '2 Fehler in rechnung.js\nZeile 12, Spalte 9: x (TS2551)' }), 'Code geprüft: 2 Fehler in rechnung.js');
+    assert.equal(toolLabel({ tool: 'docsvault_check', arguments: { code: 'var a;' } }), 'Prüfe Code');
+  });
+
+  it('falls back to the tool name and survives missing arguments', function () {
+    assert.equal(toolLabel({ tool: 'fremd_tool', arguments: { path: 'x' } }), 'fremd_tool');
+    assert.equal(toolLabel({ tool: 'workspace_list', arguments: null }), 'Lese Arbeitsordner');
+  });
+});
+
+describe('workStepsLabel', function () {
+  it('counts thoughts and tool calls with singular and plural', function () {
+    assert.equal(workStepsLabel(2, 5), 'Arbeitsschritte: 2 Gedanken, 5 Toolaufrufe');
+    assert.equal(workStepsLabel(1, 1), 'Arbeitsschritte: 1 Gedanke, 1 Toolaufruf');
+  });
+
+  it('leaves out empty counts', function () {
+    assert.equal(workStepsLabel(0, 3), 'Arbeitsschritte: 3 Toolaufrufe');
+    assert.equal(workStepsLabel(2, 0), 'Arbeitsschritte: 2 Gedanken');
+    assert.equal(workStepsLabel(0, 0), 'Arbeitsschritte');
+  });
+});

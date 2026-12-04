@@ -414,6 +414,40 @@ Mit `DATA_DIR` vergleicht `src/vault/changeTracker.js` bei jedem Start die Markd
 
 ## Frontend
 
+`index.html` lädt nur `chat/app.js` als ES Modul, alle anderen Module sind Imports davon. Es gibt keinen Build, Bibliotheken kommen aus `public/vendor/`.
+
+- `app.js`: Hauptablauf mit Theme, API Token, Browser Schlüssel, Schlüsselhinweis, WebSocket, Chatliste, Senden, Steer, Abbruch, Status und Bug Report.
+- `chatList.js`: `renderChatList(listEl, chats, activeChatId, { onOpen, onRename, onDelete })` gruppiert nach Heute, Letzte 7 Tage und Älter, zeigt laufende Chats mit Spinner, benennt per `prompt()` um und löscht nach `confirm()`. Dazu `defaultVault(vaults, storedVault)`.
+- `turnView.js`: rendert Verlauf und Live Events in `#messages`, kümmert sich ums Scrollen und um die Kopierbuttons.
+
+### Ablauf im Browser
+
+1. Fehlt `localStorage.docsvaultKeyNotice`, erscheint unten der Schlüsselhinweis. "Verstanden" setzt das Flag.
+2. Nach dem Verbinden schickt der Browser `hello`. `welcome` liefert Vaults, Chats, KI Status und Kontingent. Steht `#chat/<id>` im Hash und gibt es den Chat, folgt `open_chat`, sonst die Startansicht.
+3. Bricht die Verbindung ab, verbindet der Browser ohne Grenze neu, Abstand min(Versuch, 10) s. Nur `close(4001)` beendet das. Nach dem neuen `welcome` öffnet er den angezeigten Chat noch einmal und rendert ihn aus `chat_opened` neu.
+4. Ein neuer Chat beginnt auf der Startansicht mit Vaultwahl. Vorgewählt ist der zuletzt in diesem Browser gewählte Vault (`localStorage.docsvaultVault`), sonst `otris`, sonst der erste. Die erste Nachricht oder der erste Upload ruft `ensureChat()`: `create_chat` mit `requestId`, nach `chat_created` sofort `open_chat`. Parallele Aufrufe teilen sich dasselbe Promise. Ein `error` mit derselben `requestId` oder ein Chatwechsel vor `chat_created` lehnt es ab, der Text geht dann zurück ins Eingabefeld.
+5. `chat_opened` rendert Verlauf und `live`, lädt das Dateipanel und setzt den Hash. Ein Chat ohne Verlauf, etwa nach einem Upload, bleibt auf der Startansicht.
+6. Senden zeigt die Nutzerblase sofort, halb transparent bis `user_message` mit derselben `clientMessageId` kommt, darunter Denkpunkte bis zum ersten Item. Ein `error` mit `clientMessageId` entfernt beides und legt Text und Anhänge zurück ins Eingabefeld. Genauso kommen Nachrichten zurück, die vor einem Verbindungsabbruch rausgingen und danach nicht im Verlauf stehen.
+7. Während eine Antwort läuft, also ab `chat_updated` mit `running: true` oder ab `turn_started`, bleibt die Eingabe frei. Mit Text sendet der Button und der Server steert, ohne Text heißt er Stopp und schickt `cancel`, auch schon bevor die `turnId` bekannt ist.
+8. Gesperrt ist das Senden ohne Verbindung, während Uploads laufen und bei `ai_status` `starting` oder `restarting`. Bei `error` bleibt Senden möglich, damit die Bridge die Anmeldung neu prüfen kann. Den Status zeigt die Startansicht über dem Eingabefeld, der Chat in `#chat-status`.
+9. Turn Events zählen nur, wenn ihre `chatId` der angezeigte Chat ist. Ein Socket bekommt nach dem Wechsel zur Startansicht weiter Events des alten Chats.
+
+### Turn Ansicht
+
+- Ein KI Block `.msg-ai[data-turn-id]` sammelt die Items eines Turns. Jeder Nutzerbeitrag, auch ein gesteerter, schließt den Block, das nächste Item öffnet einen neuen mit derselben `turnId`.
+- Reasoning, Toolaufrufe und `agentText` mit `phase: 'commentary'` landen oben im aufklappbaren Arbeitsblock. Ein Denkblock ist offen, solange er streamt, und trägt die erste fette Zeile als Titel. Eine Toolkarte zeigt Label, Dauer, Parameter als JSON und Ergebnis, bei `docsvault_check` färbt die erste Ergebniszeile grün oder rot.
+- Alle anderen Texte landen in `.msg-content`. Beginnt die Antwort, klappt der Arbeitsblock zu. Erkennt erst `item_completed` einen Text als `commentary`, wandert er in den Arbeitsblock.
+- Deltas werden sofort angehängt und einmal pro `requestAnimationFrame` als Markdown gerendert. Bei `item_completed` kommt das endgültige Rendern mit highlight.js und Kopierbuttons.
+- `file_changed` geht immer an `applyFileChange`, mit `source: 'agent'` zusätzlich als Diffkarte in den Block, bis 40 Zeilen aufgeklappt.
+- Eine Kompaktierung zeigt erst "Der Chat wird zusammengefasst, damit Platz für mehr bleibt..." und danach "Ältere Teile des Chats wurden zusammengefasst." Ein `notice` aus `item_completed` oder dem Verlauf erscheint als Hinweis.
+- Bei `turn_completed` klappt der Arbeitsblock zu ("Arbeitsschritte: 2 Gedanken, 5 Toolaufrufe"), offene Items werden abgeschlossen und leere Blöcke entfernt. Dazu kommen "Abgebrochen" oder die Meldung von `interrupted`, eine Fehlerbox oder bei `kind: 'limit'` die Limitbox, und die Metazeile mit Dauer und Kontext.
+
+### Layout
+
+- Die Seitenleiste ist auf breiten Fenstern eine Spalte und lässt sich zuklappen. Unter 800 px ist sie eine Schublade mit Abdunklung, ein Klick auf einen Chat schließt sie.
+- `#btn-new-chat` im Chat Header bleibt, erscheint aber nur bei zugeklappter Seitenleiste. Sonst reicht `#sidebar-new-chat`.
+- `.hidden` blendet in `style.css` jedes Element mit `display: none !important` aus. Ausblenden mit Übergang läuft über `.faded`, etwa beim Status der Startansicht und beim Scrollbutton.
+
 ## Dateipanel und Upload
 
 Vier Module in `public/chat/`, eingebunden über die Exporte aus `filePanel.js` und `upload.js`. Alle Dateizugriffe laufen per `apiFetch` über die REST Routen aus [REST Arbeitsordner](#rest-arbeitsordner). `fileApi.js` baut die Datei URL (jedes Pfadsegment einzeln kodiert), liest `{ error }` aus Fehlerantworten und formatiert Größen deutsch (`12,3 KB`). Bei 429 und 5xx zeigt es eine eigene deutsche Meldung, weil Rate Limit und Serverfehler englisch antworten.
