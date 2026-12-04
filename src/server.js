@@ -1,5 +1,3 @@
-import { randomUUID } from 'node:crypto';
-import { appendFile } from 'node:fs/promises';
 import { createServer as createHttpServer } from 'node:http';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -8,12 +6,11 @@ import { WebSocketServer } from 'ws';
 import { requireToken, wsAuthOk } from './http/auth.js';
 import { createApiRouter } from './http/apiRoutes.js';
 import { trackVaultChanges } from './vault/changeTracker.js';
-import { CodexBridge } from './chat/codexBridge.js';
-import { readBurnRate } from './chat/codexUsage.js';
+import { handleChatSocket } from './chat/chatSocket.js';
 import { readIntEnv } from './http/env.js';
-import { installLogCapture, recentLogs } from './chat/logBuffer.js';
+import { installLogCapture } from './chat/logBuffer.js';
 import { handleSseGet, handleSsePost, handleStreamablePost } from './mcp/mcpHandler.js';
-import { SessionManager } from './chat/sessionManager.js';
+import { RateLimiter } from './chat/rateLimiter.js';
 import { loadPdfTexts } from './vault/pdfText.js';
 import { warmSearchIndex } from './vault/vaultCache.js';
 import { loadVaultRegistry } from './vault/vaultRegistry.js';
@@ -21,18 +18,9 @@ import { loadVaultRegistry } from './vault/vaultRegistry.js';
 var MODULE_PATH = fileURLToPath(import.meta.url);
 var PROJECT_ROOT = join(dirname(MODULE_PATH), '..');
 var CONTENT_SECURITY_POLICY = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ws: wss:; font-src 'self' data:";
-var MAX_WS_PAYLOAD_BYTES = 16 * 1024;
+var MAX_WS_PAYLOAD_BYTES = 64 * 1024;
 var HEARTBEAT_INTERVAL_MS = 30000;
 var SHUTDOWN_TIMEOUT_MS = 10000;
-var MAX_QUEUED_MESSAGES = 20;
-var MAX_REPORT_DESCRIPTION_LENGTH = 5000;
-var REPORT_SERVER_LOG_LINES = 150;
-var MAX_CONTEXT_ITEMS = 10;
-var MAX_CONTEXT_ROLE_LENGTH = 20;
-var MAX_CONTEXT_TEXT_LENGTH = 600;
-var MAX_CLIENT_LOG_ENTRIES = 200;
-var MAX_CLIENT_LOG_TIMESTAMP_LENGTH = 30;
-var MAX_CLIENT_LOG_MESSAGE_LENGTH = 500;
 
 if (process.argv[1] === MODULE_PATH) {
   createServer().then(function ({ server, port }) {
@@ -67,7 +55,7 @@ export async function createServer(options = {}) {
     port: options.port ?? readIntEnv('PORT', 3000),
     maxSessions: readIntEnv('MAX_SESSIONS', 50),
     rateLimitPerMin: readIntEnv('RATE_LIMIT_PER_MIN', 10),
-    maxMessageLength: readIntEnv('MAX_MESSAGE_LENGTH', 2000),
+    maxMessageLength: readIntEnv('MAX_MESSAGE_LENGTH', 20000),
   };
   var dataDir = options.dataDir ?? process.env.DATA_DIR;
 
@@ -85,10 +73,8 @@ export async function createServer(options = {}) {
     console.log(`[server] loaded ${vaultRegistry.length} vault(s): ${toolPrefixes}`);
   }
 
-  var vaultSummaries = [];
   for (var registryIndex = 0; registryIndex < vaultRegistry.length; registryIndex++) {
     var vault = vaultRegistry[registryIndex];
-    vaultSummaries.push({ toolPrefix: vault.toolPrefix, name: vault.name, description: vault.description });
     try {
       var pdfs = await loadPdfTexts(vault.path, dataDir);
       console.log(`[server] ${vault.toolPrefix}: ${pdfs.pdfCount} pdfs, ${pdfs.extracted} read anew`);
@@ -102,7 +88,7 @@ export async function createServer(options = {}) {
     recordChanges(vault, dataDir);
   }
 
-  var manager = new SessionManager(options.bridge ?? new CodexBridge(vaultRegistry, config.port), config);
+  var rateLimiter = new RateLimiter(config);
 
   var app = express();
   var trustProxy = process.env.TRUST_PROXY;
@@ -166,39 +152,15 @@ export async function createServer(options = {}) {
   server.on('close', function () {
     clearInterval(heartbeatInterval);
     wss.close();
-    manager.shutdown();
   });
 
   wss.on('connection', function (ws, req) {
     ws.isAlive = true;
-    ws.clientId = randomUUID();
-    ws.messageQueue = [];
-    ws.processing = false;
-    ws.messageSent = false;
-    ws.warmUp = null;
     ws.on('pong', function () {
       ws.isAlive = true;
     });
 
-    sendJson(ws, { type: 'session_init' });
-    sendJson(ws, { type: 'vaults', list: vaultSummaries });
-    if (vaultRegistry.length === 1) {
-      warmUpSession(ws, manager, vaultRegistry[0].toolPrefix);
-    }
-
-    ws.on('message', function (rawMessage) {
-      if (ws.messageQueue.length >= MAX_QUEUED_MESSAGES) {
-        sendJson(ws, { type: 'error', message: 'Zu viele Nachrichten auf einmal. Warte kurz.' });
-        return;
-      }
-
-      ws.messageQueue.push(rawMessage);
-      processQueue(ws, manager, req, vaultRegistry);
-    });
-
-    ws.on('close', function () {
-      removeSessionSafely(manager, ws.clientId, 'session cleanup');
-    });
+    handleChatSocket(ws, req, { rateLimiter, vaultRegistry, config });
   });
 
   return new Promise(function (resolve) {
@@ -282,323 +244,4 @@ function isAllowedWsClient(req, port) {
 
   console.warn(`[server] ws rejected: Origin "${origin}" passt nicht zu Host "${req.headers.host}" und steht nicht in ALLOWED_ORIGINS`);
   return false;
-}
-
-function sendJson(ws, payload) {
-  if (ws.readyState !== ws.OPEN) {
-    return;
-  }
-
-  ws.send(JSON.stringify(payload));
-}
-
-function warmUpSession(ws, manager, toolPrefix) {
-  var warmUpPromise = manager.createAndWarmUp(ws.clientId, toolPrefix).then(function () {
-    var current = manager.getSessionRaw(ws.clientId);
-    if (!current || current.toolPrefix !== toolPrefix) {
-      return;
-    }
-
-    sendJson(ws, { type: 'session_ready', toolPrefix });
-    sendBurnRate(ws);
-  }).catch(function (err) {
-    var errorText = err?.message ?? String(err);
-    if (errorText === 'Session superseded') {
-      return;
-    }
-
-    var userMessage = 'Die KI konnte nicht vorbereitet werden. Bitte versuche es später erneut oder informiere einen Administrator.';
-    if (errorText.includes('refresh token was revoked')) {
-      userMessage = 'Die Anmeldung für den KI Chat ist abgelaufen. Bitte informiere einen Administrator.';
-    }
-    if (errorText.includes('required MCP servers failed to initialize')) {
-      userMessage = 'Der KI Chat erreicht die Dokumentation gerade nicht. Bitte informiere einen Administrator.';
-    }
-    console.error(`[server] warm-up failed for ${ws.clientId}: ${errorText}`);
-    if (err && err.chatEvent) {
-      sendJson(ws, err.chatEvent);
-      return;
-    }
-
-    sendJson(ws, { type: 'error', message: userMessage });
-  }).finally(function () {
-    if (ws.warmUp && ws.warmUp.promise === warmUpPromise) {
-      ws.warmUp = null;
-    }
-  });
-  ws.warmUp = { toolPrefix, promise: warmUpPromise };
-}
-
-async function sendBurnRate(ws) {
-  var burnRate = await readBurnRate();
-  if (!burnRate) {
-    return;
-  }
-
-  sendJson(ws, { type: 'burn_rate', ...burnRate });
-}
-
-async function processQueue(ws, manager, req, vaultRegistry) {
-  if (ws.processing) {
-    return;
-  }
-
-  ws.processing = true;
-  while (ws.messageQueue.length > 0) {
-    if (ws.readyState !== ws.OPEN) {
-      ws.messageQueue.length = 0;
-      break;
-    }
-
-    try {
-      await handleMessage(ws, manager, req, ws.messageQueue.shift(), vaultRegistry);
-    } catch (err) {
-      console.error(`[server] message handling error: ${err?.message ?? err}`);
-      sendJson(ws, { type: 'error', message: 'Fehler bei der Verarbeitung. Bitte versuche es erneut.' });
-    }
-  }
-  ws.processing = false;
-}
-
-async function handleMessage(ws, manager, req, rawMessage, vaultRegistry) {
-  try {
-    var msg = JSON.parse(rawMessage.toString());
-  } catch {
-    sendJson(ws, { type: 'error', message: 'Ungültiges JSON' });
-    return;
-  }
-
-  if (typeof msg !== 'object' || msg === null || typeof msg.type !== 'string') {
-    sendJson(ws, { type: 'error', message: 'Ungültiges JSON' });
-    return;
-  }
-
-  if (msg.type !== 'report' && msg.type !== 'select_vault' && msg.type !== 'message') {
-    return;
-  }
-
-  try {
-    if (msg.type === 'message') {
-      manager.validateMessage(msg.content);
-    }
-    manager.checkRateLimit(getClientIp(req));
-  } catch (err) {
-    if (msg.type === 'report') {
-      sendReportError(ws, err.message);
-      return;
-    }
-
-    sendJson(ws, { type: 'error', message: err.message });
-    return;
-  }
-
-  if (msg.type === 'report') {
-    await handleReport(ws, msg, manager);
-    return;
-  }
-
-  if (msg.type === 'select_vault') {
-    await handleSelectVault(ws, manager, msg, vaultRegistry);
-    return;
-  }
-
-  var session = manager.getSession(ws.clientId);
-  if (!session) {
-    sendJson(ws, { type: 'error', message: 'Gleich gehts los, wird noch vorbereitet.' });
-    return;
-  }
-
-  ws.messageSent = true;
-
-  var mode = 'thorough';
-  if (msg.mode === 'fast') {
-    mode = 'fast';
-  }
-
-  try {
-    for await (var event of session.send(msg.content, mode)) {
-      if (ws.readyState !== ws.OPEN) {
-        break;
-      }
-
-      sendJson(ws, event);
-    }
-    sendBurnRate(ws);
-  } catch (err) {
-    console.error(`[server] query error: ${err.message}`);
-    sendJson(ws, { type: 'error', message: 'Fehler bei der Verarbeitung. Bitte versuche es erneut.' });
-    sendJson(ws, { type: 'done' });
-  }
-}
-
-function getClientIp(req) {
-  var peerAddress = req.socket.remoteAddress || 'unknown';
-  if (!process.env.TRUST_PROXY || !req.headers['x-forwarded-for']) {
-    return peerAddress;
-  }
-
-  var forwardedChain = [];
-  var forwardedParts = req.headers['x-forwarded-for'].split(',');
-  for (var partIndex = 0; partIndex < forwardedParts.length; partIndex++) {
-    var address = forwardedParts[partIndex].trim();
-    if (address) {
-      forwardedChain.push(address);
-    }
-  }
-  if (forwardedChain.length === 0) {
-    return peerAddress;
-  }
-
-  var trustedHops = parseInt(process.env.TRUST_PROXY, 10);
-  if (trustedHops > 0) {
-    return forwardedChain[Math.max(forwardedChain.length - 1 - trustedHops, 0)];
-  }
-
-  return forwardedChain[0];
-}
-
-function sendReportError(ws, message) {
-  sendJson(ws, { type: 'error', source: 'report', message });
-}
-
-async function handleReport(ws, msg, manager) {
-  var description = '';
-  if (typeof msg.description === 'string') {
-    description = msg.description.trim();
-  }
-  if (!description || description.length > MAX_REPORT_DESCRIPTION_LENGTH) {
-    sendReportError(ws, 'Ungültiger Bugreport.');
-    return;
-  }
-
-  var sessionId = manager.getSessionRaw(ws.clientId)?.id || null;
-  var now = new Date();
-  var report = {
-    timestamp: now.toISOString(),
-    localTime: now.toLocaleString('de-DE', { timeZone: 'Europe/Berlin', dateStyle: 'medium', timeStyle: 'medium' }),
-    description,
-    chatContext: sanitizeChatContext(msg.chatContext),
-    clientLog: sanitizeClientLog(msg.clientLog),
-    serverLog: recentLogs(REPORT_SERVER_LOG_LINES, sessionId),
-    sessionId,
-    clientId: ws.clientId,
-  };
-
-  var reportsPath = process.env.REPORTS_PATH || join(PROJECT_ROOT, 'reports.json');
-  try {
-    await appendFile(reportsPath, JSON.stringify(report) + '\n');
-    console.log('[server] bug report saved');
-    sendJson(ws, { type: 'report_saved' });
-  } catch (err) {
-    console.error(`[server] report save error: ${err.message}`);
-    sendReportError(ws, 'Report konnte nicht gespeichert werden.');
-  }
-}
-
-function sanitizeChatContext(chatContext) {
-  if (!Array.isArray(chatContext)) {
-    return [];
-  }
-
-  var items = [];
-  var itemCount = Math.min(chatContext.length, MAX_CONTEXT_ITEMS);
-  for (var itemIndex = 0; itemIndex < itemCount; itemIndex++) {
-    var contextItem = chatContext[itemIndex];
-    if (typeof contextItem !== 'object' || contextItem === null) {
-      continue;
-    }
-
-    items.push({
-      role: clipString(contextItem.role, MAX_CONTEXT_ROLE_LENGTH, 'unknown'),
-      text: clipString(contextItem.text, MAX_CONTEXT_TEXT_LENGTH, ''),
-    });
-  }
-  return items;
-}
-
-function sanitizeClientLog(clientLog) {
-  if (!Array.isArray(clientLog)) {
-    return [];
-  }
-
-  var entries = [];
-  for (var entryIndex = Math.max(clientLog.length - MAX_CLIENT_LOG_ENTRIES, 0); entryIndex < clientLog.length; entryIndex++) {
-    var entry = clientLog[entryIndex];
-    if (!entry) {
-      continue;
-    }
-
-    if (typeof entry === 'string') {
-      entries.push(entry.slice(0, MAX_CLIENT_LOG_MESSAGE_LENGTH));
-      continue;
-    }
-
-    if (typeof entry !== 'object') {
-      continue;
-    }
-
-    entries.push({
-      ts: clipString(entry.ts, MAX_CLIENT_LOG_TIMESTAMP_LENGTH, ''),
-      msg: clipString(entry.msg, MAX_CLIENT_LOG_MESSAGE_LENGTH, ''),
-    });
-  }
-  return entries;
-}
-
-function clipString(value, maxLength, fallback) {
-  if (typeof value !== 'string') {
-    return fallback;
-  }
-
-  return value.slice(0, maxLength);
-}
-
-async function handleSelectVault(ws, manager, msg, vaultRegistry) {
-  var knownVault = false;
-  for (var vaultIndex = 0; vaultIndex < vaultRegistry.length; vaultIndex++) {
-    if (vaultRegistry[vaultIndex].toolPrefix === msg.toolPrefix) {
-      knownVault = true;
-      break;
-    }
-  }
-  if (!knownVault) {
-    sendJson(ws, { type: 'error', message: 'Unbekannter Vault.' });
-    return;
-  }
-
-  if (ws.messageSent) {
-    return;
-  }
-
-  if (ws.warmUp) {
-    if (ws.warmUp.toolPrefix === msg.toolPrefix) {
-      return;
-    }
-
-    var previousWarmUp = ws.warmUp.promise;
-    await removeSessionSafely(manager, ws.clientId, 'session switch cleanup');
-    await previousWarmUp;
-  }
-
-  var existing = manager.getSessionRaw(ws.clientId);
-  if (existing && existing.toolPrefix === msg.toolPrefix) {
-    if (existing.ready) {
-      sendJson(ws, { type: 'session_ready', toolPrefix: msg.toolPrefix });
-    }
-    return;
-  }
-
-  if (existing) {
-    await removeSessionSafely(manager, ws.clientId, 'session switch cleanup');
-  }
-
-  warmUpSession(ws, manager, msg.toolPrefix);
-}
-
-async function removeSessionSafely(manager, clientId, action) {
-  try {
-    await manager.removeSession(clientId);
-  } catch (err) {
-    console.error(`[server] ${action} error: ${err.message}`);
-  }
 }
