@@ -23,7 +23,6 @@ var PROJECT_ROOT = join(dirname(MODULE_PATH), '..');
 var CONTENT_SECURITY_POLICY = "default-src 'self'; script-src 'self' cdnjs.cloudflare.com 'unsafe-inline'; style-src 'self' cdnjs.cloudflare.com 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ws: wss:; font-src 'self' cdnjs.cloudflare.com data:";
 var MAX_WS_PAYLOAD_BYTES = 16 * 1024;
 var HEARTBEAT_INTERVAL_MS = 30000;
-var BURN_RATE_INTERVAL_MS = 60000;
 var SHUTDOWN_TIMEOUT_MS = 10000;
 var MAX_QUEUED_MESSAGES = 20;
 var MAX_REPORT_DESCRIPTION_LENGTH = 5000;
@@ -164,28 +163,8 @@ export async function createServer(options = {}) {
     }
   }, HEARTBEAT_INTERVAL_MS);
 
-  var burnRateInterval = setInterval(async function () {
-    try {
-      var burnRate = await readBurnRate();
-      if (!burnRate) {
-        return;
-      }
-
-      var payload = JSON.stringify({ type: 'burn_rate', ...burnRate });
-      for (var ws of wss.clients) {
-        if (ws.readyState === ws.OPEN) {
-          ws.send(payload);
-        }
-      }
-    } catch (err) {
-      console.error(`[server] burn-rate broadcast error: ${err.message}`);
-    }
-  }, BURN_RATE_INTERVAL_MS);
-  burnRateInterval.unref();
-
   server.on('close', function () {
     clearInterval(heartbeatInterval);
-    clearInterval(burnRateInterval);
     wss.close();
     manager.shutdown();
   });
@@ -345,21 +324,13 @@ function warmUpSession(ws, manager, toolPrefix) {
   ws.warmUp = { toolPrefix, promise: warmUpPromise };
 }
 
-async function sendBurnRate(ws, force = false) {
-  if (ws.readyState !== ws.OPEN) {
+async function sendBurnRate(ws) {
+  var burnRate = await readBurnRate();
+  if (!burnRate) {
     return;
   }
 
-  try {
-    var burnRate = await readBurnRate({ force });
-    if (!burnRate) {
-      return;
-    }
-
-    sendJson(ws, { type: 'burn_rate', ...burnRate });
-  } catch (err) {
-    console.error(`[server] burn-rate send error: ${err.message}`);
-  }
+  sendJson(ws, { type: 'burn_rate', ...burnRate });
 }
 
 async function processQueue(ws, manager, req, vaultRegistry) {
@@ -447,7 +418,7 @@ async function handleMessage(ws, manager, req, rawMessage, vaultRegistry) {
 
       sendJson(ws, event);
     }
-    sendBurnRate(ws, true);
+    sendBurnRate(ws);
   } catch (err) {
     console.error(`[server] query error: ${err.message}`);
     sendJson(ws, { type: 'error', message: 'Fehler bei der Verarbeitung. Bitte versuche es erneut.' });

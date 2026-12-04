@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, utimesSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
@@ -10,19 +10,19 @@ import { startTestServer } from '../helpers/testServer.js';
 import { waitForType } from '../helpers/websocket.js';
 
 var RATE_LIMITS = {
-  limit_id: 'codex',
   primary: { used_percent: 28, window_minutes: 300, resets_at: 1782416513 },
   secondary: { used_percent: 5, window_minutes: 10080, resets_at: 1783003313 },
-  plan_type: 'team',
 };
 
-describe('codex-usage readBurnRate', function () {
+describe('codex usage readBurnRate', function () {
   var home;
 
   before(function () {
     home = mkdtempSync(join(tmpdir(), 'codex-home-'));
     process.env.CODEX_HOME = home;
-    writeRollout(home, RATE_LIMITS);
+    writeRollout(home, '2026/06/24', 'rollout-2026-06-24T10-00-00-old.jsonl', { primary: { used_percent: 90, window_minutes: 300 } });
+    writeRollout(home, '2026/06/25', 'rollout-2026-06-25T09-00-00-early.jsonl', { primary: { used_percent: 80, window_minutes: 300 } });
+    writeRollout(home, '2026/06/25', 'rollout-2026-06-25T10-00-00-late.jsonl', RATE_LIMITS);
   });
 
   after(function () {
@@ -30,59 +30,20 @@ describe('codex-usage readBurnRate', function () {
     rmSync(home, { recursive: true, force: true });
   });
 
-  it('reads primary and secondary from the rollout', async function () {
-    var burnRate = await readBurnRate({ force: true });
+  it('reads only the newest rollout and reports the tighter window', async function () {
+    var burnRate = await readBurnRate();
 
-    assert.ok(burnRate, 'burn rate should return data');
-    assert.equal(burnRate.primary.usedPercent, 28);
-    assert.equal(burnRate.primary.remainingPercent, 72);
-    assert.equal(burnRate.primary.windowMinutes, 300);
-    assert.equal(burnRate.secondary.remainingPercent, 95);
-    assert.equal(burnRate.planType, 'team');
+    assert.equal(burnRate.remaining, 72);
+    assert.match(burnRate.title, /5h: 72% frei, Reset /);
+    assert.match(burnRate.title, /Woche: 95% frei, Reset /);
   });
 
-  it('binds to the window with the least remaining quota', async function () {
-    var burnRate = await readBurnRate({ force: true });
-
-    assert.equal(burnRate.binding.remainingPercent, 72);
-    assert.equal(burnRate.binding.windowMinutes, 300);
-  });
-
-  it('returns null without a rollout', async function () {
-    var emptyHome = mkdtempSync(join(tmpdir(), 'codex-empty-'));
-    process.env.CODEX_HOME = emptyHome;
+  it('returns null without any codex session', async function () {
+    process.env.CODEX_HOME = join(home, 'missing');
     try {
-      var burnRate = await readBurnRate({ force: true });
-      assert.equal(burnRate, null);
+      assert.equal(await readBurnRate(), null);
     } finally {
       process.env.CODEX_HOME = home;
-      rmSync(emptyHome, { recursive: true, force: true });
-    }
-  });
-
-  it('falls back to the next older file when the newest has no quota', async function () {
-    var fallbackHome = mkdtempSync(join(tmpdir(), 'codex-fallback-'));
-    var dayDir = join(fallbackHome, 'sessions', '2026', '06', '25');
-    mkdirSync(dayDir, { recursive: true });
-
-    var olderRollout = join(dayDir, 'rollout-2026-06-25T09-00-00-old.jsonl');
-    writeFileSync(olderRollout, JSON.stringify({
-      type: 'event_msg',
-      payload: { type: 'token_count', info: null, rate_limits: RATE_LIMITS },
-    }) + '\n');
-    var freshRollout = join(dayDir, 'rollout-2026-06-25T11-00-00-fresh.jsonl');
-    writeFileSync(freshRollout, JSON.stringify({ type: 'session_meta', payload: { id: 'x' } }) + '\n');
-    utimesSync(olderRollout, new Date(1000000), new Date(1000000));
-    utimesSync(freshRollout, new Date(2000000), new Date(2000000));
-
-    process.env.CODEX_HOME = fallbackHome;
-    try {
-      var burnRate = await readBurnRate({ force: true });
-      assert.ok(burnRate, 'fallback should return the quota from the older file');
-      assert.equal(burnRate.binding.remainingPercent, 72);
-    } finally {
-      process.env.CODEX_HOME = home;
-      rmSync(fallbackHome, { recursive: true, force: true });
     }
   });
 });
@@ -93,7 +54,7 @@ describe('Server burn_rate push', function () {
 
   before(async function () {
     home = mkdtempSync(join(tmpdir(), 'codex-home-srv-'));
-    writeRollout(home, RATE_LIMITS);
+    writeRollout(home, '2026/06/25', 'rollout-2026-06-25T10-00-00-test.jsonl', RATE_LIMITS);
     testServer = await startTestServer({
       otris: {
         meta: { name: 'otris', description: 'Test', toolPrefix: 'otris' },
@@ -112,18 +73,13 @@ describe('Server burn_rate push', function () {
     var burnRate = await waitForType(ws, ['burn_rate']);
     ws.close();
 
-    assert.equal(burnRate.binding.remainingPercent, 72);
-    assert.equal(burnRate.planType, 'team');
+    assert.equal(burnRate.remaining, 72);
   });
 });
 
-function writeRollout(home, rateLimits) {
-  var dayDir = join(home, 'sessions', '2026', '06', '25');
+function writeRollout(home, day, name, rateLimits) {
+  var dayDir = join(home, 'sessions', day);
   mkdirSync(dayDir, { recursive: true });
-  var line = JSON.stringify({
-    timestamp: '2026-06-25T10:00:00.000Z',
-    type: 'event_msg',
-    payload: { type: 'token_count', info: null, rate_limits: rateLimits },
-  });
-  writeFileSync(join(dayDir, 'rollout-2026-06-25T10-00-00-test.jsonl'), line + '\n');
+  var line = JSON.stringify({ type: 'event_msg', payload: { type: 'token_count', rate_limits: rateLimits } });
+  writeFileSync(join(dayDir, name), line + '\n');
 }

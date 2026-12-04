@@ -1,203 +1,55 @@
-import { readdir, stat, open } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
-var CACHE_TTL_MS = 5000;
-var MAX_DAY_DIRS = 5;
-var MAX_CANDIDATES = 10;
-var MAX_TAIL_BYTES = 2 * 1024 * 1024;
-var cache = { at: 0, value: null };
-var inFlight = null;
+var WINDOW_NAMES = { 300: '5h', 10080: 'Woche' };
+var SESSION_DEPTH = 4;
 
-export async function readBurnRate({ force = false } = {}) {
-  var now = Date.now();
-  if (!force && cache.value !== null && now - cache.at < CACHE_TTL_MS) {
-    return cache.value;
-  }
-
-  if (inFlight) {
-    return inFlight;
-  }
-
-  inFlight = refreshBurnRate();
-  return inFlight;
-}
-
-async function refreshBurnRate() {
+export async function readBurnRate() {
+  var rolloutPath = join(process.env.CODEX_HOME || join(homedir(), '.codex'), 'sessions');
   try {
-    var burnRate = await computeBurnRate();
-    cache = { at: Date.now(), value: burnRate };
-    return burnRate;
-  } catch (err) {
-    console.error(`[codex-usage] burn-rate read error: ${err.message}`);
-    return cache.value;
-  } finally {
-    inFlight = null;
-  }
-}
-
-async function computeBurnRate() {
-  var rolloutFiles = await newestRolloutFiles();
-  var rateLimits = null;
-  for (var fileIndex = 0; fileIndex < rolloutFiles.length; fileIndex++) {
-    try {
-      rateLimits = await lastRateLimits(rolloutFiles[fileIndex].path);
-    } catch {
-      continue;
+    for (var depth = 0; depth < SESSION_DEPTH; depth++) {
+      var names = await readdir(rolloutPath);
+      names.sort();
+      rolloutPath = join(rolloutPath, names[names.length - 1]);
     }
-
-    if (rateLimits) {
-      break;
-    }
-  }
-  if (!rateLimits) {
-    return null;
-  }
-
-  var primary = normalizeWindow(rateLimits.primary);
-  var secondary = normalizeWindow(rateLimits.secondary);
-  if (!primary && !secondary) {
-    return null;
-  }
-
-  var binding = primary || secondary;
-  if (primary && secondary && secondary.remainingPercent < primary.remainingPercent) {
-    binding = secondary;
-  }
-  return {
-    primary,
-    secondary,
-    binding,
-    planType: typedOrNull(rateLimits.plan_type, 'string'),
-    capturedAt: Date.now(),
-  };
-}
-
-async function newestRolloutFiles() {
-  var sessionsDir = join(process.env.CODEX_HOME || join(homedir(), '.codex'), 'sessions');
-  var dayDirs = await collectDayDirs(sessionsDir);
-  dayDirs.sort();
-  var newestDayDirs = dayDirs.slice(-MAX_DAY_DIRS);
-
-  var files = [];
-  for (var dirIndex = 0; dirIndex < newestDayDirs.length; dirIndex++) {
-    var dayDir = newestDayDirs[dirIndex];
-    try {
-      var names = await readdir(dayDir);
-    } catch {
-      continue;
-    }
-
-    for (var nameIndex = 0; nameIndex < names.length; nameIndex++) {
-      var name = names[nameIndex];
-      if (!name.startsWith('rollout-') || !name.endsWith('.jsonl')) {
-        continue;
-      }
-
-      var filePath = join(dayDir, name);
-      try {
-        var fileStat = await stat(filePath);
-      } catch {
-        continue;
-      }
-
-      files.push({ path: filePath, mtimeMs: fileStat.mtimeMs });
-    }
-  }
-
-  files.sort(function (first, second) {
-    return second.mtimeMs - first.mtimeMs;
-  });
-  return files.slice(0, MAX_CANDIDATES);
-}
-
-async function collectDayDirs(sessionsDir) {
-  var dayDirs = [];
-  var yearDirs = await listSubdirectories(sessionsDir);
-  for (var yearIndex = 0; yearIndex < yearDirs.length; yearIndex++) {
-    var monthDirs = await listSubdirectories(yearDirs[yearIndex]);
-    for (var monthIndex = 0; monthIndex < monthDirs.length; monthIndex++) {
-      var monthDayDirs = await listSubdirectories(monthDirs[monthIndex]);
-      for (var dayIndex = 0; dayIndex < monthDayDirs.length; dayIndex++) {
-        dayDirs.push(monthDayDirs[dayIndex]);
-      }
-    }
-  }
-  return dayDirs;
-}
-
-async function listSubdirectories(parentDir) {
-  var subdirectories = [];
-  try {
-    var entries = await readdir(parentDir, { withFileTypes: true });
+    var lines = (await readFile(rolloutPath, 'utf8')).split('\n');
   } catch {
-    return subdirectories;
+    return null;
   }
 
-  for (var entryIndex = 0; entryIndex < entries.length; entryIndex++) {
-    if (!entries[entryIndex].isDirectory()) {
+  for (var lineIndex = lines.length - 1; lineIndex >= 0; lineIndex--) {
+    if (!lines[lineIndex].includes('"rate_limits"')) {
       continue;
     }
 
-    subdirectories.push(join(parentDir, entries[entryIndex].name));
-  }
-  return subdirectories;
-}
+    try {
+      var rateLimits = JSON.parse(lines[lineIndex]).payload.rate_limits;
+    } catch {
+      continue;
+    }
 
-async function lastRateLimits(path) {
-  var fileHandle = await open(path, 'r');
-  try {
-    var { size } = await fileHandle.stat();
-    var length = Math.min(size, MAX_TAIL_BYTES);
-    var buffer = Buffer.alloc(length);
-    await fileHandle.read(buffer, 0, length, size - length);
+    if (!rateLimits) {
+      continue;
+    }
 
-    var lines = buffer.toString('utf8').split('\n');
-    for (var lineIndex = lines.length - 1; lineIndex >= 0; lineIndex--) {
-      var line = lines[lineIndex];
-      if (!line.includes('"rate_limits"')) {
+    var remaining = 100;
+    var title = 'KI Kontingent';
+    var usageWindows = [rateLimits.primary, rateLimits.secondary];
+    for (var windowIndex = 0; windowIndex < usageWindows.length; windowIndex++) {
+      var usage = usageWindows[windowIndex];
+      if (!usage || typeof usage.used_percent !== 'number') {
         continue;
       }
 
-      try {
-        var entry = JSON.parse(line);
-      } catch {
-        continue;
-      }
-
-      if (!entry.payload) {
-        continue;
-      }
-
-      var rateLimits = entry.payload.rate_limits;
-      if (rateLimits && (rateLimits.primary || rateLimits.secondary)) {
-        return rateLimits;
+      var windowRemaining = Math.round(100 - usage.used_percent);
+      remaining = Math.min(remaining, windowRemaining);
+      title += `\n${WINDOW_NAMES[usage.window_minutes] || Math.round(usage.window_minutes / 60) + 'h'}: ${windowRemaining}% frei`;
+      if (usage.resets_at) {
+        title += ', Reset ' + new Date(usage.resets_at * 1000).toLocaleString('de-DE', { timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
       }
     }
-    return null;
-  } finally {
-    await fileHandle.close();
+    return { remaining, title };
   }
-}
-
-function normalizeWindow(rateWindow) {
-  if (!rateWindow || typeof rateWindow.used_percent !== 'number') {
-    return null;
-  }
-
-  var used = Math.max(0, Math.min(100, rateWindow.used_percent));
-  return {
-    usedPercent: Math.round(used * 10) / 10,
-    remainingPercent: Math.round((100 - used) * 10) / 10,
-    windowMinutes: typedOrNull(rateWindow.window_minutes, 'number'),
-    resetsAt: typedOrNull(rateWindow.resets_at, 'number'),
-  };
-}
-
-function typedOrNull(value, type) {
-  if (typeof value !== type) {
-    return null;
-  }
-
-  return value;
+  return null;
 }

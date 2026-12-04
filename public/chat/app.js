@@ -59,7 +59,6 @@ var REPORT_CONTEXT_TEXT_MAX = 500;
 var INPUT_MAX_HEIGHT_PX = 200;
 var SCROLLED_UP_PX = 40;
 var AT_BOTTOM_PX = 20;
-var RESET_WITH_DATE_MS = 22 * 3600 * 1000;
 var MAX_MESSAGE_LENGTH = 2000;
 
 var SVG_SPINNER = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10" stroke-dasharray="20 44"/></svg>';
@@ -93,7 +92,7 @@ var reportSendButtonEl = document.getElementById('report-send');
 var reportCancelButtonEl = document.getElementById('report-cancel');
 var reportErrorEl = document.getElementById('report-error');
 var sessionStatusEl = document.getElementById('session-status');
-var burnEls = document.querySelectorAll('[data-burn]');
+var burnRateEl = document.getElementById('burn-rate');
 var chatThemeButtonEl = document.getElementById('btn-theme');
 var landingThemeButtonEl = document.getElementById('landing-theme');
 var vaultSelectorEl = document.getElementById('vault-selector');
@@ -744,89 +743,19 @@ function setInputEnabled(enabled) {
 }
 
 function updateBurnRate(burnRate) {
-  var remaining = burnRate.binding.remainingPercent;
-  var color = burnColor(remaining);
-  var label = 'übrig: ' + Math.round(remaining) + '%';
-
-  var title = '';
-  if (burnRate.planType) {
-    title = 'KI Kontingent (' + burnRate.planType + ')';
+  var level = 'ok';
+  if (burnRate.remaining < 50) {
+    level = 'warn';
   }
-  var usageWindows = [burnRate.primary, burnRate.secondary];
-  for (var windowIndex = 0; windowIndex < usageWindows.length; windowIndex++) {
-    var usageWindow = usageWindows[windowIndex];
-    if (!usageWindow) {
-      continue;
-    }
-
-    if (title) {
-      title += '\n';
-    }
-    title += burnWindowName(usageWindow.windowMinutes) + ': ' + Math.round(usageWindow.remainingPercent) + '% frei';
-    if (usageWindow.resetsAt) {
-      title += ', Reset ' + formatBurnReset(usageWindow.resetsAt);
-    }
+  if (burnRate.remaining <= 30) {
+    level = 'low';
   }
 
-  for (var burnIndex = 0; burnIndex < burnEls.length; burnIndex++) {
-    var burnEl = burnEls[burnIndex];
-    burnEl.classList.remove('hidden');
-    burnEl.style.setProperty('--burn', color);
-    burnEl.setAttribute('title', title);
-    burnEl.querySelector('.burn-rate-fill').style.width = remaining + '%';
-    burnEl.querySelector('.burn-rate-label').textContent = label;
-  }
-}
-
-function burnColor(remaining) {
-  var blue = [79, 143, 247];
-  var amber = [230, 160, 40];
-  var red = [222, 70, 66];
-  var rgb;
-  if (remaining >= 50) {
-    rgb = blue;
-  } else if (remaining <= 30) {
-    rgb = red;
-  } else if (remaining >= 42) {
-    rgb = mixColor(blue, amber, (50 - remaining) / 8);
-  } else {
-    rgb = mixColor(amber, red, (42 - remaining) / 12);
-  }
-  return 'rgb(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ')';
-}
-
-function mixColor(from, to, ratio) {
-  return [
-    Math.round(from[0] + (to[0] - from[0]) * ratio),
-    Math.round(from[1] + (to[1] - from[1]) * ratio),
-    Math.round(from[2] + (to[2] - from[2]) * ratio),
-  ];
-}
-
-function burnWindowName(minutes) {
-  if (minutes === 300) {
-    return '5h';
-  }
-
-  if (minutes === 10080) {
-    return 'Woche';
-  }
-
-  if (minutes > 0) {
-    return Math.round(minutes / 60) + 'h';
-  }
-
-  return 'Fenster';
-}
-
-function formatBurnReset(seconds) {
-  var resetDate = new Date(seconds * 1000);
-  var time = resetDate.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
-  if (resetDate.getTime() - Date.now() > RESET_WITH_DATE_MS) {
-    return resetDate.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' }) + ' ' + time;
-  }
-
-  return time;
+  burnRateEl.classList.remove('hidden');
+  burnRateEl.dataset.level = level;
+  burnRateEl.title = burnRate.title;
+  burnRateEl.querySelector('.burn-rate-fill').style.width = burnRate.remaining + '%';
+  burnRateEl.querySelector('.burn-rate-label').textContent = 'übrig: ' + burnRate.remaining + '%';
 }
 
 function appendNotice(className, text, wrapClass = 'msg-wrap') {
