@@ -182,7 +182,7 @@ chatSpeedButtonEl.addEventListener('click', toggleSpeed);
 landingSendButtonEl.addEventListener('click', sendMessage);
 
 chatSendButtonEl.addEventListener('click', function () {
-  if (runningTurnId && !chatInputEl.value.trim()) {
+  if (isTurnRunning() && !chatInputEl.value.trim()) {
     cancelTurn();
     return;
   }
@@ -226,12 +226,18 @@ reportOverlayEl.addEventListener('click', function (event) {
   }
 });
 
+function isTurnRunning() {
+  var chatIndex = findChatIndex(activeChatId);
+  return Boolean(runningTurnId) || (chatIndex > -1 && chats[chatIndex].running);
+}
+
 function openChat(chatId) {
   closeSidebarOnMobile();
   if (chatId === activeChatId) {
     return;
   }
 
+  failChatCreation('Du hast den Chat gewechselt, bevor der neue Chat angelegt war.');
   activeChatId = chatId;
   runningTurnId = null;
   cancelRequested = false;
@@ -264,16 +270,29 @@ function ensureChat() {
     return Promise.reject(new Error('Keine Verbindung zum Server.'));
   }
 
-  chatCreation = Promise.withResolvers();
-  chatCreation.requestId = Date.now().toString(36) + Math.random().toString(36).slice(2);
-  sendJson({ type: 'create_chat', requestId: chatCreation.requestId, vault: selectedVault });
-  return chatCreation.promise;
+  var creation = { requestId: Date.now().toString(36) + Math.random().toString(36).slice(2) };
+  creation.promise = new Promise(function (resolve, reject) {
+    creation.resolve = resolve;
+    creation.reject = reject;
+  });
+  chatCreation = creation;
+  sendJson({ type: 'create_chat', requestId: creation.requestId, vault: selectedVault });
+  return creation.promise;
+}
+
+function failChatCreation(message) {
+  if (!chatCreation) {
+    return;
+  }
+
+  chatCreation.reject(new Error(message));
+  chatCreation = null;
 }
 
 function updateSendButtons() {
   var sendable = canSend();
   landingSendButtonEl.disabled = !sendable || !landingInputEl.value.trim();
-  if (runningTurnId && !chatInputEl.value.trim()) {
+  if (isTurnRunning() && !chatInputEl.value.trim()) {
     chatSendButtonEl.innerHTML = SVG_STOP;
     chatSendButtonEl.classList.add('stop-btn');
     chatSendButtonEl.title = 'Antwort stoppen';
@@ -359,10 +378,7 @@ function connect() {
     connected = false;
     logClient('ws close ' + event.code);
     updateSendButtons();
-    if (chatCreation) {
-      chatCreation.reject(new Error('Die Verbindung wurde unterbrochen.'));
-      chatCreation = null;
-    }
+    failChatCreation('Die Verbindung wurde unterbrochen.');
     if (reportPending) {
       reportPending = false;
       reportErrorEl.textContent = 'Die Verbindung wurde unterbrochen. Bitte sende den Bugreport erneut.';
@@ -431,6 +447,7 @@ function handleEvent(msg) {
     case 'chat_updated':
       replaceChat(msg.chat);
       renderChats();
+      updateSendButtons();
       break;
 
     case 'chat_deleted':
@@ -635,6 +652,7 @@ function renderChats() {
 
 function startNewChat() {
   closeSidebarOnMobile();
+  failChatCreation('Du hast einen neuen Chat begonnen, bevor der vorige angelegt war.');
   activeChatId = null;
   runningTurnId = null;
   cancelRequested = false;
@@ -671,6 +689,7 @@ function handleChatOpened(msg) {
   renderChat(msg.history, msg.live);
 
   var sentMessages = pendingMessages;
+  var lostMessages = 0;
   pendingMessages = [];
   for (var pendingIndex = 0; pendingIndex < sentMessages.length; pendingIndex++) {
     var pending = sentMessages[pendingIndex];
@@ -681,6 +700,8 @@ function handleChatOpened(msg) {
     }
 
     if (!historyHasEntry(msg.history, pending.clientMessageId)) {
+      lostMessages++;
+      showChatView();
       restoreMessage(pending);
       appendNotice('msg-error', 'Deine Nachricht kam wegen der unterbrochenen Verbindung nicht an. Sende sie bitte noch einmal.');
     }
@@ -690,7 +711,8 @@ function handleChatOpened(msg) {
   history.replaceState(null, '', '#chat/' + encodeURIComponent(chat.id));
   renderVaultSelector();
   updateVaultBadge();
-  if (msg.history.length > 0 || msg.live || pendingMessages.length > 0) {
+  showAiStatus();
+  if (msg.history.length > 0 || msg.live || pendingMessages.length > 0 || lostMessages > 0) {
     showChatView();
   } else {
     showLanding();
@@ -824,17 +846,11 @@ function handleError(msg) {
       restoreMessage(pendingMessages[pendingIndex]);
     }
   } else if (chatCreation && msg.requestId === chatCreation.requestId) {
-    chatCreation.reject(new Error(msg.message));
-    chatCreation = null;
+    failChatCreation(msg.message);
   }
 
   if (!isChat) {
     setStatus('error', msg.message);
-    return;
-  }
-
-  if (msg.kind === 'limit') {
-    appendNotice('msg-limit', msg.message);
     return;
   }
   appendNotice('msg-error', msg.message);
