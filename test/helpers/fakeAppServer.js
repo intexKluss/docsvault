@@ -19,6 +19,7 @@ export function fakeAppServer() {
     spawns: [],
     requests: [],
     clientNotifications: [],
+    order: [],
     child: null,
     ignoreStdinEnd: false,
 
@@ -128,6 +129,7 @@ export function fakeAppServer() {
   async function handleClientLine(child, line) {
     var message = JSON.parse(line);
     if (message.id === undefined) {
+      fake.order.push(message.method);
       fake.clientNotifications.push(message);
       return;
     }
@@ -139,6 +141,7 @@ export function fakeAppServer() {
       return;
     }
 
+    fake.order.push(message.method);
     fake.requests.push({ method: message.method, params: message.params });
     var handler = handlers.get(message.method);
     if (!handler) {
