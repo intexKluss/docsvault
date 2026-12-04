@@ -141,13 +141,18 @@ export function renderChat(history, live) {
 }
 
 export function addUserMessage(entry, pending) {
+  var waitingBlock = null;
   if (currentAiBlock && currentAiBlock.querySelector('.thinking-indicator')) {
-    currentAiBlock.remove();
+    waitingBlock = currentAiBlock;
   }
 
   appendUserBubble(entry, pending);
-  currentAiBlock = createAiBlock(null);
-  currentAiBlock.innerHTML = THINKING_HTML;
+  if (waitingBlock) {
+    messagesEl.appendChild(waitingBlock);
+  } else {
+    currentAiBlock = createAiBlock(null);
+    currentAiBlock.innerHTML = THINKING_HTML;
+  }
   scrollToBottom(true);
 }
 
@@ -165,9 +170,14 @@ export function removeUserMessage(messageId) {
   }
 
   var placeholder = userWrap.nextElementSibling;
-  if (placeholder && placeholder === currentAiBlock && placeholder.querySelector('.thinking-indicator')) {
+  if (placeholder && placeholder === currentAiBlock && !placeholder.dataset.turnId && placeholder.querySelector('.thinking-indicator')) {
     placeholder.remove();
     currentAiBlock = null;
+  }
+
+  var previousEl = userWrap.previousElementSibling;
+  if (!currentAiBlock && previousEl && previousEl.classList.contains('msg-ai') && !previousEl.classList.contains('finished')) {
+    currentAiBlock = previousEl;
   }
   userWrap.remove();
 }
@@ -261,6 +271,8 @@ export function completeItem(entry) {
     finishToolCard(liveItem.element, entry);
   } else if (entry.kind === 'compaction') {
     liveItem.element.textContent = COMPACTION_DONE_TEXT;
+  } else if (entry.kind === 'reasoning' && !entry.text.trim()) {
+    liveItem.element.remove();
   } else if (entry.kind === 'reasoning') {
     renderFinalMarkdown(liveItem.element.querySelector('.thought-text'), entry.text);
     liveItem.element.querySelector('.thought-title').textContent = thoughtTitle(entry.text);
@@ -288,7 +300,9 @@ export function showFileChange(change, turnId) {
 
   if (change.diff) {
     var summary = card.querySelector('summary');
-    summary.insertAdjacentHTML('beforeend', '<span class="stat plus">+' + change.diff.additions + '</span><span class="stat minus">-' + change.diff.deletions + '</span>' + SVG_CHEVRON);
+    summary.insertAdjacentHTML('beforeend', '<span class="stat plus"></span><span class="stat minus"></span>' + SVG_CHEVRON);
+    summary.querySelector('.plus').textContent = '+' + change.diff.additions;
+    summary.querySelector('.minus').textContent = '-' + change.diff.deletions;
     card.appendChild(createDiffBody(change.diff));
     card.open = change.diff.lines.length <= OPEN_DIFF_MAX_LINES;
   }
@@ -297,8 +311,9 @@ export function showFileChange(change, turnId) {
 }
 
 export function finishTurn(entry) {
-  for (var itemId in liveItems) {
-    finishOpenItem(liveItems[itemId]);
+  var openItemIds = Object.keys(liveItems);
+  for (var openItemIndex = 0; openItemIndex < openItemIds.length; openItemIndex++) {
+    finishOpenItem(liveItems[openItemIds[openItemIndex]]);
   }
   liveItems = {};
   dirtyItemIds = [];
@@ -320,6 +335,7 @@ export function finishTurn(entry) {
   var lastBlock = blocks[blocks.length - 1];
   for (var blockIndex = 0; blockIndex < blocks.length; blockIndex++) {
     var block = blocks[blockIndex];
+    block.classList.add('finished');
     var thinkingIndicator = block.querySelector('.thinking-indicator');
     if (thinkingIndicator) {
       thinkingIndicator.remove();
@@ -402,7 +418,7 @@ export function toolLabel(item) {
   }
 
   var label = TOOL_LABELS[labelKey];
-  if (item.status === 'completed' || item.status === 'failed') {
+  if (item.status === 'completed') {
     label = TOOL_DONE_LABELS[labelKey];
   }
 
@@ -674,7 +690,7 @@ function finishToolCard(card, entry) {
   var resultEl = card.querySelector('.tool-card-result');
   if (entry.error) {
     resultEl.classList.add('error');
-    resultEl.textContent = entry.error.message;
+    resultEl.textContent = entry.error;
     return;
   }
 

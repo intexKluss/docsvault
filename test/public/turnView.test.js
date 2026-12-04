@@ -25,7 +25,7 @@ describe('toolLabel', function () {
     assert.equal(toolLabel({ tool: 'workspace_read', status: 'completed', arguments: { path: 'rechnung.js' } }), 'Datei gelesen: rechnung.js');
     assert.equal(toolLabel({ tool: 'workspace_list', status: 'completed', arguments: {} }), 'Arbeitsordner gelesen');
     assert.equal(toolLabel({ tool: 'workspace_write', arguments: { path: 'neu/a.js', content: 'x' } }), 'Schreibe Datei: neu/a.js');
-    assert.equal(toolLabel({ tool: 'workspace_delete', status: 'failed', arguments: { path: 'a.js' } }), 'Datei gelöscht: a.js');
+    assert.equal(toolLabel({ tool: 'workspace_delete', status: 'failed', arguments: { path: 'a.js' } }), 'Lösche Datei: a.js');
   });
 
   it('shows the first result line of docsvault_check when done', function () {
