@@ -91,6 +91,51 @@ Als Seite zählt überall dasselbe: Dateien mit kleiner Endung `.md`, keine Syml
 
 ## Chat Backend
 
+`src/chat/appServer.js` startet den `codex app-server` als Kindprozess und spricht mit ihm JSON RPC ohne `jsonrpc` Feld, eine JSON Zeile pro Nachricht über stdin und stdout. Eine Nachricht mit `id` und `method` ist ein Server Request, mit `id` ohne `method` eine Antwort, ohne `id` eine Notification. Die IDs beginnen bei 0, deshalb prüft der Code immer `id !== undefined`. Unlesbare Zeilen und stderr landen ohne Terminalfarben als `[codex] …` im Log. `stop()` schließt stdin und beendet den Prozess nach 5 s hart. Neu starten kann `AppServer` nicht, das macht die Bridge.
+
+`src/chat/codexBridge.js` hält genau einen `AppServer`. Ohne `CODEX_PATH` startet sie `node` mit `@openai/codex/bin/codex.js`, mit `CODEX_PATH` diese Datei direkt, jeweils mit `app-server --listen stdio://`, `-c web_search="disabled"`, `-c model_auto_compact_token_limit=<CODEX_AUTO_COMPACT_TOKENS>` (Standard 400000) und `--disable` für `shell_tool`, `unified_exec`, `view_image`, `multi_agent`, `goals`, `image_generation`, `apps`, `plugins`, `browser_use`, `computer_use` und `tool_suggest`. Das Environment ist `process.env` plus `127.0.0.1,localhost` in `NO_PROXY` und `no_proxy` und das getrimmte `API_TOKEN`.
+
+**Handshake und Status:** `initialize` mit `clientInfo` docsvault und der Version aus `package.json`, dann `initialized`, `account/read` und `account/rateLimits/read`. Danach ist der Status `ready`. Fehlt der Login (`account: null` und `requiresOpenaiAuth`), stoppt die Bridge den Prozess und geht auf `error` mit "Die Anmeldung für den KI Chat fehlt oder ist abgelaufen. Bitte informiere einen Administrator." Das nächste `ensureThread` startet den Prozess neu und prüft den Login noch einmal, ein `codex login` wirkt also ohne Neustart des Servers. Scheitert nur das Lesen der Rate Limits, ist die Bridge trotzdem `ready` und `burnRate` bleibt `null`. Jeder Statuswechsel (`starting`, `ready`, `restarting`, `error`) kommt als Event `status`. Requests während des Handshakes warten auf sein Ende, sonst wirft jeder Aufruf mit der Statusmeldung.
+
+**Threads:** `ensureThread(chat)` gibt einen geladenen Thread sofort zurück, lädt einen bekannten per `thread/resume` mit `excludeTurns: true` und legt sonst einen per `thread/start` an. Fehlt der Rollout ("no rollout found", auch bei Threads ohne ersten Turn), startet sie einen neuen Thread und gibt dessen ID zurück. Beide Aufrufe bekommen dieselben Parameter: Modell aus `CODEX_MODEL` (Standard `gpt-6.2-sol`), `cwd` gleich Repo Root, `approvalPolicy: 'on-request'`, `approvalsReviewer: 'user'`, `sandbox: 'read-only'`, den System Prompt für den Vault des Chats als `developerInstructions` und den MCP Server `docsvault_chat` (siehe [MCP Chat Endpunkt](#mcp-chat-endpunkt)). Ohne `approvalsReviewer` würde ein Thread `approvals_reviewer` aus der `config.toml` erben und ein Codex Subagent statt der Bridge über Freigaben entscheiden. `unloadThread` schickt `thread/unsubscribe`, `deleteThread` schickt `thread/delete`.
+
+**Turns:** `startTurn` schickt `turn/start` mit `clientUserMessageId`, Modell, `effort` (`low` bei `mode: 'fast'`, sonst `high`) und `summary: 'auto'`. Das Modell steht in jedem Turn, damit ein alter Thread nach einem Modellwechsel das aktuelle nimmt, und `effort` muss rein, weil der Thread sonst `model_reasoning_effort` aus der `config.toml` erbt. Der Text bekommt den Präfix `[SCHNELL]` oder `[GRÜNDLICH]`, dazu "Angehängt (im Arbeitsordner): a.js, bild.png (als Bild beigefügt)" und "Der Nutzer hat seit deiner letzten Antwort diese Dateien geändert: …". Jedes Bild geht zusätzlich als `localImage` mit absolutem Pfad mit. `steerTurn` schickt dieselben Teile ohne Präfix per `turn/steer` mit `expectedTurnId`. Scheitert der Steer, trägt der Fehler `stillActive`, und das ist nur `true`, wenn die Bridge den Turn noch als laufend kennt. `interruptTurn` schickt `turn/interrupt`, das Ende kommt als `turnCompleted` mit `interrupted`. `attachments` (`{ path, absPath, isImage }`) und `changedFiles` (relative Pfade) sind immer Listen, notfalls leer.
+
+**Events:** `onEvent(listener)` liefert diese Events:
+
+```js
+{ type: 'status', state, message }
+{ type: 'burnRate', remaining, title }
+{ type: 'turnStarted', threadId, turnId }
+{ type: 'itemStarted', threadId, turnId, item }
+{ type: 'itemDelta', threadId, turnId, itemId, kind: 'agentText'|'reasoning', delta, part }
+{ type: 'toolProgress', threadId, itemId, message }
+{ type: 'itemCompleted', threadId, turnId, item }
+{ type: 'contextUsage', threadId, usedTokens, windowTokens }
+{ type: 'turnCompleted', threadId, turnId, status: 'completed'|'interrupted'|'failed', durationMs, error: { message, kind? } | null }
+
+item = { id, kind: 'agentText', phase, text }
+     | { id, kind: 'reasoning', text }                // Summary Teile mit Leerzeile verbunden
+     | { id, kind: 'tool', server, tool, arguments, status, result, error, durationMs }   // result: Texte aus content, error: Meldung
+     | { id, kind: 'compaction' }
+```
+
+`part` ist bei Reasoning der `summaryIndex`, bei Text immer 0. Bei `itemStarted` sind `text` leer und `result`, `error` und `durationMs` `null`. Nach einem Abbruch oder Absturz kommt für angefangene Items kein `itemCompleted`, und `durationMs` ist nach einem Absturz `null`. `turn/started`, die `item/*` Notifications für `agentMessage`, `reasoning`, `mcpToolCall` und `contextCompaction`, die Deltas, `item/mcpToolCall/progress`, `thread/tokenUsage/updated` (`last.totalTokens` und `modelContextWindow`) und `turn/completed` werden normalisiert weitergereicht. `userMessage` Items und alle anderen Notifications ignoriert die Bridge, mit `CODEX_DEBUG` loggt sie sie. `warning`, `configWarning`, `deprecationNotice`, `model/rerouted` und `thread/compacted` stehen immer im Log. `account/rateLimits/updated` ist ein Teilupdate: Fehlt ein Fenster, gilt das letzte. `burnRate` kommt nur, wenn sich Prozent oder Titel ändern. Den Text formatiert `formatBurnRate` aus `src/chat/codexUsage.js`.
+
+**Fehler:** Pro Turn zählt der erste `error` ohne `willRetry`, Wiederholungen landen nur im Log. Bei `failed` übersetzt `describeTurnError` den `codexErrorInfo`: Kontingent (`usageLimitExceeded`, `rateLimitExceeded`) mit `kind: 'limit'` und der Resetzeit des aufgebrauchten Fensters in Europe/Berlin, notfalls aus "try again at …", dazu Login, Verbindung, zu langer Chat und Überlast, sonst eine allgemeine Meldung. Meldet `mcpServer/startupStatus/updated` während eines Threads `failed` für `docsvault_chat`, wird der nächste gescheiterte Turn zu "Die KI erreicht die Doku gerade nicht." Dieselbe Meldung kommt, wenn `thread/start` oder `thread/resume` mit "required MCP servers failed to initialize" ablehnen. `ensureThread`, `startTurn` und `steerTurn` werfen nur deutsche Meldungen für den Nutzer, der Codex Fehler steckt in `cause` und im Log. `interruptTurn`, `unloadThread` und `deleteThread` werfen die Codex Fehler direkt.
+
+**Absturz:** Endet der Prozess ungeplant, lehnt `AppServer` alle offenen Requests ab, jeder laufende Turn bekommt `turnCompleted` mit `failed` und "Die KI wurde neu gestartet, die laufende Antwort ist verloren. Bitte frag noch einmal.", die Liste der geladenen Threads wird geleert und der Status geht auf `restarting`. Der Neustart folgt nach 1, 2, 5, 10 und danach alle 30 s. Nach einem erfolgreichen Handshake beginnt die Reihe wieder bei 1 s. Der nächste Turn eines Chats lädt seinen Thread per `thread/resume` neu.
+
+**Eigenes `CODEX_HOME`:** Codex liest `config.toml`, `AGENTS.md`, Hooks, `notify` und den Login aus `CODEX_HOME` (Standard `~/.codex`) und legt dort auch die Rollouts ab. Mit dem persönlichen `~/.codex` sieht jeder Chat Thread deshalb die eigenen MCP Server und die eigene `AGENTS.md`, und die Chats tauchen im eigenen Codex Verlauf auf. Abschalten lässt sich das pro Thread nicht sauber: `-c mcp_servers.<name>.enabled=false` geht verloren, weil die Thread Config `mcp_servers` ersetzt, und die globale `AGENTS.md` hat keinen Schalter. Docsvault bekommt deshalb ein eigenes `CODEX_HOME` mit eigenem Login. Im Container ist das das Volume unter `/home/node/.codex`. Lokal liegt es außerhalb des Repos, damit der Login nie in einem Docker Build Kontext landet. Einmalig so, der Ordner muss vorher existieren:
+
+```powershell
+mkdir $HOME/.docsvaultCodex
+$env:CODEX_HOME = "$HOME/.docsvaultCodex"; npx codex login
+$env:CODEX_HOME = "$HOME/.docsvaultCodex"; npm run dev
+```
+
+Den vorhandenen `auth.json` zu kopieren ist keine Lösung: Der ChatGPT Login rotiert den Refresh Token, die Kopie und das Original melden sich gegenseitig ab, sobald eine Seite den Token erneuert. Lädt ein Thread trotzdem eine fremde `AGENTS.md` oder einen fremden MCP Server, warnt die Bridge einmal im Log.
+
 ## Chat Ablauf
 
 ## Datenablage

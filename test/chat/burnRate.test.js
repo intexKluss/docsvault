@@ -1,52 +1,39 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { after, before, describe, it } from 'node:test';
-import { readBurnRate } from '../../src/chat/codexUsage.js';
+import { describe, it } from 'node:test';
+import { formatBurnRate, formatResetTime } from '../../src/chat/codexUsage.js';
 
-var RATE_LIMITS = {
-  primary: { used_percent: 28, window_minutes: 300, resets_at: 1782416513 },
-  secondary: { used_percent: 5, window_minutes: 10080, resets_at: 1783003313 },
-};
+var FIVE_HOUR_RESET = Date.UTC(2026, 11, 4, 14, 30) / 1000;
+var WEEK_RESET = Date.UTC(2026, 11, 9, 8, 5) / 1000;
 
-describe('codex usage readBurnRate', function () {
-  var home;
-
-  before(function () {
-    home = mkdtempSync(join(tmpdir(), 'codex-home-'));
-    process.env.CODEX_HOME = home;
-    writeRollout(home, '2026/06/24', 'rollout-2026-06-24T10-00-00-old.jsonl', { primary: { used_percent: 90, window_minutes: 300 } });
-    writeRollout(home, '2026/06/25', 'rollout-2026-06-25T09-00-00-early.jsonl', { primary: { used_percent: 80, window_minutes: 300 } });
-    writeRollout(home, '2026/06/25', 'rollout-2026-06-25T10-00-00-late.jsonl', RATE_LIMITS);
-  });
-
-  after(function () {
-    delete process.env.CODEX_HOME;
-    rmSync(home, { recursive: true, force: true });
-  });
-
-  it('reads only the newest rollout and reports the tighter window', async function () {
-    var burnRate = await readBurnRate();
+describe('codex usage formatBurnRate', function () {
+  it('reports the tighter window and both windows in the title', function () {
+    var burnRate = formatBurnRate({
+      primary: { usedPercent: 28, windowDurationMins: 300, resetsAt: FIVE_HOUR_RESET },
+      secondary: { usedPercent: 5, windowDurationMins: 10080, resetsAt: WEEK_RESET },
+    });
 
     assert.equal(burnRate.remaining, 72);
-    assert.match(burnRate.title, /5h: 72% frei, Reset /);
-    assert.match(burnRate.title, /Woche: 95% frei, Reset /);
+    assert.equal(burnRate.title, 'KI Kontingent\n5h: 72% frei, Reset 04.12., 15:30\nWoche: 95% frei, Reset 09.12., 09:05');
   });
 
-  it('returns null without any codex session', async function () {
-    process.env.CODEX_HOME = join(home, 'missing');
-    try {
-      assert.equal(await readBurnRate(), null);
-    } finally {
-      process.env.CODEX_HOME = home;
-    }
+  it('names unknown windows by hours and skips a missing window and reset', function () {
+    var burnRate = formatBurnRate({ primary: null, secondary: { usedPercent: 60.4, windowDurationMins: 1440, resetsAt: null } });
+
+    assert.equal(burnRate.remaining, 40);
+    assert.equal(burnRate.title, 'KI Kontingent\n24h: 40% frei');
+  });
+
+  it('never reports less than zero percent', function () {
+    var burnRate = formatBurnRate({ primary: { usedPercent: 104, windowDurationMins: 300, resetsAt: null }, secondary: null });
+
+    assert.equal(burnRate.remaining, 0);
+  });
+
+  it('returns the full quota without windows', function () {
+    assert.deepEqual(formatBurnRate({ primary: null, secondary: null }), { remaining: 100, title: 'KI Kontingent' });
+  });
+
+  it('formats reset times in Europe/Berlin', function () {
+    assert.equal(formatResetTime(Date.UTC(2026, 6, 1, 22, 15) / 1000), '02.07., 00:15');
   });
 });
-
-function writeRollout(home, day, name, rateLimits) {
-  var dayDir = join(home, 'sessions', day);
-  mkdirSync(dayDir, { recursive: true });
-  var line = JSON.stringify({ type: 'event_msg', payload: { type: 'token_count', rate_limits: rateLimits } });
-  writeFileSync(join(dayDir, name), line + '\n');
-}
