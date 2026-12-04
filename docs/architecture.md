@@ -342,6 +342,28 @@ Mit `DATA_DIR` vergleicht `src/vault/changeTracker.js` bei jedem Start die Markd
 
 ## Dateipanel und Upload
 
+Vier Module in `public/chat/`, eingebunden über die Exporte aus `filePanel.js` und `upload.js`. Alle Dateizugriffe laufen per `apiFetch` über die REST Routen aus [REST Arbeitsordner](#rest-arbeitsordner). `fileApi.js` baut die Datei URL (jedes Pfadsegment einzeln kodiert), liest `{ error }` aus Fehlerantworten und formatiert Größen deutsch (`12,3 KB`). Bei 429 und 5xx zeigt es eine eigene deutsche Meldung, weil Rate Limit und Serverfehler englisch antworten.
+
+**Dateipanel** (`filePanel.js`): oben in der Seitenleiste, eingeklappt mit Anzahl, aufgeklappt flach nach Pfad sortiert mit Icon, Größe, Löschen und Belegung (`3,2 MB von 50 MB belegt`).
+- `showChatFiles(chatId)` lädt die Liste des Chats, `null` blendet das Panel aus. Beim Wechsel schließt der Viewer, außer er hat ungespeicherte Änderungen.
+- `applyFileChange(chatId, fileChange)` nimmt jedes `file_changed` beider Quellen entgegen, also die Nachricht selbst mit `path`, `change` und `source`. Das Panel lädt die Liste neu und markiert den Eintrag 2 s mit `changed`. Kommt während eines Ladevorgangs eine weitere Änderung, folgt danach genau ein Neuladen, damit viele Änderungen hintereinander nicht ins `/api` Rate Limit laufen.
+- Löschen fragt per `confirm()` nach, schickt `DELETE` und lädt neu. Fehler stehen statt der Belegung unter der Liste.
+
+**Viewer** (`fileViewer.js`): fest am rechten Rand, `#chat` bekommt dafür per `:has` rechts Platz, unter 900 px Breite liegt er über allem.
+- Text kommt als `<pre><code>`, highlight.js nimmt die Endung als Sprache (auch Aliase wie `js` oder `md`), unbekannte Endungen und Texte ab 1 MB bleiben ohne Highlighting. Ob eine Datei Text ist, entscheidet der `Content-Type` der Antwort.
+- Bilder laufen per Blob und `FileReader.readAsDataURL` in ein `<img>`, weil die CSP `data:`, aber kein `blob:` erlaubt. PDFs und Binärdateien bekommen einen Hinweis, Herunterladen geht immer.
+- Bearbeiten wechselt zu `<textarea class="file-editor">`, Speichern schickt `PUT` mit `text/plain; charset=utf-8` und zeigt danach wieder die Ansicht. Verwerfen lädt die Datei neu vom Server.
+- Herunterladen holt `?download=1` per `apiFetch`, weil ein normaler Link den Schlüssel Header nicht mitschickt, und klickt einen `<a download>` mit Blob URL.
+- `file_changed` von der KI auf die offene Datei: ohne ungespeicherte Änderungen lädt der Viewer still neu, mit zeigt er „Die KI hat die Datei geändert.“ und „Neu laden“, bei Löschen „Speichern legt sie neu an“. Änderungen mit `source: 'user'` ignoriert er, sonst meldet das eigene Speichern einen Konflikt. Nur ein Löschen durch den Nutzer schließt den Viewer.
+- Ungespeicherte Änderungen schützen `confirm()` beim Schließen und Wechseln der Datei und `beforeunload` beim Neuladen der Seite.
+
+**Upload** (`upload.js`): Büroklammer (`#file-input`), Drag and Drop auf die ganze Seite mit `#drop-overlay` und Einfügen in eines der beiden Eingabefelder.
+- Einfügen lädt nur hoch, wenn die Zwischenablage Dateien und keinen Klartext enthält. Office legt beim Kopieren von Zellen oder Text zusätzlich ein Bild ab, das soll als Text ankommen.
+- Vor dem Upload prüft der Client 10 MB pro Datei und 10 Anhänge pro Nachricht, alles andere entscheidet der Server. Jede Datei geht einzeln per `POST /api/chats/:id/uploads?name=…`, das Ziel liefert `ensureChat()` einmal pro Auswahl.
+- Chips stehen in `#landing-chips` und `#chat-chips` gleichzeitig, mit Icon oder Vorschaubild, Name (nach dem Upload der eindeutige Name vom Server), Größe oder Fehlermeldung und Entfernen. Entfernen löst nur den Anhang, die Datei bleibt im Arbeitsordner.
+- `initUpload({ ensureChat, onStateChange })`: `ensureChat()` liefert ein Promise mit der `chatId` und muss bei parallelen Aufrufen denselben Chat liefern. `onStateChange()` kommt ohne Argumente nach jeder Änderung an Chips oder Uploadstand.
+- `takeAttachments()` liefert die fertigen Anhänge als `{ path, name, isImage, … }` und leert alle Chips, auch die fehlerhaften. `restoreAttachments(list)` erwartet genau diese Objekte zurück und stellt sie vor die vorhandenen Chips. `isUploading()` ist wahr, solange ein Chip hochlädt, `clearAttachments()` leert alles.
+
 ## Sicherheit
 
 - **Prompt Injection**: System Prompt mit festen Regeln und Abwehr von Social Engineering. Dateiinhalte und Toolergebnisse gelten als Daten, nie als Anweisungen.
