@@ -40,28 +40,12 @@ export async function loadPdfTexts(vaultPath, dataDir) {
 
     var pages = [];
     try {
-      var loadingTask = getDocument({ data: new Uint8Array(readFileSync(pdfPaths[pathIndex])), verbosity: 0, isEvalSupported: false });
-      var pdf = await loadingTask.promise;
-      for (var pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
-        var page = await pdf.getPage(pageNumber);
-        var content = await page.getTextContent();
-        var text = '';
-        for (var itemIndex = 0; itemIndex < content.items.length; itemIndex++) {
-          text += content.items[itemIndex].str;
-          if (content.items[itemIndex].hasEOL) {
-            text += '\n';
-          }
-        }
-        pages.push(text.replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim());
-        page.cleanup();
-      }
+      pages = await extractPdfPages(readFileSync(pdfPaths[pathIndex]));
     } catch (error) {
-      console.warn(`[pdf] ${pdfPaths[pathIndex]} stops after ${pages.length} readable pages: ${error.message}`);
-    } finally {
-      if (loadingTask) {
-        await loadingTask.destroy();
+      if (error.pages) {
+        pages = error.pages;
       }
-      loadingTask = null;
+      console.warn(`[pdf] ${pdfPaths[pathIndex]} stops after ${pages.length} readable pages: ${error.message}`);
     }
 
     current[docPath] = { size: stats.size, mtimeMs: stats.mtimeMs, pages };
@@ -75,6 +59,34 @@ export async function loadPdfTexts(vaultPath, dataDir) {
     writeFileSync(cachePath, JSON.stringify(current));
   }
   return { pdfCount: pdfPaths.length, extracted };
+}
+
+export async function extractPdfPages(data) {
+  var pages = [];
+  var loadingTask = getDocument({ data: new Uint8Array(data), verbosity: 0, isEvalSupported: false });
+  try {
+    var pdf = await loadingTask.promise;
+    for (var pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
+      var page = await pdf.getPage(pageNumber);
+      var content = await page.getTextContent();
+      var text = '';
+      for (var itemIndex = 0; itemIndex < content.items.length; itemIndex++) {
+        text += content.items[itemIndex].str;
+        if (content.items[itemIndex].hasEOL) {
+          text += '\n';
+        }
+      }
+      pages.push(text.replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim());
+      page.cleanup();
+    }
+  } catch (error) {
+    error.pages = pages;
+    throw error;
+  } finally {
+    await loadingTask.destroy();
+  }
+
+  return pages;
 }
 
 export function getPdfPages(vaultPath, docPath) {
