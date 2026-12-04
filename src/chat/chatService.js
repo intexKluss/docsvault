@@ -1,47 +1,576 @@
+import { randomUUID } from 'node:crypto';
+import { lstatSync } from 'node:fs';
+import { fileType, resolveWorkspacePath } from '../workspace/workspace.js';
+
+var DEFAULT_TITLE = 'Neuer Chat';
+var MAX_TITLE_LENGTH = 80;
+var AUTO_TITLE_LENGTH = 60;
+var MAX_ATTACHMENTS = 10;
+var MAX_CLIENT_MESSAGE_ID_LENGTH = 100;
+var MAX_TOOL_TEXT_LENGTH = 2000;
+var INACTIVE_CHAT_MS = 30 * 24 * 60 * 60 * 1000;
+var CLEANUP_INTERVAL_MS = 6 * 60 * 60 * 1000;
+var IDLE_THREAD_MS = 30 * 60 * 1000;
+var IDLE_CHECK_INTERVAL_MS = 5 * 60 * 1000;
+var CHAT_MISSING_MESSAGE = 'Diesen Chat gibt es nicht mehr.';
+var TURN_STARTING_MESSAGE = 'Einen Moment, die Antwort startet gerade.';
+var GENERIC_ERROR_MESSAGE = 'Fehler bei der Verarbeitung. Bitte versuche es erneut.';
+
 export class ChatService {
+  #listeners = new Set();
+  #vaultPrefixes = new Set();
+  #turns = new Map();
+  #threadLastUsed = new Map();
+  #changedFiles = new Map();
+  #cleanupTimer = null;
+  #idleTimer = null;
+
   constructor({ bridge, chatStore, vaultRegistry, maxActiveTurns }) {
     this.bridge = bridge;
     this.chatStore = chatStore;
     this.vaultRegistry = vaultRegistry;
     this.maxActiveTurns = maxActiveTurns;
-    this.listeners = [];
+    for (var vaultIndex = 0; vaultIndex < vaultRegistry.length; vaultIndex++) {
+      this.#vaultPrefixes.add(vaultRegistry[vaultIndex].toolPrefix);
+    }
   }
 
   start() {
+    var chatService = this;
+    this.bridge.onEvent(function (event) {
+      chatService.#handleBridgeEvent(event);
+    });
+
+    this.#removeInactiveChats();
+    this.#cleanupTimer = setInterval(function () {
+      chatService.#removeInactiveChats();
+    }, CLEANUP_INTERVAL_MS);
+    this.#cleanupTimer.unref();
+    this.#idleTimer = setInterval(function () {
+      chatService.#unloadIdleThreads();
+    }, IDLE_CHECK_INTERVAL_MS);
+    this.#idleTimer.unref();
   }
 
   async shutdown() {
+    clearInterval(this.#cleanupTimer);
+    clearInterval(this.#idleTimer);
   }
 
   subscribe(listener) {
-    this.listeners.push(listener);
+    var listeners = this.#listeners;
+    listeners.add(listener);
+    return function () {
+      listeners.delete(listener);
+    };
   }
 
   listChats(keyHash) {
-    return [];
+    var metas = this.chatStore.listChats(keyHash);
+    var chats = [];
+    for (var metaIndex = 0; metaIndex < metas.length; metaIndex++) {
+      chats.push(this.#summarize(metas[metaIndex]));
+    }
+    return chats;
   }
 
-  createChat(keyHash, vault) {
-    return null;
+  createChat(keyHash, vault, requestId) {
+    if (!this.#vaultPrefixes.has(vault)) {
+      throw chatError(400, 'Diesen Vault gibt es nicht.');
+    }
+
+    try {
+      var meta = this.chatStore.createChat(keyHash, vault);
+    } catch (err) {
+      throw chatError(409, err.message);
+    }
+
+    var chat = this.#summarize(meta);
+    this.#emit(keyHash, { type: 'chat_created', requestId, chat });
+    return chat;
   }
 
   openChat(keyHash, chatId) {
-    return null;
+    var history = this.chatStore.readHistory(keyHash, chatId);
+    if (!history) {
+      throw chatError(404, CHAT_MISSING_MESSAGE);
+    }
+
+    var turn = this.#turns.get(chatId);
+    var turnOpen = false;
+    var lastTurnId = null;
+    for (var entryIndex = 0; entryIndex < history.length; entryIndex++) {
+      var entry = history[entryIndex];
+      if (entry.kind === 'user' && !entry.steered) {
+        turnOpen = true;
+        lastTurnId = null;
+      }
+      if (entry.kind === 'turnEnd') {
+        turnOpen = false;
+      }
+      if (entry.turnId) {
+        lastTurnId = entry.turnId;
+      }
+    }
+    if (turnOpen && !turn) {
+      var repairEntry = {
+        kind: 'turnEnd',
+        turnId: lastTurnId,
+        status: 'interrupted',
+        durationMs: null,
+        contextPercent: null,
+        error: { message: 'Die Antwort wurde durch einen Neustart des Servers unterbrochen.' },
+        at: new Date().toISOString(),
+      };
+      this.chatStore.appendHistory(keyHash, chatId, repairEntry);
+      history.push(repairEntry);
+    }
+
+    var meta = this.chatStore.updateChat(keyHash, chatId, { lastActiveAt: new Date().toISOString() });
+    var chat = this.#summarize(meta);
+    this.#emit(keyHash, { type: 'chat_updated', chat });
+
+    var live = null;
+    if (turn) {
+      live = { turnId: turn.turnId, mode: turn.mode, startedAt: turn.startedAt, items: turn.items };
+    }
+    return { chat, history, live };
   }
 
   renameChat(keyHash, chatId, title) {
-    return null;
+    var cleanTitle = '';
+    if (typeof title === 'string') {
+      cleanTitle = title.trim();
+    }
+    if (cleanTitle.length < 1 || cleanTitle.length > MAX_TITLE_LENGTH) {
+      throw chatError(400, `Der Titel muss 1 bis ${MAX_TITLE_LENGTH} Zeichen lang sein.`);
+    }
+
+    var meta = this.chatStore.updateChat(keyHash, chatId, { title: cleanTitle });
+    if (!meta) {
+      throw chatError(404, CHAT_MISSING_MESSAGE);
+    }
+
+    var chat = this.#summarize(meta);
+    this.#emit(keyHash, { type: 'chat_updated', chat });
+    return chat;
   }
 
   async deleteChat(keyHash, chatId) {
+    if (!this.chatStore.getChat(keyHash, chatId)) {
+      throw chatError(404, CHAT_MISSING_MESSAGE);
+    }
+
+    var turn = this.#turns.get(chatId);
+    if (turn && !turn.turnId) {
+      throw chatError(409, TURN_STARTING_MESSAGE);
+    }
+
+    if (turn) {
+      await this.#interrupt(turn);
+    }
+
+    this.#turns.delete(chatId);
+    this.#changedFiles.delete(chatId);
+    var meta = this.chatStore.deleteChat(keyHash, chatId);
+    if (!meta) {
+      return;
+    }
+
+    this.#emit(keyHash, { type: 'chat_deleted', chatId });
+    if (!meta.threadId) {
+      return;
+    }
+
+    this.#threadLastUsed.delete(meta.threadId);
+    try {
+      await this.bridge.deleteThread(meta.threadId);
+    } catch (err) {
+      console.warn(`[chat] ${chatId} thread delete failed: ${err.message}`);
+    }
   }
 
   async sendMessage(keyHash, chatId, { clientMessageId, text, mode, attachments }) {
+    var chat = this.chatStore.getChat(keyHash, chatId);
+    if (!chat) {
+      throw chatError(404, CHAT_MISSING_MESSAGE);
+    }
+    if (typeof clientMessageId !== 'string' || clientMessageId.length < 1 || clientMessageId.length > MAX_CLIENT_MESSAGE_ID_LENGTH || !Array.isArray(attachments)) {
+      throw chatError(400, 'Ungültige Nachricht.');
+    }
+    if (attachments.length > MAX_ATTACHMENTS) {
+      throw chatError(400, `Höchstens ${MAX_ATTACHMENTS} Anhänge pro Nachricht.`);
+    }
+
+    var workspaceDir = this.chatStore.workspaceDir(keyHash, chatId);
+    var turnAttachments = [];
+    var entryAttachments = [];
+    for (var attachmentIndex = 0; attachmentIndex < attachments.length; attachmentIndex++) {
+      var absPath = resolveWorkspacePath(workspaceDir, attachments[attachmentIndex]);
+      var attachmentPath = attachments[attachmentIndex].replaceAll('\\', '/');
+      var stats = lstatSync(absPath, { throwIfNoEntry: false });
+      if (!stats || !stats.isFile()) {
+        throw chatError(400, `Anhang nicht gefunden: ${attachmentPath}`);
+      }
+
+      var isImage = fileType(attachmentPath) === 'image';
+      turnAttachments.push({ path: attachmentPath, absPath, isImage });
+      entryAttachments.push({ path: attachmentPath, isImage });
+    }
+
+    var status = this.bridge.status;
+    if (status.state !== 'ready') {
+      throw chatError(503, status.message || 'Die KI ist gerade nicht bereit. Versuch es gleich noch einmal.');
+    }
+    if (!this.#vaultPrefixes.has(chat.vault)) {
+      throw chatError(400, 'Den Vault dieses Chats gibt es nicht mehr. Starte bitte einen neuen Chat.');
+    }
+
+    var turnMode = 'thorough';
+    if (mode === 'fast') {
+      turnMode = 'fast';
+    }
+
+    var steered = false;
+    var runningTurn = this.#turns.get(chatId);
+    if (runningTurn) {
+      if (!runningTurn.turnId) {
+        throw chatError(409, TURN_STARTING_MESSAGE);
+      }
+
+      try {
+        await this.bridge.steerTurn(runningTurn.threadId, runningTurn.turnId, {
+          clientMessageId,
+          text,
+          attachments: turnAttachments,
+          changedFiles: this.#changedFiles.get(chatId) || [],
+        });
+        steered = true;
+        this.#changedFiles.delete(chatId);
+      } catch (err) {
+        console.warn(`[chat] ${chatId} steer into ${runningTurn.turnId} failed: ${err.message}`);
+        if (err.stillActive) {
+          throw chatError(409, 'Die Nachricht kam nicht mehr in die laufende Antwort. Bitte sende sie noch einmal.');
+        }
+      }
+
+      chat = this.chatStore.getChat(keyHash, chatId);
+      if (!chat) {
+        throw chatError(404, CHAT_MISSING_MESSAGE);
+      }
+    }
+
+    if (!steered && this.#turns.has(chatId)) {
+      throw chatError(409, 'Die Nachricht kam nicht mehr in die laufende Antwort. Bitte sende sie noch einmal.');
+    }
+    if (!steered && this.#turns.size >= this.maxActiveTurns) {
+      throw chatError(503, 'Gerade sind sehr viele Anfragen unterwegs. Versuch es gleich noch einmal.');
+    }
+
+    var now = new Date().toISOString();
+    if (!steered) {
+      var turn = { keyHash, chatId, threadId: null, turnId: null, mode: turnMode, startedAt: now, items: [], contextPercent: null, cancelRequested: false };
+      this.#turns.set(chatId, turn);
+    }
+
+    var entry = { kind: 'user', id: clientMessageId, text, attachments: entryAttachments, steered, at: now };
+    this.chatStore.appendHistory(keyHash, chatId, entry);
+    this.#emit(keyHash, { type: 'user_message', chatId, entry });
+
+    var fields = { lastActiveAt: now };
+    if (!steered && chat.title === DEFAULT_TITLE) {
+      fields.title = text.trim().split('\n')[0].trim().slice(0, AUTO_TITLE_LENGTH);
+    }
+    var meta = this.chatStore.updateChat(keyHash, chatId, fields);
+    this.#emit(keyHash, { type: 'chat_updated', chat: this.#summarize(meta) });
+
+    if (steered) {
+      return;
+    }
+
+    this.#runTurn(turn, meta, { clientMessageId, text, mode: turnMode, attachments: turnAttachments }).catch(function (err) {
+      console.error(`[chat] ${chatId} turn handling failed: ${err.message}`);
+    });
   }
 
   async cancel(keyHash, chatId) {
+    if (!this.chatStore.getChat(keyHash, chatId)) {
+      throw chatError(404, CHAT_MISSING_MESSAGE);
+    }
+
+    var turn = this.#turns.get(chatId);
+    if (!turn) {
+      return;
+    }
+    if (!turn.turnId) {
+      turn.cancelRequested = true;
+      return;
+    }
+
+    await this.#interrupt(turn);
   }
 
   notifyFileChange(keyHash, chatId, change, source) {
+    var turn = this.#turns.get(chatId);
+    if (source === 'agent' && turn) {
+      this.chatStore.appendHistory(keyHash, chatId, {
+        kind: 'fileChange',
+        id: randomUUID(),
+        turnId: turn.turnId,
+        path: change.path,
+        change: change.kind,
+        size: change.size,
+        diff: change.diff,
+        at: new Date().toISOString(),
+      });
+    }
+
+    if (source === 'user') {
+      var changedFiles = this.#changedFiles.get(chatId) || [];
+      if (!changedFiles.includes(change.path)) {
+        changedFiles.push(change.path);
+      }
+      this.#changedFiles.set(chatId, changedFiles);
+    }
+
+    this.#emit(keyHash, { type: 'file_changed', chatId, source, path: change.path, change: change.kind, size: change.size, diff: change.diff });
   }
+
+  #handleBridgeEvent(event) {
+    if (event.type === 'status') {
+      this.#emit(null, { type: 'ai_status', state: event.state, message: event.message });
+      return;
+    }
+    if (event.type === 'burnRate') {
+      this.#emit(null, { type: 'burn_rate', remaining: event.remaining, title: event.title });
+      return;
+    }
+
+    var turn = this.#turnForThread(event.threadId);
+    if (!turn) {
+      return;
+    }
+
+    switch (event.type) {
+      case 'turnStarted':
+        this.#turnIdKnown(turn, event.turnId);
+        return;
+      case 'itemStarted':
+        var item = event.item;
+        var liveItem = { id: item.id, turnId: event.turnId, kind: item.kind, phase: item.phase, server: item.server, tool: item.tool, arguments: clipArguments(item.arguments), text: '', part: 0 };
+        turn.items.push(liveItem);
+        this.#emit(turn.keyHash, { type: 'item_started', chatId: turn.chatId, item: liveItem });
+        return;
+      case 'itemDelta':
+        var deltaItem = findLiveItem(turn, event.itemId);
+        if (!deltaItem) {
+          return;
+        }
+        if (event.part > deltaItem.part) {
+          deltaItem.text += '\n\n';
+          deltaItem.part = event.part;
+        }
+        deltaItem.text += event.delta;
+        this.#emit(turn.keyHash, { type: 'item_delta', chatId: turn.chatId, itemId: event.itemId, kind: event.kind, delta: event.delta, part: event.part });
+        return;
+      case 'toolProgress':
+        this.#emit(turn.keyHash, { type: 'tool_progress', chatId: turn.chatId, itemId: event.itemId, message: event.message });
+        return;
+      case 'itemCompleted':
+        var startedItem = findLiveItem(turn, event.item.id);
+        if (startedItem) {
+          turn.items.splice(turn.items.indexOf(startedItem), 1);
+        }
+        this.#completeItem(turn, { ...startedItem, ...event.item });
+        return;
+      case 'contextUsage':
+        if (event.windowTokens > 0) {
+          turn.contextPercent = Math.round(event.usedTokens / event.windowTokens * 100);
+        }
+        return;
+      case 'turnCompleted':
+        if (turn.turnId && turn.turnId !== event.turnId) {
+          return;
+        }
+        turn.turnId = event.turnId;
+        this.#finishTurn(turn, event.status, event.durationMs, event.error);
+        return;
+    }
+  }
+
+  #summarize(meta) {
+    return { id: meta.id, title: meta.title, vault: meta.vault, createdAt: meta.createdAt, lastActiveAt: meta.lastActiveAt, running: this.#turns.has(meta.id) };
+  }
+
+  #emit(keyHash, event) {
+    for (var listener of this.#listeners) {
+      listener(keyHash, event);
+    }
+  }
+
+  #removeInactiveChats() {
+    var removedChats = this.chatStore.removeInactiveChats(Date.now(), INACTIVE_CHAT_MS);
+    for (var removedIndex = 0; removedIndex < removedChats.length; removedIndex++) {
+      var meta = removedChats[removedIndex];
+      this.#changedFiles.delete(meta.id);
+      if (!meta.threadId) {
+        continue;
+      }
+
+      this.#threadLastUsed.delete(meta.threadId);
+      this.bridge.deleteThread(meta.threadId).catch(function (err) {
+        console.warn(`[chat] thread delete for an inactive chat failed: ${err.message}`);
+      });
+    }
+    if (removedChats.length > 0) {
+      console.log(`[chat] removed ${removedChats.length} inactive chats`);
+    }
+  }
+
+  #unloadIdleThreads() {
+    var now = Date.now();
+    for (var [threadId, lastUsedAt] of this.#threadLastUsed) {
+      if (now - lastUsedAt < IDLE_THREAD_MS || this.#turnForThread(threadId)) {
+        continue;
+      }
+
+      this.#threadLastUsed.delete(threadId);
+      this.bridge.unloadThread(threadId).catch(function (err) {
+        console.warn(`[chat] thread unload failed: ${err.message}`);
+      });
+    }
+  }
+
+  async #interrupt(turn) {
+    try {
+      await this.bridge.interruptTurn(turn.threadId, turn.turnId);
+    } catch (err) {
+      console.warn(`[chat] ${turn.chatId} interrupt of ${turn.turnId} failed: ${err.message}`);
+    }
+  }
+
+  async #runTurn(turn, chat, input) {
+    try {
+      var threadId = await this.bridge.ensureThread(chat);
+      turn.threadId = threadId;
+      this.#threadLastUsed.set(threadId, Date.now());
+      if (threadId !== chat.threadId) {
+        this.chatStore.updateChat(turn.keyHash, turn.chatId, { threadId });
+      }
+      if (chat.threadId && threadId !== chat.threadId) {
+        var notice = { kind: 'notice', id: randomUUID(), text: 'Der bisherige Gesprächskontext ist verloren gegangen.', at: new Date().toISOString() };
+        this.chatStore.appendHistory(turn.keyHash, turn.chatId, notice);
+        this.#emit(turn.keyHash, { type: 'item_completed', chatId: turn.chatId, entry: notice });
+      }
+
+      var turnId = await this.bridge.startTurn(threadId, { ...input, changedFiles: this.#changedFiles.get(turn.chatId) || [] });
+      this.#changedFiles.delete(turn.chatId);
+    } catch (err) {
+      console.error(`[chat] ${turn.chatId} turn start failed: ${err.message}`);
+      this.#finishTurn(turn, 'failed', null, { message: err.userMessage || GENERIC_ERROR_MESSAGE });
+      return;
+    }
+
+    this.#turnIdKnown(turn, turnId);
+  }
+
+  #turnIdKnown(turn, turnId) {
+    if (turn.turnId || this.#turns.get(turn.chatId) !== turn) {
+      return;
+    }
+
+    turn.turnId = turnId;
+    this.#emit(turn.keyHash, { type: 'turn_started', chatId: turn.chatId, turnId, mode: turn.mode, startedAt: turn.startedAt });
+    if (turn.cancelRequested) {
+      this.#interrupt(turn);
+    }
+  }
+
+  #turnForThread(threadId) {
+    for (var turn of this.#turns.values()) {
+      if (turn.threadId === threadId) {
+        return turn;
+      }
+    }
+    return null;
+  }
+
+  #completeItem(turn, item) {
+    var entry = { kind: item.kind, id: item.id, turnId: turn.turnId };
+    if (item.kind === 'agentText') {
+      entry.phase = item.phase ?? null;
+      entry.text = item.text;
+    }
+    if (item.kind === 'reasoning') {
+      entry.text = item.text;
+    }
+    if (item.kind === 'tool') {
+      entry.server = item.server;
+      entry.tool = item.tool;
+      entry.arguments = clipArguments(item.arguments);
+      entry.status = item.status;
+      entry.result = item.result ?? null;
+      if (entry.result) {
+        entry.result = entry.result.slice(0, MAX_TOOL_TEXT_LENGTH);
+      }
+      entry.error = item.error ?? null;
+      entry.durationMs = item.durationMs ?? null;
+    }
+    entry.at = new Date().toISOString();
+
+    this.chatStore.appendHistory(turn.keyHash, turn.chatId, entry);
+    this.#emit(turn.keyHash, { type: 'item_completed', chatId: turn.chatId, entry });
+  }
+
+  #finishTurn(turn, status, durationMs, error) {
+    for (var itemIndex = 0; itemIndex < turn.items.length; itemIndex++) {
+      var openItem = turn.items[itemIndex];
+      if (openItem.kind === 'tool') {
+        openItem.status = 'failed';
+      }
+      this.#completeItem(turn, openItem);
+    }
+    turn.items = [];
+
+    var entry = { kind: 'turnEnd', turnId: turn.turnId, status, durationMs, contextPercent: turn.contextPercent, error, at: new Date().toISOString() };
+    this.chatStore.appendHistory(turn.keyHash, turn.chatId, entry);
+    this.#emit(turn.keyHash, { type: 'turn_completed', chatId: turn.chatId, entry });
+
+    this.#turns.delete(turn.chatId);
+    if (turn.threadId) {
+      this.#threadLastUsed.set(turn.threadId, Date.now());
+    }
+    var meta = this.chatStore.updateChat(turn.keyHash, turn.chatId, { lastActiveAt: entry.at });
+    this.#emit(turn.keyHash, { type: 'chat_updated', chat: this.#summarize(meta) });
+  }
+}
+
+function chatError(status, message) {
+  var err = new Error(message);
+  err.status = status;
+  return err;
+}
+
+function clipArguments(toolArguments) {
+  if (!toolArguments) {
+    return toolArguments;
+  }
+
+  var clipped = {};
+  for (var name in toolArguments) {
+    clipped[name] = toolArguments[name];
+    if (typeof toolArguments[name] === 'string') {
+      clipped[name] = toolArguments[name].slice(0, MAX_TOOL_TEXT_LENGTH);
+    }
+  }
+  return clipped;
+}
+
+function findLiveItem(turn, itemId) {
+  for (var itemIndex = 0; itemIndex < turn.items.length; itemIndex++) {
+    if (turn.items[itemIndex].id === itemId) {
+      return turn.items[itemIndex];
+    }
+  }
+  return null;
 }
