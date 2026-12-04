@@ -229,7 +229,7 @@ Alle Umgebungsvariablen stehen in [installServer.md](installServer.md#umgebungsv
 | `minisearch` | BM25 Volltextindex auf Abschnittsebene |
 | `pdfjs-dist` | Textschicht der PDFs |
 
-Im Browser kommen `marked`, `highlight.js` und `DOMPurify` per CDN.
+Im Browser laufen `marked` 12.0.2, `highlight.js` 11.9.0 und `DOMPurify` 3.2.4 aus `public/vendor/`. Die Seiten laden nichts von fremden Hosts, die CSP erlaubt nur `'self'`. Nach außen spricht allein Codex.
 
 ## Entwickeln
 
