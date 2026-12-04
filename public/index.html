@@ -36,6 +36,7 @@
     </section>
     <nav id="chat-list" class="chat-list" aria-label="Chats"></nav>
   </aside>
+  <div id="sidebar-backdrop" class="sidebar-backdrop"></div>
 
   <div id="landing">
     <header class="landing-header">
@@ -109,7 +110,7 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="6" width="8" height="14" rx="4"/><path d="M6 10H4"/><path d="M6 18H4"/><path d="M6 14H4"/><path d="M18 10h2"/><path d="M18 18h2"/><path d="M18 14h2"/><path d="M8 6a4 4 0 0 1 8 0"/><path d="M12 6v4"/></svg>
           <span>Bug melden</span>
         </button>
-        <button id="btn-new-chat" class="header-btn">
+        <button id="btn-new-chat" class="header-btn" title="Neuer Chat">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
           <span>Neuer Chat</span>
         </button>
@@ -132,6 +133,7 @@
     </div>
 
     <div class="input-area chat-input">
+      <div id="chat-status" class="session-status chat-status hidden"></div>
       <div class="input-box">
         <div id="chat-chips" class="attachment-chips"></div>
         <textarea id="chat-input" placeholder="Wo stehst du auf dem Schlauch?" rows="1" maxlength="20000"></textarea>
