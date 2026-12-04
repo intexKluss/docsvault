@@ -14,19 +14,27 @@ export function installLogCapture() {
   console.__captured = true;
 }
 
-export function recentLogs(count, sessionId) {
-  if (!sessionId) {
+export function recentLogs(count, ids) {
+  if (ids.length === 0) {
     return logEntries.slice(-count);
   }
 
-  var sessionEntries = [];
+  var matchingEntries = [];
   for (var entryIndex = 0; entryIndex < logEntries.length; entryIndex++) {
     var entry = logEntries[entryIndex];
-    if (entry.msg.includes(sessionId) || entry.msg.startsWith('[server]')) {
-      sessionEntries.push(entry);
+    if (entry.msg.startsWith('[server]')) {
+      matchingEntries.push(entry);
+      continue;
+    }
+
+    for (var idIndex = 0; idIndex < ids.length; idIndex++) {
+      if (entry.msg.includes(ids[idIndex])) {
+        matchingEntries.push(entry);
+        break;
+      }
     }
   }
-  return sessionEntries.slice(-count);
+  return matchingEntries.slice(-count);
 }
 
 function captureConsoleLevel(level) {
