@@ -115,11 +115,6 @@ export function renderChat(history, live) {
       continue;
     }
 
-    if (entry.kind === 'notice') {
-      appendNotice('msg-notice', entry.text);
-      continue;
-    }
-
     if (entry.kind === 'fileChange') {
       showFileChange(entry, entry.turnId);
       continue;
@@ -246,6 +241,11 @@ export function showToolProgress(itemId, message) {
 }
 
 export function completeItem(entry) {
+  if (entry.kind === 'notice') {
+    appendNotice('msg-notice', entry.text);
+    return;
+  }
+
   if (!liveItems[entry.id]) {
     startItem(entry);
   }
@@ -370,7 +370,7 @@ export function appendNotice(className, text) {
   var wrap = document.createElement('div');
   wrap.className = 'msg-wrap';
   wrap.appendChild(createNotice(className, text));
-  if (currentAiBlock && currentAiBlock.querySelector('.thinking-indicator')) {
+  if (className === 'msg-notice' && currentAiBlock && currentAiBlock.querySelector('.thinking-indicator')) {
     messagesEl.insertBefore(wrap, currentAiBlock);
   } else {
     messagesEl.appendChild(wrap);
@@ -662,6 +662,13 @@ function finishToolCard(card, entry) {
   card.querySelector('summary').title = label;
   if (typeof entry.durationMs === 'number') {
     card.querySelector('.tool-card-time').textContent = (entry.durationMs / 1000).toFixed(1) + 's';
+  }
+
+  if (entry.tool === 'docsvault_check' && entry.status === 'completed' && entry.result) {
+    card.dataset.check = 'errors';
+    if (entry.result.startsWith('Keine Fehler')) {
+      card.dataset.check = 'clean';
+    }
   }
 
   var resultEl = card.querySelector('.tool-card-result');
