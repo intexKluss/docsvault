@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { after, before, describe, it } from 'node:test';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import ts from 'typescript';
+import { createMcpServer } from '../../src/mcp/mcpHandler.js';
 import { COMPILER_OPTIONS, checkScript } from '../../src/mcp/scriptCheck.js';
 
 var FIXTURE_TYPINGS = fileURLToPath(new URL('../fixtures/typings', import.meta.url));
@@ -93,6 +96,124 @@ describe('checkScript', function () {
     assert.deepEqual(program.getGlobalDiagnostics(), []);
   });
 });
+
+describe('docsvault_check', function () {
+  var previousTypingsDir;
+  var workspaceDir;
+  var externalClient;
+  var chatClient;
+
+  before(async function () {
+    previousTypingsDir = process.env.TYPINGS_DIR;
+    process.env.TYPINGS_DIR = FIXTURE_TYPINGS;
+    workspaceDir = mkdtempSync(join(tmpdir(), 'docsvault-check-'));
+    writeFileSync(join(workspaceDir, 'rechnung.js'), 'var file = context.file;\nfile.getFieldValu(\'refid\');\n');
+    writeFileSync(join(workspaceDir, 'bild.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x00, 0x01]));
+    externalClient = await connectClient(createMcpServer([]));
+    chatClient = await connectClient(createMcpServer([], { id: 'chat', keyHash: 'key', workspaceDir, notifyFileChange: function () {} }));
+  });
+
+  after(async function () {
+    await externalClient.close();
+    await chatClient.close();
+    rmSync(workspaceDir, { recursive: true, force: true });
+    restoreTypingsDir(previousTypingsDir);
+  });
+
+  it('takes only code from external clients and only reads', async function () {
+    var tools = (await externalClient.listTools()).tools;
+
+    assert.equal(tools.length, 1);
+    assert.equal(tools[0].name, 'docsvault_check');
+    assert.deepEqual(Object.keys(tools[0].inputSchema.properties), ['code']);
+    assert.deepEqual(tools[0].inputSchema.required, ['code']);
+    assert.deepEqual(tools[0].annotations, { readOnlyHint: true, openWorldHint: false });
+  });
+
+  it('lists errors with line, column and code', async function () {
+    var result = await externalClient.callTool({ name: 'docsvault_check', arguments: { code: 'var file = context.file;\nfile.getFieldValu(\'refid\');\n' } });
+
+    assert.equal(result.isError, undefined);
+    assert.equal(result.content[0].text, '1 Fehler in code.js\nZeile 2, Spalte 6: Property \'getFieldValu\' does not exist on type \'DocFile\'. Did you mean \'getFieldValue\'? (TS2551)');
+  });
+
+  it('says when the code is clean', async function () {
+    var result = await externalClient.callTool({ name: 'docsvault_check', arguments: { code: 'return context.file.getFieldValue(\'refid\');\n' } });
+
+    assert.equal(result.content[0].text, 'Keine Fehler in code.js.');
+  });
+
+  it('lists at most 50 errors', async function () {
+    var result = await externalClient.callTool({ name: 'docsvault_check', arguments: { code: 'context.file.getFieldValu(\'a\');\n'.repeat(60) } });
+    var lines = result.content[0].text.split('\n');
+
+    assert.equal(lines[0], '60 Fehler in code.js');
+    assert.equal(lines.length, 52);
+    assert.match(lines[50], /^Zeile 50, Spalte 14: /);
+    assert.equal(lines[51], '… und 10 weitere');
+  });
+
+  it('checks a workspace file by path in the chat', async function () {
+    var tools = (await chatClient.listTools()).tools;
+    var checkTool = findTool(tools, 'docsvault_check');
+    var result = await chatClient.callTool({ name: 'docsvault_check', arguments: { path: 'rechnung.js' } });
+
+    assert.deepEqual(Object.keys(checkTool.inputSchema.properties), ['code', 'path']);
+    assert.equal(checkTool.inputSchema.required, undefined);
+    assert.match(result.content[0].text, /^1 Fehler in rechnung\.js\nZeile 2, Spalte 6: /);
+  });
+
+  it('wants exactly one of code and path', async function () {
+    var both = await chatClient.callTool({ name: 'docsvault_check', arguments: { code: 'var a = 1;', path: 'rechnung.js' } });
+    var none = await chatClient.callTool({ name: 'docsvault_check', arguments: {} });
+
+    assert.equal(both.isError, true);
+    assert.equal(both.content[0].text, 'Gib genau eins an: code oder path.');
+    assert.equal(none.content[0].text, 'Gib genau eins an: code oder path.');
+  });
+
+  it('refuses binary and missing workspace files', async function () {
+    var binary = await chatClient.callTool({ name: 'docsvault_check', arguments: { path: 'bild.png' } });
+    var missing = await chatClient.callTool({ name: 'docsvault_check', arguments: { path: 'fehlt.js' } });
+    var outside = await chatClient.callTool({ name: 'docsvault_check', arguments: { path: '../rechnung.js' } });
+
+    assert.equal(binary.content[0].text, 'Binärdatei, nicht lesbar.');
+    assert.equal(missing.isError, true);
+    assert.equal(missing.content[0].text, 'Datei nicht gefunden: fehlt.js');
+    assert.equal(outside.isError, true);
+    assert.match(outside.content[0].text, /^Ungültiger Pfad/);
+  });
+
+  it('reports missing typings as a tool error', async function () {
+    delete process.env.TYPINGS_DIR;
+    try {
+      var result = await externalClient.callTool({ name: 'docsvault_check', arguments: { code: 'var a = 1;' } });
+
+      assert.equal(result.isError, true);
+      assert.equal(result.content[0].text, 'Keine DOCUMENTS Typings eingebunden (TYPINGS_DIR fehlt).');
+    } finally {
+      process.env.TYPINGS_DIR = FIXTURE_TYPINGS;
+    }
+  });
+});
+
+async function connectClient(server) {
+  var client = new Client({ name: 'check-test', version: '1.0.0' });
+  var transports = InMemoryTransport.createLinkedPair();
+  await server.connect(transports[1]);
+  await client.connect(transports[0]);
+  return client;
+}
+
+function findTool(tools, name) {
+  for (var toolIndex = 0; toolIndex < tools.length; toolIndex++) {
+    if (tools[toolIndex].name === name) {
+      return tools[toolIndex];
+    }
+  }
+
+  return null;
+}
 
 function restoreTypingsDir(typingsDir) {
   if (typingsDir === undefined) {

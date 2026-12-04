@@ -29,7 +29,7 @@ describe('MCP Handler', function () {
     assert.ok(typeof server.tool === 'function');
   });
 
-  it('registers the four tools for every vault', function () {
+  it('registers the four tools for every vault and docsvault_check once', function () {
     var names = Object.keys(registryTools);
     var prefixes = ['otris', 'intex_regeln'];
     var suffixes = ['overview', 'search', 'read', 'list'];
@@ -40,7 +40,8 @@ describe('MCP Handler', function () {
         assert.ok(names.includes(toolName), `missing ${toolName}`);
       }
     }
-    assert.equal(names.length, 8);
+    assert.ok(names.includes('docsvault_check'));
+    assert.equal(names.length, 9);
   });
 
   it('names the vault description only in the overview tool', function () {
@@ -49,10 +50,9 @@ describe('MCP Handler', function () {
     assert.ok(!registryTools.otris_search.description.includes('otris Docs'));
   });
 
-  it('handles empty registry', function () {
+  it('keeps docsvault_check with an empty registry', function () {
     var server = createMcpServer([]);
-    assert.ok(server);
-    assert.equal(Object.keys(server._registeredTools).length, 0);
+    assert.deepEqual(Object.keys(server._registeredTools), ['docsvault_check']);
   });
 
   it('keeps all tool descriptions of one vault under 300 tokens', function () {
