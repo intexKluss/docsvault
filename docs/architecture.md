@@ -136,7 +136,7 @@ turnEnd     { kind, turnId, status: 'completed'|'interrupted'|'failed', duration
 - `arguments`: String Werte der ersten Ebene werden auf 2000 Zeichen gekürzt.
 - `result`: auf 2000 Zeichen gekürzt.
 - `diff`: `{ lines, additions, deletions, truncated }` aus `buildHunks(diffLines(alt, neu), 400)` oder `null`.
-- Eine kaputte letzte Zeile wird beim Lesen übersprungen.
+- Kaputte Zeilen werden beim Lesen übersprungen.
 
 ### Index, Aufräumen und Limits
 
@@ -160,7 +160,7 @@ Beim Start und alle 6 h löscht der Server jeden Chat ohne laufende Antwort, des
 - Jede vorhandene Pfadstufe ab `workspaceDir` wird per `lstatSync` geprüft, ein Symlink wird abgelehnt. Das Listing überspringt Symlinks.
 - Das Gesamtlimit zählt die neue Größe minus die alte Größe einer überschriebenen Datei.
 
-Fehler tragen `status` 400 oder 404 und eine deutsche Meldung.
+Fehler tragen eine deutsche Meldung und `status`: 400 für ungültige Pfade, auch Symlinks und Pfade durch eine Datei, 404 für fehlende Dateien beim Lesen und Löschen, 413 für die Limits.
 
 ## WebSocket Protokoll v2
 
@@ -201,7 +201,7 @@ Bis ein gültiges `hello` da ist, ignoriert der Server alles andere. Ein ungült
 { type: 'report_saved' }
 ```
 
-- `ChatSummary = { id, title, vault, createdAt, lastActiveAt, running }`
+- `ChatSummary = { id, title, vault, createdAt, lastActiveAt, running }`, `chats` in `welcome` nach `lastActiveAt` sortiert, neuester zuerst
 - `LiveItem = { id, turnId, kind: 'agentText'|'reasoning'|'tool'|'compaction', phase, server, tool, arguments, text }`
 - `HistoryEntry` wie in `history.jsonl`, siehe [Datenablage](#datenablage).
 - `burnRate` ist `{ remaining, title }` oder `null`.
@@ -244,7 +244,8 @@ Ist `part` eines Reasoning Deltas größer als der letzte Teil, steht vor dem De
 
 - Ungültiger Schlüssel: `401 { error: 'Kein gültiger Schlüssel.' }`. Fremder oder unbekannter Chat: `404`.
 - Fehler kommen als `{ error }` mit der deutschen Meldung aus `workspace.js`.
-- Body Parser ist `express.raw({ type: function () { return true; }, limit: MAX_FILE_BYTES })`. Zu große Dateien ergeben 413 "Datei zu groß (max. 10 MB)", ein voller Chat 413 "Arbeitsordner voll (max. 50 MB pro Chat)".
+- Body Parser ist `express.raw({ type: function () { return true; }, limit: MAX_FILE_BYTES })`. Zu große Dateien ergeben 413 "Datei zu groß (max. 10 MB)", ein voller Chat 413 "Arbeitsordner voll (max. 50 MB pro Chat)" oder "Arbeitsordner voll (max. 500 Dateien pro Chat)".
+- `?name=` beim Upload muss ein String sein, ein doppelter Parameter kommt von Express als Array.
 - Express 5 liefert `*path` als Array, die Route verbindet es mit `/`.
 
 Content Types bei `GET .../files/*path`:
@@ -267,11 +268,11 @@ Content Types bei `GET .../files/*path`:
 
 Die Bridge gibt jedem Thread genau einen MCP Server mit: `docsvault_chat` mit der URL `http://127.0.0.1:<PORT>/mcp/chat/<mcpToken>` und `required: true`, bei gesetztem `API_TOKEN` zusätzlich `bearer_token_env_var: 'API_TOKEN'`. Der Token steckt im Pfad, nicht in einem Header. `127.0.0.1` und `localhost` stehen immer in `NO_PROXY`, damit ein gesetzter `HTTP_PROXY` den Aufruf samt Token nicht umleitet.
 
-Weitere Einträge unter `[mcp_servers]` in der `config.toml` lädt Codex zusätzlich. `dockerEntrypoint.sh` entfernt deshalb beim Start jeden `[mcp_servers.docsvault]` Block aus `/home/node/.codex/config.toml`. Wer lokal mit `npm run dev` startet, sollte in `~/.codex/config.toml` keinen docsvault Eintrag haben, sonst sieht der Chat die Tools doppelt.
+Weitere Einträge unter `[mcp_servers]` in der `config.toml` lädt Codex zusätzlich. `dockerEntrypoint.sh` entfernt deshalb beim Start jeden `[mcp_servers.docsvault]` Block aus `/home/node/.codex/config.toml`. Wer lokal mit `npm run dev` startet, sollte in `~/.codex/config.toml` keinen docsvault Eintrag haben, sonst sieht der Chat die Tools doppelt. Lokal lädt jeder Thread außerdem die übrigen MCP Server, Hooks und die `AGENTS.md` aus dem eigenen `CODEX_HOME`, im Container ohne `config.toml` gibt es das nicht.
 
 Warum über HTTP im selben Prozess:
 - Der Index liegt schon im Speicher. Ein eigener MCP Prozess müsste ihn noch einmal bauen.
-- `required = true` lässt eine Antwort scheitern, wenn der Server nicht erreichbar ist, statt ohne Doku zu antworten. Der Chat meldet dann, dass die Doku nicht erreichbar ist.
+- `required = true` lässt eine Antwort scheitern, wenn der Server nicht erreichbar ist, statt ohne Doku zu antworten. Dann lehnt schon `thread/start` oder `thread/resume` ab ("required MCP servers failed to initialize"), und der Chat meldet, dass die Doku nicht erreichbar ist.
 
 | Tool | Eingabe | Ausgabe |
 |---|---|---|
@@ -281,7 +282,7 @@ Warum über HTTP im selben Prozess:
 | `workspace_delete` | `path` | "Gelöscht: a.js", meldet die Änderung per `notifyFileChange` |
 | `docsvault_check` | extern `code` bis 500000 Zeichen, im Chat genau eins von `code` und `path` | `2 Fehler in rechnung.js` plus höchstens 50 Zeilen wie `Zeile 12, Spalte 9: <TS Meldung> (TS2551)`, danach `… und N weitere`. Sonst "Keine Fehler in rechnung.js." Ohne Typings: "Keine DOCUMENTS Typings eingebunden (TYPINGS_DIR fehlt)." |
 
-Die Beschreibungen sind englisch und kurz, die Ausgaben deutscher Klartext. `workspace_list`, `workspace_read` und `docsvault_check` tragen `readOnlyHint: true` und `openWorldHint: false`. `workspace_write` und `workspace_delete` tragen ehrliche Annotationen, sie schreiben. Die Threads laufen deshalb mit `approvalPolicy: 'on-request'`, und die Bridge bestätigt Freigaben automatisch, aber nur für Tools von `docsvault_chat`. Alles andere lehnt sie ab.
+Die Beschreibungen sind englisch und kurz, die Ausgaben deutscher Klartext. `workspace_list`, `workspace_read` und `docsvault_check` tragen `readOnlyHint: true` und `openWorldHint: false`. `workspace_write` und `workspace_delete` tragen ehrlich `readOnlyHint: false`, `destructiveHint: true` und `openWorldHint: false`, Codex verlangt dafür eine Freigabe. Die Threads laufen deshalb mit `approvalPolicy: 'on-request'` und `approvalsReviewer: 'user'`, auch bei `thread/resume`. Die Freigabe kommt als Server Request `mcpServer/elicitation/request`. Die Bridge antwortet `{ action: 'accept', content: null, _meta: null }` nur bei `serverName === 'docsvault_chat'` und `_meta.codex_approval_kind === 'mcp_tool_call'`, alles andere lehnt sie ab.
 
 ## Arbeitsordner und docsvault_check
 
