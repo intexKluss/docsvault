@@ -39,7 +39,8 @@ describe('Multi-vault integration', function () {
     var registry = loadVaultRegistry(root);
     var tools = createMcpServer(registry)._registeredTools;
     var suffixes = ['overview', 'search', 'read', 'list'];
-    assert.equal(Object.keys(tools).length, registry.length * suffixes.length);
+    assert.equal(Object.keys(tools).length, registry.length * suffixes.length + 1);
+    assert.ok(tools.docsvault_check, 'missing tool docsvault_check');
 
     var toolPrefixes = ['otris', 'intex_regeln'];
     for (var prefixIndex = 0; prefixIndex < toolPrefixes.length; prefixIndex++) {

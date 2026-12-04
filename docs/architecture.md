@@ -286,6 +286,24 @@ Die Beschreibungen sind englisch und kurz, die Ausgaben deutscher Klartext. `wor
 
 ## Arbeitsordner und docsvault_check
 
+## Arbeitsordner und docsvault_check
+
+`src/http/workspaceRoutes.js` prüft für jede Route unter `/api/chats/:chatId` zuerst den Browser Schlüssel und sucht den Arbeitsordner über `chatStore.workspaceDir`. Erst danach liest `express.raw` einen Body. Alle Dateizugriffe laufen über `src/workspace/workspace.js`. Deren Fehler mit `.status` gehen mit Status und Meldung als `{ error }` raus, alles andere als 500 mit Logzeile. Bilder und PDFs bekommen ihren Content Type nach der Endung, gültiger Text immer `text/plain`, auch HTML und SVG. Nach Speichern, Hochladen und Löschen meldet die Route die Änderung per `chatService.notifyFileChange(keyHash, chatId, change, 'user')`. Uploads zählen wie jeder Aufruf unter `/api` gegen `API_RATE_LIMIT_PER_MIN`.
+
+`handleChatMcpPost` nimmt eine Anfrage nur an, wenn Socket Adresse und `req.ip` beide Loopback sind. Mit `TRUST_PROXY` hinter einem Proxy auf demselben Host bleibt eine weitergeleitete Anfrage so draußen, obwohl ihr Socket auf `127.0.0.1` zeigt. Der Token führt über den Index des `ChatStore` zum Chat. Die Registry schrumpft auf den Vault, dessen `toolPrefix` in `meta.vault` steht. Schreiben und Löschen per MCP meldet der Endpunkt mit `source 'agent'`.
+
+Die `workspace_*` Tools und `docsvault_check` werfen bei einem Fehler. Das MCP SDK macht daraus eine Toolantwort mit `isError` und der deutschen Meldung. `workspace_read` liest PDFs mit `extractPdfPages` aus `src/vault/pdfText.js`, derselben Funktion, die beim Start die PDFs der Vaults liest.
+
+`docsvault_check` liegt in `src/mcp/scriptCheck.js` und baut pro Prüfung ein neues TypeScript Programm aus allen `*.d.ts` in `TYPINGS_DIR` und dem Code als virtuelle Datei. Lib und Typings liest ein eigener `CompilerHost` einmal pro `TYPINGS_DIR` und behält die `SourceFile`s bis zum Neustart. Neue Typings brauchen also einen Neustart. Ohne Typings, auch bei leerem Ordner, antwortet das Tool mit „Keine DOCUMENTS Typings eingebunden (TYPINGS_DIR fehlt).“
+
+Die Optionen entsprechen `jsconfig.json`, dazu kommen ausdrücklich `strict: false` und `noResolve: true`. TypeScript 6 schaltet `strict` sonst ein, und auf 60 echten Scripts kamen damit rund 380 zusätzliche Funde wie implizite `any` Parameter und `unknown` in `catch`. `noResolve` hält `/// <reference path>` und `require` auf Dateien draußen, sonst könnte geprüfter Code beliebige `.d.ts`, `.js` oder `.json` Dateien des Servers laden und deren Typen in den Fehlermeldungen zeigen. `declare module` aus den Typings, etwa `toolbox8.Configuration`, funktioniert weiter. Ignoriert werden zwei Codes:
+- 1108: `return` auf oberster Ebene, in PortalScripts erlaubt
+- 2307: `require` auf Scriptmodule, die es nur auf dem Server gibt, etwa `gadgetAPI.module.gadgetAPI`, `aiToolkit` oder `toolbox/lib/toolbox8.Configuration`
+
+Fehlende Namen aus `//#import` Scripts und Scriptparametern sowie Mappenfelder, die `fileTypes.d.ts` nicht kennt, meldet die Prüfung weiter. Dahinter kann ein echter Tippfehler stecken. Browsercode meldet fehlende DOM Globals wie `document`, weil das Profil wie `jsconfig.json` ohne DOM Lib prüft.
+
+Mit den echten Typings (49 Dateien, 2,3 MB) braucht die erste Prüfung etwa 300 ms, jede weitere 10 bis 20 ms. 60 echte Scripts brauchten im Schnitt 13 ms und höchstens 93 ms, 500000 Zeichen etwa 560 ms. Die Prüfung läuft deshalb synchron im Hauptprozess. Ein Worker lohnt sich erst, wenn Folgeprüfungen über 1 s brauchen.
+
 ## MCP
 
 Die Tools liegen in `src/mcp/` und sind für externe Clients auf zwei Wegen erreichbar:

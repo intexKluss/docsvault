@@ -13,6 +13,7 @@ import { DEFAULT_READ_LENGTH, DEFAULT_MAX_RESULTS, MAX_READ_LENGTH, MAX_RESULTS 
 
 var MAX_SSE_SESSIONS = readIntEnv('MAX_SSE_SESSIONS', 100);
 var READONLY_TOOL = { readOnlyHint: true, openWorldHint: false };
+var LOOPBACK_ADDRESSES = ['127.0.0.1', '::1', '::ffff:127.0.0.1'];
 var BASE_INSTRUCTIONS = `Read-only documentation. Every vault has its own tool prefix.
 <prefix>_overview lists the sections, <prefix>_search finds sections, <prefix>_read opens one.
 A search hit is two lines: the path, then locator, heading and snippet. Pass path and locator verbatim to _read.
@@ -79,7 +80,36 @@ export async function handleStreamablePost(req, res, vaultRegistry) {
 }
 
 export async function handleChatMcpPost(req, res, vaultRegistry, chatStore, chatService) {
-  res.writeHead(404).end();
+  if (!LOOPBACK_ADDRESSES.includes(req.socket.remoteAddress) || !LOOPBACK_ADDRESSES.includes(req.ip)) {
+    res.writeHead(403).end();
+    return;
+  }
+
+  var entry = chatStore.findChatByMcpToken(req.params.mcpToken);
+  if (!entry) {
+    res.writeHead(404).end();
+    return;
+  }
+
+  var chatRegistry = [];
+  for (var vaultIndex = 0; vaultIndex < vaultRegistry.length; vaultIndex++) {
+    if (vaultRegistry[vaultIndex].toolPrefix === entry.meta.vault) {
+      chatRegistry.push(vaultRegistry[vaultIndex]);
+    }
+  }
+
+  var chat = {
+    id: entry.meta.id,
+    keyHash: entry.keyHash,
+    workspaceDir: chatStore.workspaceDir(entry.keyHash, entry.meta.id),
+    notifyFileChange: function (change) {
+      chatService.notifyFileChange(entry.keyHash, entry.meta.id, change, 'agent');
+    },
+  };
+  var transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
+  var server = createMcpServer(chatRegistry, chat);
+  await server.connect(transport);
+  await transport.handleRequest(req, res);
 }
 
 function buildInstructions(vaultRegistry) {
