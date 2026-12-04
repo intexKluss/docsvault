@@ -655,7 +655,7 @@ body.landing #chat {
   padding: 2px 6px;
   border-radius: 4px;
   font-size: 13px;
-  font-family: 'SF Mono', 'Fira Code', 'Fira Mono', Menlo, Consolas, monospace;
+  font-family: var(--mono);
 }
 
 .msg-ai .msg-content pre {
@@ -671,6 +671,32 @@ body.landing #chat {
   padding: 0;
   font-size: 13px;
   line-height: 1.5;
+}
+
+.hljs-keyword,
+.hljs-built_in,
+.hljs-selector-tag {
+  color: var(--accent);
+}
+
+.hljs-string,
+.hljs-attr,
+.hljs-regexp {
+  color: var(--green);
+}
+
+.hljs-number,
+.hljs-literal {
+  color: var(--red);
+}
+
+.hljs-comment {
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+.hljs-title {
+  color: var(--text-heading);
 }
 
 .code-copy-btn {

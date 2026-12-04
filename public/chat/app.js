@@ -43,8 +43,6 @@ var INIT_MESSAGES = [
 ];
 
 var RECONNECTING_TEXT = 'Verbindung wird wiederhergestellt...';
-var HLJS_LIGHT_THEME_URL = 'https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css';
-var HLJS_DARK_THEME_URL = 'https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css';
 var STREAMING_EVENTS = { chunk: true, tool_use: true, done: true };
 
 var RESPONSE_TIMEOUT_MS = 120000;
@@ -98,7 +96,6 @@ var sessionStatusEl = document.getElementById('session-status');
 var burnEls = document.querySelectorAll('[data-burn]');
 var chatThemeButtonEl = document.getElementById('btn-theme');
 var landingThemeButtonEl = document.getElementById('landing-theme');
-var hljsThemeEl = document.getElementById('hljs-theme');
 var vaultSelectorEl = document.getElementById('vault-selector');
 var vaultBadgeEl = document.getElementById('vault-badge');
 var vaultBadgeNameEl = vaultBadgeEl.querySelector('.vault-badge-name');
@@ -1039,15 +1036,12 @@ function toggleSpeed(event) {
 
 function toggleTheme() {
   var theme = 'light';
-  var highlightStylesheet = HLJS_LIGHT_THEME_URL;
   if (document.documentElement.getAttribute('data-theme') === 'light') {
     theme = 'dark';
-    highlightStylesheet = HLJS_DARK_THEME_URL;
   }
 
   document.documentElement.setAttribute('data-theme', theme);
   localStorage.setItem('theme', theme);
-  hljsThemeEl.href = highlightStylesheet;
   updateThemeButtons();
 }
 
