@@ -286,8 +286,6 @@ Die Beschreibungen sind englisch und kurz, die Ausgaben deutscher Klartext. `wor
 
 ## Arbeitsordner und docsvault_check
 
-## Arbeitsordner und docsvault_check
-
 `src/http/workspaceRoutes.js` prüft für jede Route unter `/api/chats/:chatId` zuerst den Browser Schlüssel und sucht den Arbeitsordner über `chatStore.workspaceDir`. Erst danach liest `express.raw` einen Body. Alle Dateizugriffe laufen über `src/workspace/workspace.js`. Deren Fehler mit `.status` gehen mit Status und Meldung als `{ error }` raus, alles andere als 500 mit Logzeile. Bilder und PDFs bekommen ihren Content Type nach der Endung, gültiger Text immer `text/plain`, auch HTML und SVG. Nach Speichern, Hochladen und Löschen meldet die Route die Änderung per `chatService.notifyFileChange(keyHash, chatId, change, 'user')`. Uploads zählen wie jeder Aufruf unter `/api` gegen `API_RATE_LIMIT_PER_MIN`.
 
 `handleChatMcpPost` nimmt eine Anfrage nur an, wenn Socket Adresse und `req.ip` beide Loopback sind. Mit `TRUST_PROXY` hinter einem Proxy auf demselben Host bleibt eine weitergeleitete Anfrage so draußen, obwohl ihr Socket auf `127.0.0.1` zeigt. Der Token führt über den Index des `ChatStore` zum Chat. Die Registry schrumpft auf den Vault, dessen `toolPrefix` in `meta.vault` steht. Schreiben und Löschen per MCP meldet der Endpunkt mit `source 'agent'`.
