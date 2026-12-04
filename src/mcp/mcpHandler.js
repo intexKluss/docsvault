@@ -3,10 +3,12 @@ import { SSEServerTransport } from '@modelcontextprotocol/sdk/server/sse.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { z } from 'zod';
 import { readIntEnv } from '../http/env.js';
+import { registerCheckTool } from './checkTool.js';
 import { handleList, DEFAULT_LIST_LIMIT, MAX_LIST_LIMIT } from './list.js';
 import { handleOverview } from './overview.js';
 import { handleRead } from './read.js';
 import { handleSearch } from './search.js';
+import { registerWorkspaceTools } from './workspaceTools.js';
 import { DEFAULT_READ_LENGTH, DEFAULT_MAX_RESULTS, MAX_READ_LENGTH, MAX_RESULTS } from '../vault/vault.js';
 
 var MAX_SSE_SESSIONS = readIntEnv('MAX_SSE_SESSIONS', 100);
@@ -23,10 +25,14 @@ Rules:
 
 var sseSessions = new Map();
 
-export function createMcpServer(vaultRegistry) {
-  var server = new McpServer({ name: 'docsvault', version: '0.2.0' }, { instructions: buildInstructions(vaultRegistry) });
+export function createMcpServer(vaultRegistry, chat) {
+  var server = new McpServer({ name: 'docsvault', version: '0.3.0' }, { instructions: buildInstructions(vaultRegistry) });
   for (var vaultIndex = 0; vaultIndex < vaultRegistry.length; vaultIndex++) {
     registerVaultTools(server, vaultRegistry[vaultIndex]);
+  }
+  registerCheckTool(server, chat);
+  if (chat) {
+    registerWorkspaceTools(server, chat);
   }
   return server;
 }
@@ -70,6 +76,10 @@ export async function handleStreamablePost(req, res, vaultRegistry) {
   var server = createMcpServer(vaultRegistry);
   await server.connect(transport);
   await transport.handleRequest(req, res);
+}
+
+export async function handleChatMcpPost(req, res, vaultRegistry, chatStore, chatService) {
+  res.writeHead(404).end();
 }
 
 function buildInstructions(vaultRegistry) {
