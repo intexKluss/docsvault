@@ -6,6 +6,7 @@ export var COMPILER_OPTIONS = {
   allowJs: true,
   checkJs: true,
   noEmit: true,
+  noResolve: true,
   strict: false,
   target: ts.ScriptTarget.ES2016,
   lib: ['lib.es2016.d.ts', 'lib.scripthost.d.ts'],

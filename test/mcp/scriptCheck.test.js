@@ -71,6 +71,24 @@ describe('checkScript', function () {
     assert.deepEqual(result.diagnostics, []);
   });
 
+  it('loads no files from the server that the code references', function () {
+    var secretDir = mkdtempSync(join(tmpdir(), 'docsvault-secret-'));
+    var secretTyping = join(secretDir, 'geheim.d.ts').replaceAll('\\', '/');
+    var secretModule = join(secretDir, 'modul.js').replaceAll('\\', '/');
+    writeFileSync(secretTyping, 'declare const GEHEIM: "sk-geheim";\n');
+    writeFileSync(secretModule, 'module.exports = { token: /** @type {"tok-geheim"} */ ("tok-geheim") };\n');
+    try {
+      var referenced = checkScript(`/// <reference path="${secretTyping}" />\nvar secret = GEHEIM;\nsecret.foo();\n`, 'a.js');
+      var required = checkScript(`var secrets = require('${secretModule}');\nsecrets.token.foo();\n`, 'a.js');
+
+      assert.equal(referenced.diagnostics[0].code, 2304);
+      assert.doesNotMatch(JSON.stringify(referenced.diagnostics), /sk-geheim/);
+      assert.doesNotMatch(JSON.stringify(required.diagnostics), /tok-geheim/);
+    } finally {
+      rmSync(secretDir, { recursive: true, force: true });
+    }
+  });
+
   it('fails without typings', function () {
     var emptyDir = mkdtempSync(join(tmpdir(), 'docsvault-typings-'));
     try {
