@@ -31,6 +31,15 @@ var VAULT_PATH = join(testVault.root, 'ov');
 after(testVault.cleanup);
 
 describe('handleOverview', function () {
+  it('shows the crawl date from manifest.json as the doku version', function (testContext) {
+    var stampedVault = createTempVaultsRoot({
+      docs: { files: { 'api/Page.md': '# Page', 'manifest.json': '{ "crawledAt": "2026-12-03T13:46:35.993Z", "pages": 1, "pdfs": 0 }' } },
+    });
+    testContext.after(stampedVault.cleanup);
+
+    assert.match(handleOverview(join(stampedVault.root, 'docs'), {}, 'Test'), /^# Test \(Stand 03\.12\.2026\)\n/);
+  });
+
   it('caps inline subfolders for large sections', function () {
     var output = handleOverview(VAULT_PATH, {}, 'Test');
     assert.match(output, /\+4 weitere, nutze overview\(big\)/);

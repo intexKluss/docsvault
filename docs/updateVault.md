@@ -26,6 +26,8 @@ Jeder Vault sollte im Root eine `_meta.json` haben:
 
 Ohne `_meta.json` läuft der Vault mit den Defaults, das Modell weiß dann aber nicht, worum es darin geht. Einen Vault mit ungültigem oder schon vergebenem `toolPrefix` überspringt der Server mit einer Warnung im Log. Bringt dein Vault Repo die Datei schon mit, musst du nichts anlegen.
 
+Liegt im Vault Root zusätzlich eine `manifest.json` mit `crawledAt` (ISO Datum), zeigt `<prefix>_overview` das Datum als Stand der Doku an, etwa `# otris DOCUMENTS (Stand 03.12.2026)`. Der OtrisDokuCrawler schreibt sie bei jedem `promote`.
+
 ## Vault anlegen
 
 Am saubersten hat jeder Vault sein eigenes Git Repo:

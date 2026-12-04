@@ -1,3 +1,5 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { isVaultFolder } from '../vault/vaultRegistry.js';
 import { getCachedSections } from '../vault/vaultCache.js';
 import { listFiles, normalizeSection, unknownSectionError } from '../vault/vault.js';
@@ -11,7 +13,13 @@ export function handleOverview(vaultPath, params, vaultName = 'Documentation') {
     return renderSectionOverview(vaultPath, section);
   }
 
-  var output = `# ${vaultName}\n\n`;
+  var output = `# ${vaultName}`;
+  var manifestPath = join(vaultPath, 'manifest.json');
+  if (existsSync(manifestPath)) {
+    var crawledAt = JSON.parse(readFileSync(manifestPath, 'utf8')).crawledAt;
+    output += ` (Stand ${new Date(crawledAt).toLocaleDateString('de-DE', { timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', year: 'numeric' })})`;
+  }
+  output += '\n\n';
 
   var sections = getCachedSections(vaultPath);
   for (var sectionIndex = 0; sectionIndex < sections.length; sectionIndex++) {
