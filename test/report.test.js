@@ -8,6 +8,8 @@ import { fakeBridge } from './helpers/fakeBridge.js';
 import { startTestServer } from './helpers/testServer.js';
 import { waitForOpen, waitForType } from './helpers/websocket.js';
 
+var BROWSER_KEY = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJ0123-_x';
+
 describe('Server bug report', function () {
   var reportsDir;
   var reportsFile;
@@ -18,7 +20,7 @@ describe('Server bug report', function () {
     reportsFile = join(reportsDir, 'reports.json');
     testServer = await startTestServer({
       otris: { meta: { name: 'otris', description: 'Test', toolPrefix: 'otris' }, files: { 'howtos/x.md': '# X\n\ninhalt' } },
-    }, fakeBridge(), { REPORTS_PATH: reportsFile, RATE_LIMIT_PER_MIN: '3' });
+    }, fakeBridge(), { REPORTS_PATH: reportsFile, RATE_LIMIT_PER_MIN: '6' });
   });
 
   after(function () {
@@ -29,8 +31,76 @@ describe('Server bug report', function () {
   async function connect() {
     var ws = new WebSocket(`ws://127.0.0.1:${testServer.port}`);
     await waitForOpen(ws);
+    var welcomeWait = waitForType(ws, ['welcome']);
+    ws.send(JSON.stringify({ type: 'hello', protocol: 2, key: BROWSER_KEY }));
+    await welcomeWait;
     return ws;
   }
+
+  function readLastReport() {
+    var lines = readFileSync(reportsFile, 'utf8').trim().split('\n');
+    return JSON.parse(lines[lines.length - 1]);
+  }
+
+  it('ignores a report before hello', async function () {
+    var ws = new WebSocket(`ws://127.0.0.1:${testServer.port}`);
+    await waitForOpen(ws);
+    var seenTypes = [];
+    ws.on('message', function (rawMessage) {
+      seenTypes.push(JSON.parse(rawMessage.toString()).type);
+    });
+    try {
+      var welcomeWait = waitForType(ws, ['welcome']);
+      ws.send(JSON.stringify({ type: 'report', description: 'zu früh' }));
+      ws.send(JSON.stringify({ type: 'hello', protocol: 2, key: BROWSER_KEY }));
+      await welcomeWait;
+    } finally {
+      ws.close();
+    }
+
+    assert.deepEqual(seenTypes, ['welcome']);
+  });
+
+  it('stores the chat id and only the log lines of that chat', async function () {
+    var ws = await connect();
+    try {
+      var createdWait = waitForType(ws, ['chat_created']);
+      ws.send(JSON.stringify({ type: 'create_chat', requestId: 'r1', vault: 'otris' }));
+      var created = await createdWait;
+      console.log(`[chat] ${created.chat.id} report test line`);
+      console.log('[chat] other-chat report test line');
+
+      var savedWait = waitForType(ws, ['report_saved']);
+      ws.send(JSON.stringify({ type: 'report', description: 'mit chat', chatId: created.chat.id }));
+      await savedWait;
+    } finally {
+      ws.close();
+    }
+
+    var report = readLastReport();
+    assert.equal(report.chatId, created.chat.id);
+    var chatLines = 0;
+    for (var lineIndex = 0; lineIndex < report.serverLog.length; lineIndex++) {
+      assert.doesNotMatch(report.serverLog[lineIndex].msg, /other-chat/);
+      if (report.serverLog[lineIndex].msg.includes(created.chat.id)) {
+        chatLines++;
+      }
+    }
+    assert.equal(chatLines, 1);
+  });
+
+  it('ignores a chat id of another key', async function () {
+    var ws = await connect();
+    try {
+      var savedWait = waitForType(ws, ['report_saved']);
+      ws.send(JSON.stringify({ type: 'report', description: 'fremder chat', chatId: 'not-mine' }));
+      await savedWait;
+    } finally {
+      ws.close();
+    }
+
+    assert.equal(readLastReport().chatId, null);
+  });
 
   it('stores the report with an ISO timestamp and a readable localTime', async function () {
     var ws = await connect();
@@ -89,7 +159,7 @@ describe('Server bug report', function () {
   it('marks the report rate limit as a report error', async function () {
     var ws = await connect();
     var throttleError = null;
-    for (var attempt = 0; attempt < 5; attempt++) {
+    for (var attempt = 0; attempt < 10; attempt++) {
       var answerWait = waitForType(ws, ['report_saved', 'error']);
       ws.send(JSON.stringify({ type: 'report', description: 'test bug' }));
       var answer = await answerWait;

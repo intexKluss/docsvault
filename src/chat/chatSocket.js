@@ -2,9 +2,15 @@ import { randomUUID } from 'node:crypto';
 import { appendFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { hashBrowserKey } from './chatStore.js';
 import { recentLogs } from './logBuffer.js';
 
 var PROJECT_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+var PROTOCOL_VERSION = 2;
+var INVALID_KEY_CLOSE_CODE = 4001;
+var RATE_LIMITED_TYPES = ['message', 'create_chat', 'rename_chat', 'delete_chat'];
+var CHAT_LIST_EVENTS = ['chat_created', 'chat_updated', 'chat_deleted'];
+var GENERIC_ERROR_MESSAGE = 'Fehler bei der Verarbeitung. Bitte versuche es erneut.';
 var MAX_QUEUED_MESSAGES = 20;
 var MAX_REPORT_DESCRIPTION_LENGTH = 5000;
 var REPORT_SERVER_LOG_LINES = 150;
@@ -15,10 +21,13 @@ var MAX_CLIENT_LOG_ENTRIES = 200;
 var MAX_CLIENT_LOG_TIMESTAMP_LENGTH = 30;
 var MAX_CLIENT_LOG_MESSAGE_LENGTH = 500;
 
-export function handleChatSocket(ws, req, { chatService, rateLimiter, vaultRegistry, config }) {
+export function handleChatSocket(ws, req, services) {
   ws.clientId = randomUUID();
   ws.messageQueue = [];
   ws.processing = false;
+  ws.keyHash = null;
+  ws.openChatId = null;
+  ws.unsubscribe = null;
 
   ws.on('message', function (rawMessage) {
     if (ws.messageQueue.length >= MAX_QUEUED_MESSAGES) {
@@ -27,7 +36,13 @@ export function handleChatSocket(ws, req, { chatService, rateLimiter, vaultRegis
     }
 
     ws.messageQueue.push(rawMessage);
-    processQueue(ws, req, rateLimiter);
+    processQueue(ws, req, services);
+  });
+
+  ws.on('close', function () {
+    if (ws.unsubscribe) {
+      ws.unsubscribe();
+    }
   });
 }
 
@@ -39,7 +54,7 @@ function sendJson(ws, payload) {
   ws.send(JSON.stringify(payload));
 }
 
-async function processQueue(ws, req, rateLimiter) {
+async function processQueue(ws, req, services) {
   if (ws.processing) {
     return;
   }
@@ -52,16 +67,16 @@ async function processQueue(ws, req, rateLimiter) {
     }
 
     try {
-      await handleMessage(ws, req, ws.messageQueue.shift(), rateLimiter);
+      await handleMessage(ws, req, ws.messageQueue.shift(), services);
     } catch (err) {
       console.error(`[server] message handling error: ${err?.message ?? err}`);
-      sendJson(ws, { type: 'error', message: 'Fehler bei der Verarbeitung. Bitte versuche es erneut.' });
+      sendJson(ws, { type: 'error', message: GENERIC_ERROR_MESSAGE });
     }
   }
   ws.processing = false;
 }
 
-async function handleMessage(ws, req, rawMessage, rateLimiter) {
+async function handleMessage(ws, req, rawMessage, services) {
   try {
     var msg = JSON.parse(rawMessage.toString());
   } catch {
@@ -74,18 +89,117 @@ async function handleMessage(ws, req, rawMessage, rateLimiter) {
     return;
   }
 
-  if (msg.type !== 'report') {
+  if (!ws.keyHash) {
+    if (msg.type === 'hello') {
+      handleHello(ws, msg, services);
+    }
+    return;
+  }
+
+  if (msg.type === 'report') {
+    try {
+      services.rateLimiter.checkRateLimit(getClientIp(req));
+    } catch (err) {
+      sendReportError(ws, err.message);
+      return;
+    }
+
+    await handleReport(ws, msg, services.chatService);
     return;
   }
 
   try {
-    rateLimiter.checkRateLimit(getClientIp(req));
+    if (RATE_LIMITED_TYPES.includes(msg.type)) {
+      services.rateLimiter.checkRateLimit(getClientIp(req));
+    }
+    if (msg.type === 'message') {
+      services.rateLimiter.validateMessage(msg.text);
+    }
   } catch (err) {
-    sendReportError(ws, err.message);
+    sendError(ws, msg, err.message);
     return;
   }
 
-  await handleReport(ws, msg);
+  var chatService = services.chatService;
+  try {
+    switch (msg.type) {
+      case 'create_chat':
+        chatService.createChat(ws.keyHash, msg.vault, msg.requestId);
+        return;
+      case 'open_chat':
+        var opened = chatService.openChat(ws.keyHash, msg.chatId);
+        ws.openChatId = opened.chat.id;
+        sendJson(ws, { type: 'chat_opened', chat: opened.chat, history: opened.history, live: opened.live });
+        return;
+      case 'rename_chat':
+        chatService.renameChat(ws.keyHash, msg.chatId, msg.title);
+        return;
+      case 'delete_chat':
+        await chatService.deleteChat(ws.keyHash, msg.chatId);
+        return;
+      case 'message':
+        await chatService.sendMessage(ws.keyHash, msg.chatId, { clientMessageId: msg.clientMessageId, text: msg.text, mode: msg.mode, attachments: msg.attachments });
+        return;
+      case 'cancel':
+        await chatService.cancel(ws.keyHash, msg.chatId);
+        return;
+    }
+  } catch (err) {
+    if (!err.status) {
+      console.error(`[chat] ${msg.type} failed: ${err.message}`);
+      sendError(ws, msg, GENERIC_ERROR_MESSAGE);
+      return;
+    }
+
+    sendError(ws, msg, err.message);
+  }
+}
+
+function handleHello(ws, msg, { chatService, vaultRegistry }) {
+  if (msg.protocol !== PROTOCOL_VERSION) {
+    sendJson(ws, { type: 'error', message: 'Bitte lade die Seite neu, der Server wurde aktualisiert.' });
+    return;
+  }
+
+  var keyHash = hashBrowserKey(msg.key);
+  if (!keyHash) {
+    sendJson(ws, { type: 'error', message: 'Ungültiger Schlüssel. Bitte lade die Seite neu.' });
+    ws.close(INVALID_KEY_CLOSE_CODE);
+    return;
+  }
+
+  var vaults = [];
+  for (var vaultIndex = 0; vaultIndex < vaultRegistry.length; vaultIndex++) {
+    var vault = vaultRegistry[vaultIndex];
+    vaults.push({ toolPrefix: vault.toolPrefix, name: vault.name, description: vault.description });
+  }
+
+  ws.keyHash = keyHash;
+  sendJson(ws, {
+    type: 'welcome',
+    protocol: PROTOCOL_VERSION,
+    vaults,
+    chats: chatService.listChats(keyHash),
+    aiStatus: chatService.bridge.status,
+    burnRate: chatService.bridge.burnRate,
+  });
+  ws.unsubscribe = chatService.subscribe(function (eventKeyHash, event) {
+    deliverEvent(ws, eventKeyHash, event);
+  });
+}
+
+function deliverEvent(ws, keyHash, event) {
+  if (keyHash !== null && keyHash !== ws.keyHash) {
+    return;
+  }
+  if (keyHash !== null && !CHAT_LIST_EVENTS.includes(event.type) && event.chatId !== ws.openChatId) {
+    return;
+  }
+
+  if (event.type === 'chat_deleted' && event.chatId === ws.openChatId) {
+    ws.openChatId = null;
+  }
+  sendJson(ws, event);
 }
 
 function getClientIp(req) {
@@ -118,7 +232,7 @@ function sendReportError(ws, message) {
   sendJson(ws, { type: 'error', source: 'report', message });
 }
 
-async function handleReport(ws, msg) {
+async function handleReport(ws, msg, chatService) {
   var description = '';
   if (typeof msg.description === 'string') {
     description = msg.description.trim();
@@ -128,6 +242,17 @@ async function handleReport(ws, msg) {
     return;
   }
 
+  var chat = chatService.chatStore.getChat(ws.keyHash, msg.chatId);
+  var chatId = null;
+  var logIds = [];
+  if (chat) {
+    chatId = chat.id;
+    logIds.push(chat.id);
+  }
+  if (chat && chat.threadId) {
+    logIds.push(chat.threadId);
+  }
+
   var now = new Date();
   var report = {
     timestamp: now.toISOString(),
@@ -135,7 +260,8 @@ async function handleReport(ws, msg) {
     description,
     chatContext: sanitizeChatContext(msg.chatContext),
     clientLog: sanitizeClientLog(msg.clientLog),
-    serverLog: recentLogs(REPORT_SERVER_LOG_LINES),
+    serverLog: recentLogs(REPORT_SERVER_LOG_LINES, logIds),
+    chatId,
     clientId: ws.clientId,
   };
 
@@ -206,4 +332,8 @@ function clipString(value, maxLength, fallback) {
   }
 
   return value.slice(0, maxLength);
+}
+
+function sendError(ws, msg, message) {
+  sendJson(ws, { type: 'error', message, chatId: msg.chatId, clientMessageId: msg.clientMessageId, requestId: msg.requestId });
 }
