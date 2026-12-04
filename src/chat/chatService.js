@@ -14,6 +14,7 @@ var IDLE_THREAD_MS = 30 * 60 * 1000;
 var IDLE_CHECK_INTERVAL_MS = 5 * 60 * 1000;
 var CHAT_MISSING_MESSAGE = 'Diesen Chat gibt es nicht mehr.';
 var TURN_STARTING_MESSAGE = 'Einen Moment, die Antwort startet gerade.';
+var STEER_FAILED_MESSAGE = 'Die Nachricht kam nicht mehr in die laufende Antwort. Bitte sende sie noch einmal.';
 var GENERIC_ERROR_MESSAGE = 'Fehler bei der Verarbeitung. Bitte versuche es erneut.';
 
 export class ChatService {
@@ -250,7 +251,7 @@ export class ChatService {
       } catch (err) {
         console.warn(`[chat] ${chatId} steer into ${runningTurn.turnId} failed: ${err.message}`);
         if (err.stillActive) {
-          throw chatError(409, 'Die Nachricht kam nicht mehr in die laufende Antwort. Bitte sende sie noch einmal.');
+          throw chatError(409, STEER_FAILED_MESSAGE);
         }
       }
 
@@ -261,7 +262,7 @@ export class ChatService {
     }
 
     if (!steered && this.#turns.has(chatId)) {
-      throw chatError(409, 'Die Nachricht kam nicht mehr in die laufende Antwort. Bitte sende sie noch einmal.');
+      throw chatError(409, STEER_FAILED_MESSAGE);
     }
     if (!steered && this.#turns.size >= this.maxActiveTurns) {
       throw chatError(503, 'Gerade sind sehr viele Anfragen unterwegs. Versuch es gleich noch einmal.');
