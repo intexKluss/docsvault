@@ -14,6 +14,10 @@ var VAULTS = [{ toolPrefix: 'otris', name: 'otris', description: 'Test' }];
 var DAY_MS = 24 * 60 * 60 * 1000;
 var MINUTE_MS = 60 * 1000;
 var WAIT_TIMEOUT_MS = 2000;
+var STEER_FAILED_MESSAGE = 'Die Nachricht ließ sich nicht an die laufende Antwort anhängen. Bitte sende sie noch einmal.';
+var DOCS_UNREACHABLE_MESSAGE = 'Die KI erreicht die Doku gerade nicht. Bitte versuche es gleich noch einmal.';
+var LOGIN_MESSAGE = 'Die Anmeldung für den KI Chat fehlt oder ist abgelaufen. Bitte informiere einen Administrator.';
+var RESTART_TURN_MESSAGE = 'Die KI wurde neu gestartet, die laufende Antwort ist verloren. Bitte frag noch einmal.';
 
 describe('ChatService', function () {
   var dataDir;
@@ -146,13 +150,16 @@ describe('ChatService', function () {
       assert.equal(history[2].steered, false);
     });
 
-    it('rejects a message when the steer fails in a still running turn and stores nothing', async function () {
-      var { service, watcher } = startService({ holdTurns: true, steerFails: 'active' });
+    it('rejects a message with the bridge message when the steer fails in a still running turn and stores nothing', async function () {
+      var { bridge, service, watcher } = startService({ holdTurns: true });
       var chat = service.createChat(keyHash, 'otris', 'request-1');
       await service.sendMessage(keyHash, chat.id, message('m1', 'Erste Frage'));
       await waitForEvent(watcher, 'turn_started');
+      bridge.steerTurn = async function () {
+        throw bridgeError(STEER_FAILED_MESSAGE, 'expected active turn id `turn-1` but found `turn-2`', { stillActive: true });
+      };
 
-      await assert.rejects(service.sendMessage(keyHash, chat.id, message('m2', 'Noch was')), { status: 409, message: /noch einmal/ });
+      await assert.rejects(service.sendMessage(keyHash, chat.id, message('m2', 'Noch was')), { status: 409, message: STEER_FAILED_MESSAGE });
       assert.deepEqual(historyKinds(chatStore.readHistory(keyHash, chat.id)), ['user']);
       assert.equal(eventsOfType(watcher, 'user_message').length, 1);
     });
@@ -182,33 +189,36 @@ describe('ChatService', function () {
       assert.deepEqual(chatStore.readHistory(keyHash, secondChat.id), []);
     });
 
-    it('fails the turn with a generic message when the start fails', async function () {
-      var { service, watcher } = startService({ failStart: true });
+    it('fails the turn with the bridge message when the start fails', async function () {
+      var { bridge, service, watcher } = startService();
       var chat = service.createChat(keyHash, 'otris', 'request-1');
+      bridge.startTurn = async function () {
+        throw bridgeError('Fehler bei der Verarbeitung. Bitte versuche es erneut.', 'turn/start timed out');
+      };
 
       await service.sendMessage(keyHash, chat.id, message('m1', 'Erste Frage'));
       var completed = await waitForEvent(watcher, 'turn_completed');
 
       assert.equal(completed.entry.status, 'failed');
       assert.equal(completed.entry.turnId, null);
-      assert.equal(completed.entry.error.message, 'Fehler bei der Verarbeitung. Bitte versuche es erneut.');
+      assert.equal(completed.entry.durationMs, null);
+      assert.deepEqual(completed.entry.error, { message: 'Fehler bei der Verarbeitung. Bitte versuche es erneut.' });
       assert.deepEqual(historyKinds(chatStore.readHistory(keyHash, chat.id)), ['user', 'turnEnd']);
       assert.equal(service.listChats(keyHash)[0].running, false);
+      assert.equal(chatStore.getChat(keyHash, chat.id).threadId, 'thread-1');
     });
 
-    it('shows the user message of a bridge error when the thread cannot start', async function () {
+    it('fails the turn with the bridge message when the thread cannot start', async function () {
       var { bridge, service, watcher } = startService();
       var chat = service.createChat(keyHash, 'otris', 'request-1');
       bridge.ensureThread = async function () {
-        var startError = new Error('required MCP servers failed to initialize');
-        startError.userMessage = 'Doku nicht erreichbar';
-        throw startError;
+        throw bridgeError(DOCS_UNREACHABLE_MESSAGE, 'required MCP servers failed to initialize');
       };
 
       await service.sendMessage(keyHash, chat.id, message('m1', 'Erste Frage'));
       var completed = await waitForEvent(watcher, 'turn_completed');
 
-      assert.equal(completed.entry.error.message, 'Doku nicht erreichbar');
+      assert.equal(completed.entry.error.message, DOCS_UNREACHABLE_MESSAGE);
       assert.equal(chatStore.getChat(keyHash, chat.id).threadId, null);
     });
 
@@ -262,12 +272,40 @@ describe('ChatService', function () {
       assert.equal(startInput.attachments[0].absPath, join(workspaceDir, 'bild.png'));
     });
 
-    it('rejects messages while the ai is not ready', async function () {
-      var { service } = startService({ status: { state: 'restarting', message: 'Die KI startet neu.' } });
+    it('rejects messages while the ai starts or restarts', async function () {
+      var bridgeStatus = { state: 'restarting', message: 'Die KI wird neu gestartet. Bitte warte einen Moment.' };
+      var { service } = startService({ status: bridgeStatus });
       var chat = service.createChat(keyHash, 'otris', 'request-1');
 
-      await assert.rejects(service.sendMessage(keyHash, chat.id, message('m1', 'Frage')), { status: 503, message: 'Die KI startet neu.' });
+      await assert.rejects(service.sendMessage(keyHash, chat.id, message('m1', 'Frage')), { status: 503, message: bridgeStatus.message });
+      bridgeStatus.state = 'starting';
+      bridgeStatus.message = 'Die KI startet gerade.';
+      await assert.rejects(service.sendMessage(keyHash, chat.id, message('m1', 'Frage')), { status: 503, message: 'Die KI startet gerade.' });
       assert.deepEqual(chatStore.readHistory(keyHash, chat.id), []);
+    });
+
+    it('lets the bridge check the login again when its status is error', async function () {
+      var { bridge, service, watcher } = startService({ status: { state: 'error', message: LOGIN_MESSAGE } });
+      var chat = service.createChat(keyHash, 'otris', 'request-1');
+      var ensureThread = bridge.ensureThread;
+      var loginFixed = false;
+      bridge.ensureThread = async function (threadChat) {
+        if (!loginFixed) {
+          throw bridgeError(LOGIN_MESSAGE, 'account missing');
+        }
+        return ensureThread(threadChat);
+      };
+
+      await service.sendMessage(keyHash, chat.id, message('m1', 'Frage'));
+      var failed = await waitForEvent(watcher, 'turn_completed');
+      loginFixed = true;
+      await service.sendMessage(keyHash, chat.id, message('m2', 'Nochmal'));
+      var completed = await waitForEvent(watcher, 'turn_completed', 2);
+
+      assert.equal(failed.entry.status, 'failed');
+      assert.equal(failed.entry.error.message, LOGIN_MESSAGE);
+      assert.equal(completed.entry.status, 'completed');
+      assert.deepEqual(historyKinds(chatStore.readHistory(keyHash, chat.id)), ['user', 'turnEnd', 'user', 'agentText', 'turnEnd']);
     });
   });
 
@@ -324,6 +362,27 @@ describe('ChatService', function () {
       assert.equal(eventsOfType(watcher, 'item_completed').length, 3);
     });
 
+    it('closes open items and fails the turn after a crash of the app-server', async function () {
+      var { bridge, service, watcher } = startService({ holdTurns: true });
+      var chat = service.createChat(keyHash, 'otris', 'request-1');
+      await service.sendMessage(keyHash, chat.id, message('m1', 'Frage'));
+      await waitForEvent(watcher, 'turn_started');
+      emitOpenItems(bridge);
+
+      bridge.emit({ type: 'turnCompleted', threadId: 'thread-1', turnId: 'turn-1', status: 'failed', durationMs: null, error: { message: RESTART_TURN_MESSAGE } });
+      bridge.emit({ type: 'status', state: 'restarting', message: 'Die KI wird neu gestartet. Bitte warte einen Moment.' });
+
+      var history = chatStore.readHistory(keyHash, chat.id);
+      assert.deepEqual(historyKinds(history), ['user', 'reasoning', 'agentText', 'tool', 'turnEnd']);
+      assert.equal(history[2].text, 'Teilantwort');
+      assert.equal(history[3].status, 'failed');
+      assert.equal(history[4].status, 'failed');
+      assert.equal(history[4].durationMs, null);
+      assert.deepEqual(history[4].error, { message: RESTART_TURN_MESSAGE });
+      assert.equal(service.listChats(keyHash)[0].running, false);
+      assert.equal(service.openChat(keyHash, chat.id).live, null);
+    });
+
     it('rejects a cancel for a chat of another key', async function () {
       var { service } = startService();
       var chat = service.createChat(keyHash, 'otris', 'request-1');
@@ -339,10 +398,10 @@ describe('ChatService', function () {
       await service.sendMessage(keyHash, chat.id, message('m1', 'Frage'));
       await waitForEvent(watcher, 'turn_started');
 
-      var toolItem = { id: 't1', kind: 'tool', server: 'docsvault_chat', tool: 'workspace_write', arguments: { path: 'a.js', content: 'x'.repeat(3000), limit: 5 } };
-      bridge.emit({ type: 'itemStarted', threadId: 'thread-1', turnId: 'turn-1', item: toolItem });
+      var writeItem = toolItem('t1', 'workspace_write', { path: 'a.js', content: 'x'.repeat(3000), limit: 5 });
+      bridge.emit({ type: 'itemStarted', threadId: 'thread-1', turnId: 'turn-1', item: writeItem });
       bridge.emit({ type: 'toolProgress', threadId: 'thread-1', itemId: 't1', message: 'läuft' });
-      bridge.emit({ type: 'itemCompleted', threadId: 'thread-1', turnId: 'turn-1', item: { ...toolItem, status: 'completed', result: 'y'.repeat(3000), error: null, durationMs: 12 } });
+      bridge.emit({ type: 'itemCompleted', threadId: 'thread-1', turnId: 'turn-1', item: { ...writeItem, status: 'completed', result: 'y'.repeat(3000), durationMs: 12 } });
 
       var started = eventsOfType(watcher, 'item_started')[0].item;
       assert.equal(started.arguments.content.length, 2000);
@@ -358,7 +417,35 @@ describe('ChatService', function () {
       assert.equal(entry.arguments.path, 'a.js');
       assert.equal(entry.result.length, 2000);
       assert.deepEqual(chatStore.readHistory(keyHash, chat.id)[1], entry);
-      assert.equal(toolItem.arguments.content.length, 3000);
+      assert.equal(writeItem.arguments.content.length, 3000);
+    });
+
+    it('stores several compactions in the middle of a turn and shows a running one in the snapshot', async function () {
+      var { bridge, service, watcher } = startService({ holdTurns: true });
+      var chat = service.createChat(keyHash, 'otris', 'request-1');
+      await service.sendMessage(keyHash, chat.id, message('m1', 'Frage'));
+      await waitForEvent(watcher, 'turn_started');
+      var base = { threadId: 'thread-1', turnId: 'turn-1' };
+
+      bridge.emit({ ...base, type: 'itemStarted', item: { id: 'c1', kind: 'compaction' } });
+      var snapshotItems = service.openChat(keyHash, chat.id).live.items;
+      assert.equal(snapshotItems.length, 1);
+      assert.equal(snapshotItems[0].kind, 'compaction');
+      bridge.emit({ ...base, type: 'itemCompleted', item: { id: 'c1', kind: 'compaction' } });
+      bridge.emit({ ...base, type: 'itemStarted', item: toolItem('t1', 'otris_search', { query: 'DocFile' }) });
+      bridge.emit({ ...base, type: 'itemCompleted', item: { ...toolItem('t1', 'otris_search', { query: 'DocFile' }), status: 'completed', result: 'treffer', durationMs: 3 } });
+      bridge.emit({ ...base, type: 'itemStarted', item: { id: 'c2', kind: 'compaction' } });
+      bridge.emit({ ...base, type: 'itemCompleted', item: { id: 'c2', kind: 'compaction' } });
+      bridge.emit({ ...base, type: 'itemStarted', item: { id: 'a1', kind: 'agentText', phase: 'final_answer', text: '' } });
+      bridge.emit({ ...base, type: 'itemCompleted', item: { id: 'a1', kind: 'agentText', phase: 'final_answer', text: 'Antwort' } });
+      bridge.emit({ ...base, type: 'turnCompleted', status: 'completed', durationMs: 40, error: null });
+
+      var history = chatStore.readHistory(keyHash, chat.id);
+      assert.deepEqual(historyKinds(history), ['user', 'compaction', 'tool', 'compaction', 'agentText', 'turnEnd']);
+      assert.deepEqual(Object.keys(history[1]).sort(), ['at', 'id', 'kind', 'turnId']);
+      assert.equal(history[3].id, 'c2');
+      assert.equal(history[4].text, 'Antwort');
+      assert.equal(eventsOfType(watcher, 'item_completed').length, 4);
     });
   });
 
@@ -736,11 +823,19 @@ function deferred() {
 
 function emitOpenItems(bridge) {
   var base = { threadId: 'thread-1', turnId: 'turn-1' };
-  bridge.emit({ ...base, type: 'itemStarted', item: { id: 'r1', kind: 'reasoning' } });
+  bridge.emit({ ...base, type: 'itemStarted', item: { id: 'r1', kind: 'reasoning', text: '' } });
   bridge.emit({ ...base, type: 'itemDelta', itemId: 'r1', kind: 'reasoning', delta: 'Erst', part: 0 });
   bridge.emit({ ...base, type: 'itemDelta', itemId: 'r1', kind: 'reasoning', delta: 'Dann', part: 1 });
-  bridge.emit({ ...base, type: 'itemStarted', item: { id: 'a1', kind: 'agentText', phase: 'final_answer' } });
+  bridge.emit({ ...base, type: 'itemStarted', item: { id: 'a1', kind: 'agentText', phase: 'final_answer', text: '' } });
   bridge.emit({ ...base, type: 'itemDelta', itemId: 'a1', kind: 'agentText', delta: 'Teil', part: 0 });
   bridge.emit({ ...base, type: 'itemDelta', itemId: 'a1', kind: 'agentText', delta: 'antwort', part: 0 });
-  bridge.emit({ ...base, type: 'itemStarted', item: { id: 't1', kind: 'tool', server: 'docsvault_chat', tool: 'otris_search', arguments: { query: 'DocFile' } } });
+  bridge.emit({ ...base, type: 'itemStarted', item: toolItem('t1', 'otris_search', { query: 'DocFile' }) });
+}
+
+function toolItem(id, tool, toolArguments) {
+  return { id, kind: 'tool', server: 'docsvault_chat', tool, arguments: toolArguments, status: 'inProgress', result: null, error: null, durationMs: null };
+}
+
+function bridgeError(message, causeMessage, fields = {}) {
+  return Object.assign(new Error(message, { cause: new Error(causeMessage) }), fields);
 }
