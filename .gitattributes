@@ -11,3 +11,4 @@ dockerEntrypoint.sh text eol=lf
 *.gif binary
 *.ico binary
 *.webp binary
+public/vendor/** -text
