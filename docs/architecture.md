@@ -1,28 +1,38 @@
 # docsvault: Architektur
 
-Ein Node Prozess liefert Web Chat, MCP Server und die paar REST Endpunkte. Der Chat läuft über das OpenAI Codex SDK, und Codex liest die Doku über den MCP Endpunkt desselben Prozesses. Einen externen Tool Server gibt es nicht.
+Ein Node Prozess liefert Web Chat, MCP Server und die REST Endpunkte. Den Chat beantwortet ein einziger langlebiger `codex app-server`, den der Server als Kindprozess startet und nach einem Absturz neu startet. Jeder Chat hat einen Codex Thread, einen gespeicherten Verlauf und einen eigenen Arbeitsordner. Codex liest Doku und Arbeitsordner über einen MCP Endpunkt desselben Prozesses. Einen externen Tool Server gibt es nicht.
 
 ## Dateien
 
 ```
 src/
-  server.js                 Express und WebSocket Server, lädt beim Start alle Vaults
+  server.js                 Express und WebSocket Server, verdrahtet alles, lädt beim Start alle Vaults
   http/
     apiRoutes.js            /api/health, /api/vaults und Änderungsverlauf pro Vault
+    workspaceRoutes.js      REST für die Arbeitsordner der Chats unter /api/chats
     auth.js                 optionale Token Auth (API_TOKEN)
     env.js                  ganzzahlige Umgebungsvariablen mit Fallback
   chat/
-    codexBridge.js          Anbindung ans Codex SDK, ein Thread pro Session
-    codexUsage.js           KI Kontingent aus den Codex Rollouts
-    sessionManager.js       Sessions, Rate Limiting, Validierung
-    systemPrompt.js         System Prompt mit Regeln gegen Prompt Injection und fürs Antworten
+    appServer.js            Kindprozess codex app-server, eine JSON Zeile pro Nachricht über stdio
+    codexBridge.js          Handshake, Threads, Turns, Events und Neustart des app-server
+    codexUsage.js           KI Kontingent aus den Rate Limits des app-server
+    chatService.js          Chat auf Thread, Turns, Steer, Abbruch, Verlauf, Verteilung der Events
+    chatSocket.js           WebSocket Protokoll v2, Warteschlange, Bug Report
+    chatStore.js            Chats, Verlauf und Index unter DATA_DIR/chats
+    rateLimiter.js          Rate Limiting und Validierung der Nachrichten
+    systemPrompt.js         System Prompt mit Regeln gegen Prompt Injection, fürs Antworten und für den Arbeitsordner
     logBuffer.js            letzte Logzeilen für Bug Reports
+  workspace/
+    workspace.js            Pfadprüfung, Limits, Lesen, Schreiben und Löschen im Arbeitsordner
   mcp/
-    mcpHandler.js           MCP Server mit SSE und Streamable HTTP (createMcpServer, Version 0.2.0)
+    mcpHandler.js           MCP Server mit SSE, Streamable HTTP und Chat Endpunkt (createMcpServer)
     overview.js             <prefix>_overview
     search.js               <prefix>_search
     read.js                 <prefix>_read
     list.js                 <prefix>_list
+    workspaceTools.js       workspace_list, workspace_read, workspace_write, workspace_delete
+    checkTool.js            docsvault_check
+    scriptCheck.js          TypeScript Prüfung gegen die Typings aus TYPINGS_DIR
   vault/
     vaultRegistry.js        Vaults finden, _meta.json, toolPrefix, walkMarkdownTree()
     vault.js                Suchen, Lesen und Listen auf Dateiebene
@@ -32,13 +42,21 @@ src/
     changeTracker.js        Änderungsverlauf mit Snapshot und Diffs in DATA_DIR
     lineDiff.js             Zeilendiff und Hunks für die Änderungsansicht
 public/
-  index.html                Startseite und Chat
-  chat/app.js               WebSocket Client und Chat Oberfläche
-  chat/typewriter.js        Tempo der Schreibmaschine
+  index.html                Startseite, Chat, Seitenleiste und Dateiviewer
+  chat/app.js               Hauptablauf: WebSocket Client, Chats, Senden, Status
+  chat/api.js               fetch mit Browser Schlüssel und API Token (apiFetch)
+  chat/browserKey.js        Browser Schlüssel in localStorage (getBrowserKey)
+  chat/chatList.js          Chatliste in der Seitenleiste
+  chat/turnView.js          Verlauf und Live Events einer Antwort
+  chat/filePanel.js         Dateiliste in der Seitenleiste
+  chat/fileViewer.js        Viewer und Editor für eine Datei
+  chat/upload.js            Upload, Drag and Drop, Einfügen, Anhang Chips
+  chat/fileApi.js           Datei URL, Fehlermeldungen und Größen für den Arbeitsordner
   chat/markdownRenderer.js  Markdown zu HTML (marked und DOMPurify)
   changes.html              Änderungsansicht, Code in changes/
   help/                     Hilfe zum Verbinden der Coding Agents, Kapitel in help/chapters/
   style.css                 gemeinsames Styling, hell und dunkel
+  workspace.css             Dateipanel, Viewer, Chips und Drop Overlay
 scripts/
   searchEval.js             Suchprüfung (npm run eval)
   searchQueries.json        Fragen für die Suchprüfung
@@ -51,55 +69,72 @@ dockerEntrypoint.sh         räumt die Codex config.toml auf und startet den Ser
 ## Ablauf
 
 ```
-Browser (public/chat/app.js)
-    | WebSocket, JSON
-    v
-src/server.js
-    |-- SessionManager, eine Session pro Verbindung
-    |-- Warteschlange und Rate Limiting
-    v
-src/chat/codexBridge.js
-    | thread.runStreamed()
-    v
-codex exec mit dem MCP Server docsvault_chat
-    | Streamable HTTP auf 127.0.0.1:<PORT>/mcp, derselbe Prozess
-    v
-src/mcp/ (overview, search, read, list)
-    |
-    v
-vaults/
-  ├── docs/        per Volume, mit _meta.json
-  ├── teamNotes/
-  └── ...
+Browser ──WS v2──> chatSocket ──> ChatService ──> CodexBridge ──stdio──> codex app-server
+   │                                  │                                      │ MCP pro Thread
+   └─REST /api/chats/:id/...──> workspaceRoutes ─┐                           v
+                                  ChatStore      ├──> workspace.js <── workspaceTools, checkTool <── POST /mcp/chat/:mcpToken
+                            (DATA_DIR/chats)     ┘
 ```
 
-Externe MCP Clients gehen direkt auf `/mcp` oder auf `/sse` und `/messages`.
+- **CodexBridge** startet beim Serverstart genau einen `codex app-server` und startet ihn nach einem Absturz neu.
+- **ChatService** bildet jeden Chat auf einen Codex Thread ab, startet Turns, reicht Nachrichten während einer laufenden Antwort per `turn/steer` weiter und bricht per `turn/interrupt` ab. Den Verlauf schreibt er über `ChatStore` nach `DATA_DIR`, die Events verteilt er an alle WebSockets desselben Browser Schlüssels.
+- **MCP pro Thread**: Codex erreicht docsvault über `http://127.0.0.1:<PORT>/mcp/chat/<mcpToken>`. Der Token bestimmt Chat, Vault und Arbeitsordner. Dort gibt es die Vault Tools des Chat Vaults, `workspace_*` und `docsvault_check`.
+- **Transport**: Dateien laufen über REST, alles andere über den WebSocket.
+
+Externe MCP Clients gehen direkt auf `/mcp` oder auf `/sse` und `/messages` und sehen nur die Vault Tools und `docsvault_check`.
 
 ## Start
 
-`src/server.js` lädt die Vault Registry, nach `toolPrefix` sortiert, und arbeitet die Vaults nacheinander ab: PDF Texte lesen, Suchindex bauen, Änderungsverlauf schreiben. Erst danach nimmt der HTTP Server Anfragen an, die erste Suche wartet also nie auf einen Indexaufbau. Ein gemessener Vault mit etwa 1800 Seiten braucht dafür 2 bis 8 Sekunden und rund 100 MB Heap. Index und Caches gelten bis zum Neustart, neue oder geänderte Doku sieht der Server erst danach.
+`src/server.js` lädt die Vault Registry, nach `toolPrefix` sortiert, und arbeitet die Vaults nacheinander ab: PDF Texte lesen, Suchindex bauen, Änderungsverlauf schreiben. Erst danach nimmt der HTTP Server Anfragen an, die erste Suche wartet also nie auf einen Indexaufbau. Ein gemessener Vault mit etwa 1800 Seiten braucht dafür 2 bis 8 Sekunden und rund 100 MB Heap. Index und Caches gelten bis zum Neustart, neue oder geänderte Doku sieht der Server erst danach. Vor dem `listen` baut `ChatStore` außerdem den Index der gespeicherten Chats. Danach startet `CodexBridge` den `codex app-server`, und `ChatService` räumt alte Chats auf.
 
 Als Seite zählt überall dasselbe: Dateien mit kleiner Endung `.md`, keine Symlinks, nicht in übersprungenen Ordnern (`isSkippedDir`: Name beginnt mit `.` oder `_`, oder heißt `crawl` oder `node_modules`). PDFs sammelt derselbe Lauf mit. Registry, Suchindex, Titelindex, PDF Texte, `list`, `overview` und Änderungsverlauf nutzen dafür alle `walkMarkdownTree` aus `src/vault/vaultRegistry.js`. Unlesbare Unterordner überspringt er mit einer einmaligen Warnung im Log, nur ein unlesbarer Startordner ist ein Fehler.
 
 ## Chat Backend
 
-`npm run dev` startet den Server mit `node --watch`, im Container startet ihn `dockerEntrypoint.sh`.
+`src/chat/appServer.js` startet den `codex app-server` als Kindprozess und spricht mit ihm JSON RPC ohne `jsonrpc` Feld, eine JSON Zeile pro Nachricht über stdin und stdout. Eine Nachricht mit `id` und `method` ist ein Server Request, mit `id` ohne `method` eine Antwort, ohne `id` eine Notification. Die IDs beginnen bei 0, deshalb prüft der Code immer `id !== undefined`. Unlesbare Zeilen und stderr landen ohne Terminalfarben als `[codex] …` im Log. `stop()` schließt stdin und beendet den Prozess nach 5 s hart. Neu starten kann `AppServer` nicht, das macht die Bridge.
 
-`CodexBridge` legt pro Session einen Codex Thread an, mit `CODEX_MODEL` (Standard `gpt-5.6-luna`), `CODEX_REASONING_EFFORT` (Standard `low`), Sandbox `read-only` und ohne Websuche. `createSession(toolPrefix)` liefert `{ id, warmUp(), send(content, mode), destroy(), ready, destroyed }`. Der Warm up schickt den System Prompt einmal vorab. Jede Frage bekommt ihn erneut mit, dazu einen Präfix für den Modus: `fast` für zügige Antworten, alles andere gilt als gründlich.
+`src/chat/codexBridge.js` hält genau einen `AppServer`. Ohne `CODEX_PATH` startet sie `node` mit `@openai/codex/bin/codex.js`, mit `CODEX_PATH` diese Datei direkt, jeweils mit `app-server --listen stdio://`, `-c web_search="disabled"`, `-c model_auto_compact_token_limit=<CODEX_AUTO_COMPACT_TOKENS>` (Standard 400000) und `--disable` für `shell_tool`, `unified_exec`, `view_image`, `multi_agent`, `goals`, `image_generation`, `apps`, `plugins`, `browser_use`, `computer_use` und `tool_suggest`. Das Environment ist `process.env` plus `127.0.0.1,localhost` in `NO_PROXY` und `no_proxy` und das getrimmte `API_TOKEN`.
 
-Das SDK startet für jede Frage einen eigenen `codex exec` Prozess. Die Antwort kommt am Ende des Turns als ein `chunk`, die Schreibmaschine im Browser verteilt sie über die Zeit.
+**Handshake und Status:** `initialize` mit `clientInfo` docsvault und der Version aus `package.json`, dann `initialized`, `account/read` und `account/rateLimits/read`. Danach ist der Status `ready`. Fehlt der Login (`account: null` und `requiresOpenaiAuth`), stoppt die Bridge den Prozess und geht auf `error` mit "Die Anmeldung für den KI Chat fehlt oder ist abgelaufen. Bitte informiere einen Administrator." Das nächste `ensureThread` startet den Prozess neu und prüft den Login noch einmal, ein `codex login` wirkt also ohne Neustart des Servers. Scheitert nur das Lesen der Rate Limits, ist die Bridge trotzdem `ready` und `burnRate` bleibt `null`. Jeder Statuswechsel (`starting`, `ready`, `restarting`, `error`) kommt als Event `status`. Requests während des Handshakes warten auf sein Ende, sonst wirft jeder Aufruf mit der Statusmeldung.
 
-Erreicht Codex die KI nicht ("waiting for network"), bricht die Bridge die Frage ab und meldet das. Gezählte Wiederholungen wie `Reconnecting... 1/2` gelten nicht als Fehler. Ist das Kontingent erschöpft, kommt ein `error` mit `kind: 'limit'` und, falls Codex sie nennt, der Uhrzeit, ab der es wieder geht.
+**Threads:** `ensureThread(chat)` gibt einen geladenen Thread sofort zurück, lädt einen bekannten per `thread/resume` mit `excludeTurns: true` und legt sonst einen per `thread/start` an. Fehlt der Rollout ("no rollout found", auch bei Threads ohne ersten Turn), startet sie einen neuen Thread und gibt dessen ID zurück. Beide Aufrufe bekommen dieselben Parameter: Modell aus `CODEX_MODEL` (Standard `gpt-6.2-sol`), `cwd` gleich Repo Root, `approvalPolicy: 'on-request'`, `approvalsReviewer: 'user'`, `sandbox: 'read-only'`, den System Prompt für den Vault des Chats als `developerInstructions` und den MCP Server `docsvault_chat` (siehe [MCP Chat Endpunkt](#mcp-chat-endpunkt)). Ohne `approvalsReviewer` würde ein Thread `approvals_reviewer` aus der `config.toml` erben und ein Codex Subagent statt der Bridge über Freigaben entscheiden. `unloadThread` schickt `thread/unsubscribe`, `deleteThread` schickt `thread/delete`.
 
-### MCP im Web Chat
+**Turns:** `startTurn` schickt `turn/start` mit `clientUserMessageId`, Modell, `effort` (`low` bei `mode: 'fast'`, sonst `high`) und `summary: 'auto'`. Das Modell steht in jedem Turn, damit ein alter Thread nach einem Modellwechsel das aktuelle nimmt, und `effort` muss rein, weil der Thread sonst `model_reasoning_effort` aus der `config.toml` erbt. Der Text bekommt den Präfix `[SCHNELL]` oder `[GRÜNDLICH]`, dazu "Angehängt (im Arbeitsordner): a.js, bild.png (als Bild beigefügt)" und "Der Nutzer hat seit deiner letzten Antwort diese Dateien geändert: …". Jedes Bild geht zusätzlich als `localImage` mit absolutem Pfad mit. `steerTurn` schickt dieselben Teile ohne Präfix per `turn/steer` mit `expectedTurnId`. Scheitert der Steer, trägt der Fehler `stillActive`, und das ist nur `true`, wenn die Bridge den Turn noch als laufend kennt. `interruptTurn` schickt `turn/interrupt`, das Ende kommt als `turnCompleted` mit `interrupted`. `attachments` (`{ path, absPath, isImage }`) und `changedFiles` (relative Pfade) sind immer Listen, notfalls leer.
 
-Die Bridge gibt jedem `codex exec` per SDK Option `config` genau einen MCP Server mit: `docsvault_chat` auf `http://127.0.0.1:<PORT>/mcp` mit `required = true`, bei gesetztem `API_TOKEN` zusätzlich `bearer_token_env_var = "API_TOKEN"`. `127.0.0.1` und `localhost` stehen immer in `NO_PROXY`, damit ein gesetzter `HTTP_PROXY` den Aufruf samt Token nicht umleitet. Shell, Bildlesen, Subagenten und Goals sind aus (`features` mit `shell_tool`, `view_image`, `multi_agent` und `goals` auf `false`), der Agent liest also nur über die docsvault Tools.
+**Events:** `onEvent(listener)` liefert diese Events:
 
-Weitere Einträge unter `[mcp_servers]` in der `config.toml` lädt Codex zusätzlich. `dockerEntrypoint.sh` entfernt deshalb beim Start jeden `[mcp_servers.docsvault]` Block aus `/home/node/.codex/config.toml`. Wer lokal mit `npm run dev` startet, sollte in `~/.codex/config.toml` keinen docsvault Eintrag haben, sonst sieht der Chat die Tools doppelt.
+```js
+{ type: 'status', state, message }
+{ type: 'burnRate', remaining, title }
+{ type: 'turnStarted', threadId, turnId }
+{ type: 'itemStarted', threadId, turnId, item }
+{ type: 'itemDelta', threadId, turnId, itemId, kind: 'agentText'|'reasoning', delta, part }
+{ type: 'toolProgress', threadId, itemId, message }
+{ type: 'itemCompleted', threadId, turnId, item }
+{ type: 'contextUsage', threadId, usedTokens, windowTokens }
+{ type: 'turnCompleted', threadId, turnId, status: 'completed'|'interrupted'|'failed', durationMs, error: { message, kind? } | null }
 
-Warum über HTTP im selben Prozess:
-- Der Index liegt schon im Speicher. Ein eigener MCP Prozess pro Frage müsste ihn jedes Mal neu bauen.
-- `required = true` lässt eine Frage scheitern, wenn der Server nicht erreichbar ist, statt ohne Doku zu antworten. Scheitert schon der Warm up, zeigt die Startseite die Meldung und sperrt die Eingabe.
+item = { id, kind: 'agentText', phase, text }
+     | { id, kind: 'reasoning', text }                // Summary Teile mit Leerzeile verbunden
+     | { id, kind: 'tool', server, tool, arguments, status, result, error, durationMs }   // result: Texte aus content, error: Meldung
+     | { id, kind: 'compaction' }
+```
+
+`part` ist bei Reasoning der `summaryIndex`, bei Text immer 0. Bei `itemStarted` sind `text` leer und `result`, `error` und `durationMs` `null`. Nach einem Abbruch oder Absturz kommt für angefangene Items kein `itemCompleted`, und `durationMs` ist nach einem Absturz `null`. `turn/started`, die `item/*` Notifications für `agentMessage`, `reasoning`, `mcpToolCall` und `contextCompaction`, die Deltas, `item/mcpToolCall/progress`, `thread/tokenUsage/updated` (`last.totalTokens` und `modelContextWindow`) und `turn/completed` werden normalisiert weitergereicht. `userMessage` Items und alle anderen Notifications ignoriert die Bridge, mit `CODEX_DEBUG` loggt sie sie. `warning`, `configWarning`, `deprecationNotice`, `model/rerouted` und `thread/compacted` stehen immer im Log. `account/rateLimits/updated` ist ein Teilupdate: Fehlt ein Fenster, gilt das letzte. `burnRate` kommt nur, wenn sich Prozent oder Titel ändern. Den Text formatiert `formatBurnRate` aus `src/chat/codexUsage.js`.
+
+**Fehler:** Pro Turn zählt der erste `error` ohne `willRetry`, Wiederholungen landen nur im Log. Bei `failed` übersetzt `describeTurnError` den `codexErrorInfo`: Kontingent (`usageLimitExceeded`, `rateLimitExceeded`) mit `kind: 'limit'` und der Resetzeit des aufgebrauchten Fensters in Europe/Berlin, notfalls aus "try again at …", dazu Login, Verbindung, zu langer Chat und Überlast, sonst eine allgemeine Meldung. Meldet `mcpServer/startupStatus/updated` während eines Threads `failed` für `docsvault_chat`, wird der nächste gescheiterte Turn zu "Die KI erreicht die Doku gerade nicht." Dieselbe Meldung kommt, wenn `thread/start` oder `thread/resume` mit "required MCP servers failed to initialize" ablehnen. `ensureThread`, `startTurn` und `steerTurn` werfen nur deutsche Meldungen für den Nutzer, der Codex Fehler steckt in `cause` und im Log. `interruptTurn`, `unloadThread` und `deleteThread` werfen die Codex Fehler direkt.
+
+**Absturz:** Endet der Prozess ungeplant, lehnt `AppServer` alle offenen Requests ab, jeder laufende Turn bekommt `turnCompleted` mit `failed` und "Die KI wurde neu gestartet, die laufende Antwort ist verloren. Bitte frag noch einmal.", die Liste der geladenen Threads wird geleert und der Status geht auf `restarting`. Der Neustart folgt nach 1, 2, 5, 10 und danach alle 30 s. Nach einem erfolgreichen Handshake beginnt die Reihe wieder bei 1 s. Der nächste Turn eines Chats lädt seinen Thread per `thread/resume` neu.
+
+**Eigenes `CODEX_HOME`:** Codex liest `config.toml`, `AGENTS.md`, Hooks, `notify` und den Login aus `CODEX_HOME` (Standard `~/.codex`) und legt dort auch die Rollouts ab. Mit dem persönlichen `~/.codex` sieht jeder Chat Thread deshalb die eigenen MCP Server und die eigene `AGENTS.md`, und die Chats tauchen im eigenen Codex Verlauf auf. Abschalten lässt sich das pro Thread nicht sauber: `-c mcp_servers.<name>.enabled=false` geht verloren, weil die Thread Config `mcp_servers` ersetzt, und die globale `AGENTS.md` hat keinen Schalter. Docsvault bekommt deshalb ein eigenes `CODEX_HOME` mit eigenem Login. Im Container ist das das Volume unter `/home/node/.codex`. Lokal liegt es außerhalb des Repos, damit der Login nie in einem Docker Build Kontext landet. Einmalig so, der Ordner muss vorher existieren:
+
+```powershell
+mkdir $HOME/.docsvaultCodex
+$env:CODEX_HOME = "$HOME/.docsvaultCodex"; npx codex login
+$env:CODEX_HOME = "$HOME/.docsvaultCodex"; npm run dev
+```
+
+Den vorhandenen `auth.json` zu kopieren ist keine Lösung: Der ChatGPT Login rotiert den Refresh Token, die Kopie und das Original melden sich gegenseitig ab, sobald eine Seite den Token erneuert. Lädt ein Thread trotzdem eine fremde `AGENTS.md` oder einen fremden MCP Server, warnt die Bridge einmal im Log.
 
 ## Chat Ablauf
 
@@ -115,52 +150,223 @@ Warum über HTTP im selben Prozess:
 - **Aufräumen:** `start()` löscht Chats, deren `lastActiveAt` älter als 30 Tage ist, und wiederholt das alle 6 h. Alle 5 min entlädt es Threads ohne Turn, die 30 min ungenutzt waren. `lastActiveAt` setzen `open_chat`, jede angenommene Nachricht und jedes Turnende.
 - **Bug Report:** braucht `hello`, übernimmt `chatId` nur für einen Chat des Schlüssels und filtert die Serverlogs auf Chat und Thread ID plus `[server]` Zeilen.
 
-## WebSocket Protokoll
+## Datenablage
 
-### Server an Client
+Chats liegen unter `DATA_DIR/chats`, ohne `DATA_DIR` unter `data/chats` im Repo. `data/` steht in `.gitignore`, im Image gilt `/app/data`.
 
-```js
-{ type: 'session_init' }                                      // Session wird angelegt
-{ type: 'vaults', list: [{ toolPrefix, name, description }] } // direkt nach dem Connect
-{ type: 'session_ready', toolPrefix: 'docs' }                 // Warm up fertig, Eingabe frei
-{ type: 'tool_use', tool: 'docs_search', status: 'running' }  // Tool läuft, danach status 'done'
-{ type: 'chunk', content: '...' }                             // Antworttext
-{ type: 'done' }                                              // Antwort komplett
-{ type: 'burn_rate', primary, secondary, binding, planType, capturedAt } // KI Kontingent
-{ type: 'error', message: '...' }                             // Fehler, bei leerem Kontingent mit kind: 'limit'
-{ type: 'error', source: 'report', message: '...' }           // Fehler beim Bug Report
-{ type: 'report_saved' }                                      // Bug Report gespeichert
+```
+DATA_DIR/chats/
+  <keyHash>/                  32 Hex Zeichen = sha256(Schlüssel).hex.slice(0, 32)
+    <chatId>/                 randomUUID
+      meta.json
+      history.jsonl
+      files/                  Arbeitsordner
 ```
 
-`burn_rate` kommt nach `session_ready`, nach jeder Antwort und jede Minute an alle Clients, sofern Codex Rollouts mit Kontingentdaten unter `~/.codex/sessions` liegen.
+### Browser Schlüssel
+
+`public/chat/browserKey.js` erzeugt beim ersten Besuch 32 Bytes per `crypto.getRandomValues` und legt sie als base64url ohne Padding (43 Zeichen) in `localStorage.docsvaultKey` ab. Ist localStorage gesperrt, gilt der Schlüssel nur, solange die Seite offen ist. Der Browser schickt ihn im WebSocket mit `hello` und bei REST im Header `X-Docsvault-Key`. Der Server prüft `/^[A-Za-z0-9_-]{43}$/` und speichert nur den Hash.
+
+### meta.json
+
+Wird atomar geschrieben, erst in eine tmp Datei, dann per `renameSync`.
+
+```json
+{ "id": "uuid", "title": "Neuer Chat", "vault": "otris", "threadId": null,
+  "mcpToken": "64 hex", "createdAt": "ISO", "lastActiveAt": "ISO" }
+```
+
+### history.jsonl
+
+Eine Zeile pro Eintrag. Dieselben Einträge (HistoryEntry) gehen auch über den WebSocket.
+
+```
+user        { kind, id: clientMessageId, text, attachments: [{ path, isImage }], steered, at }
+agentText   { kind, id: itemId, turnId, phase: 'commentary'|'final_answer'|null, text, at }
+reasoning   { kind, id, turnId, text, at }
+tool        { kind, id, turnId, server, tool, arguments, status: 'completed'|'failed', result, error, durationMs, at }
+fileChange  { kind, id, turnId, path, change: 'created'|'updated'|'deleted', size, diff, at }
+compaction  { kind, id, turnId, at }
+notice      { kind, id, text, at }
+turnEnd     { kind, turnId, status: 'completed'|'interrupted'|'failed', durationMs, contextPercent, error: { message, kind? } | null, at }
+```
+
+- `arguments`: String Werte der ersten Ebene werden auf 2000 Zeichen gekürzt.
+- `result`: auf 2000 Zeichen gekürzt.
+- `diff`: `{ lines, additions, deletions, truncated }` aus `buildHunks(diffLines(alt, neu), 400)` oder `null`.
+- Kaputte Zeilen werden beim Lesen übersprungen.
+
+### Index, Aufräumen und Limits
+
+`ChatStore` baut beim Start aus allen `meta.json` einen Index von `chatId` auf `{ keyHash, meta }` und von `mcpToken` auf `chatId`. Nutzereingaben werden nie zu Pfaden, Pfade entstehen nur aus Indexeinträgen.
+
+Beim Start und alle 6 h löscht der Server jeden Chat ohne laufende Antwort, dessen `lastActiveAt` älter als 30 Tage ist, samt Codex Thread (`thread/delete`, Fehler nur im Log) und leerer `keyHash` Ordner. `lastActiveAt` setzen `open_chat`, jede gesendete Nachricht und jedes Turnende.
+
+| Limit | Wert |
+|---|---|
+| Chats pro Schlüssel | 200, danach "Du hast schon 200 Chats. Lösche alte Chats, um neue anzulegen." |
+| Datei | 10 MB |
+| Arbeitsordner | 50 MB und 500 Dateien pro Chat |
+
+### Pfade im Arbeitsordner
+
+`src/workspace/workspace.js` prüft jeden Pfad, egal ob er per REST oder MCP kommt:
+- Backslash wird zu `/`. Erlaubt sind 1 bis 300 Zeichen und höchstens 5 Segmente.
+- Jedes Segment passt auf `/^[\p{L}\p{N} ._()\[\]+@,'&=!#$%~-]{1,100}$/u`. Verboten sind `.`, `..`, ein Ende auf `.` oder Leerzeichen und Windows Gerätenamen (`con prn aux nul com1-9 lpt1-9`).
+- Ein führendes `/` und Laufwerksbuchstaben sind verboten.
+- `resolve(workspaceDir, ...segments)` muss mit `workspaceDir + sep` beginnen.
+- Jede vorhandene Pfadstufe ab `workspaceDir` wird per `lstatSync` geprüft, ein Symlink wird abgelehnt. Das Listing überspringt Symlinks.
+- Das Gesamtlimit zählt die neue Größe minus die alte Größe einer überschriebenen Datei.
+
+Fehler tragen eine deutsche Meldung und `status`: 400 für ungültige Pfade, auch Symlinks und Pfade durch eine Datei, 404 für fehlende Dateien beim Lesen und Löschen, 413 für die Limits.
+
+## WebSocket Protokoll v2
+
+Bis ein gültiges `hello` da ist, ignoriert der Server alles andere. Ein ungültiger Schlüssel bekommt `error` und wird mit `close(4001)` getrennt. Bei `protocol !== 2` kommt "Bitte lade die Seite neu, der Server wurde aktualisiert." Nachrichten, die kein Objekt mit String `type` sind, bekommen `Ungültiges JSON` zurück. Das Payload Limit liegt bei 64 KB, pro Verbindung warten höchstens 20 Nachrichten, der Heartbeat läuft alle 30 s.
 
 ### Client an Server
 
 ```js
-{ type: 'select_vault', toolPrefix: 'docs' }                  // Vault wählen, vor der ersten Nachricht
-{ type: 'message', content: '...', mode: 'fast' }             // Frage, mode 'fast' oder 'thorough'
-{ type: 'report', description: '...', chatContext: [...], clientLog: [...] } // Bug Report
+{ type: 'hello', protocol: 2, key }
+{ type: 'create_chat', requestId, vault }
+{ type: 'open_chat', chatId }
+{ type: 'rename_chat', chatId, title }                  // getrimmt, 1 bis 80 Zeichen
+{ type: 'delete_chat', chatId }
+{ type: 'message', chatId, clientMessageId, text, mode: 'fast'|'thorough', attachments: [path] }   // höchstens 10 Pfade
+{ type: 'cancel', chatId }
+{ type: 'report', description, chatContext, clientLog, chatId }
 ```
 
-Nachrichten, die kein Objekt mit String `type` sind, bekommen `Ungültiges JSON` zurück, andere Typen ignoriert der Server. Pro Verbindung warten höchstens 20 Nachrichten.
+### Server an Client
 
-## Session Ablauf
+```js
+{ type: 'welcome', protocol: 2, vaults: [{ toolPrefix, name, description }], chats: [ChatSummary], aiStatus: { state, message }, burnRate }
+{ type: 'ai_status', state: 'starting'|'ready'|'restarting'|'error', message }
+{ type: 'burn_rate', remaining, title }
+{ type: 'chat_created', requestId, chat }
+{ type: 'chat_updated', chat }                          // Titel, lastActiveAt, running
+{ type: 'chat_deleted', chatId }
+{ type: 'chat_opened', chat, history: [HistoryEntry], live: { turnId, mode, startedAt, items: [LiveItem] } | null }
+{ type: 'turn_started', chatId, turnId, mode, startedAt }
+{ type: 'user_message', chatId, entry }                 // user Eintrag, bestätigt auch die clientMessageId
+{ type: 'item_started', chatId, item: LiveItem }
+{ type: 'item_delta', chatId, itemId, kind: 'agentText'|'reasoning', delta, part }
+{ type: 'tool_progress', chatId, itemId, message }
+{ type: 'item_completed', chatId, entry }               // agentText, reasoning, tool, compaction
+{ type: 'file_changed', chatId, source: 'agent'|'user', path, change, size, diff }
+{ type: 'turn_completed', chatId, entry }               // turnEnd
+{ type: 'error', message, kind?, chatId?, clientMessageId?, source? }   // source: 'report' beim Bug Report
+{ type: 'report_saved' }
+```
 
-1. **Connect**: Der Server schickt `session_init` und direkt danach `vaults`.
-2. **Vault wählen**: Bei genau einem Vault wärmt der Server sofort auf. Bei mehreren wartet er auf `select_vault`, das Frontend schickt den Default gleich mit. Nach der ersten `message` steht der Vault fest, ein späteres `select_vault` ignoriert der Server.
-3. **Warm up**: Die Bridge legt die Session an und schickt die Init Anfrage, danach kommt `session_ready` mit dem gewählten `toolPrefix`.
-4. **Chat**: `message` rein, `tool_use`, `chunk` und `done` raus.
-5. **Disconnect**: Die Session wird sofort zerstört, eine laufende Frage abgebrochen.
+- `ChatSummary = { id, title, vault, createdAt, lastActiveAt, running }`, `chats` in `welcome` nach `lastActiveAt` sortiert, neuester zuerst
+- `LiveItem = { id, turnId, kind: 'agentText'|'reasoning'|'tool'|'compaction', phase, server, tool, arguments, text }`
+- `HistoryEntry` wie in `history.jsonl`, siehe [Datenablage](#datenablage).
+- `burnRate` ist `{ remaining, title }` oder `null`.
 
-Sessions überleben keinen Verbindungsabbruch. Der Client verbindet sich bis zu fünfmal mit wachsendem Abstand neu und bekommt jedes Mal eine frische Session, danach bittet er, die Seite neu zu laden.
+Ist `part` eines Reasoning Deltas größer als der letzte Teil, steht vor dem Delta eine Leerzeile. Der Snapshot in `live` und der Client setzen das gleich um.
 
-Abbrechen funktioniert genauso: Der Client schließt den WebSocket und öffnet sofort einen neuen. Der Server entfernt die alte Session, und die Bridge stoppt die laufende SDK Anfrage per `AbortController`.
+### Verteilung
+
+- `burn_rate` und `ai_status` gehen an alle Sockets.
+- `chat_created`, `chat_updated` und `chat_deleted` gehen an alle Sockets desselben Schlüssels.
+- Die Turn Events von `turn_started` bis `turn_completed` und `file_changed` gehen nur an Sockets dieses Schlüssels, die den Chat offen haben.
+- Die direkte Antwort auf eine Anfrage, also `chat_opened`, `error` und `report_saved`, geht nur an den anfragenden Socket.
+
+`RATE_LIMIT_PER_MIN` zählt `message`, `create_chat`, `rename_chat`, `delete_chat` und `report`.
+
+### Ablauf einer Nachricht
+
+1. Der Server prüft Text, Länge (`MAX_MESSAGE_LENGTH`, Standard 20000), ob die Anhänge im Arbeitsordner liegen, ob die KI `ready` ist und ob es den Vault noch gibt. Bei einem Fehler kommt `error` mit `clientMessageId`, gespeichert wird nichts.
+2. Läuft schon eine Antwort mit bekannter `turnId`, geht die Nachricht per `turn/steer` hinein, danach wird `user` mit `steered: true` gespeichert und `user_message` gesendet. Ist die `turnId` noch unbekannt, kommt "Einen Moment, die Antwort startet gerade." Scheitert der Steer, weil die Antwort gerade endet, startet eine neue Antwort, sonst kommt `error`. Eine Warteschlange gibt es nicht.
+3. Ohne laufende Antwort:
+   1. Erreichen die laufenden Antworten `MAX_SESSIONS`, kommt "Gerade sind sehr viele Anfragen unterwegs. Versuch es gleich noch einmal."
+   2. `user` speichern, `user_message` senden, `chat_updated` mit `running: true`.
+   3. Die erste Nachricht setzt den Titel (erste Zeile, 60 Zeichen).
+   4. Thread sicherstellen. Die `threadId` wird gespeichert, bevor `turn/start` läuft.
+   5. Turn starten. Scheitert der Start, kommen `turnEnd` mit `failed` und `turn_completed`.
+4. Die `turnId` kommt aus `turn/started` oder aus der Antwort auf `turn/start`, je nachdem, was zuerst eintrifft. Ein `cancel` ohne bekannte `turnId` wird gemerkt und ausgeführt, sobald sie da ist.
+5. Öffnet jemand einen Chat, dessen Verlauf ohne abschließendes `turnEnd` endet, und läuft keine Antwort, hängt der Server `turnEnd` mit `interrupted` an: "Die Antwort wurde durch einen Neustart des Servers unterbrochen."
+
+## REST Arbeitsordner
+
+`src/http/workspaceRoutes.js` hängt nach `createApiRouter` in `server.js`. Der Browser Schlüssel kommt im Header `X-Docsvault-Key`. Weil das ein eigener Header ist, braucht jeder fremde Aufruf einen CORS Preflight, damit ist CSRF ausgeschlossen. `API_TOKEN` und `apiRateLimit` greifen über die vorhandene `/api` Middleware.
+
+| Methode und Pfad | Body | Antwort |
+|---|---|---|
+| `GET /api/chats/:chatId/files` | | `200 { files: [{ path, size, modifiedAt, type: 'image'\|'pdf'\|'file' }], usedBytes, maxBytes, maxFileBytes }` |
+| `GET /api/chats/:chatId/files/*path` | | Rohbytes, Content Types siehe unten |
+| `PUT /api/chats/:chatId/files/*path` | Rohbytes, der Editor schickt `text/plain; charset=utf-8` | `200 { change }`, danach `notifyFileChange(..., 'user')` |
+| `POST /api/chats/:chatId/uploads?name=<Dateiname>` | Rohbytes | `201 { file: { path, size, type } }`, Name bereinigt und eindeutig (`bericht (2).pdf`), danach `notifyFileChange` |
+| `DELETE /api/chats/:chatId/files/*path` | | `200 { change }`, danach `notifyFileChange` |
+
+- Ungültiger Schlüssel: `401 { error: 'Kein gültiger Schlüssel.' }`. Fremder oder unbekannter Chat: `404`.
+- Fehler kommen als `{ error }` mit der deutschen Meldung aus `workspace.js`.
+- Body Parser ist `express.raw({ type: function () { return true; }, limit: MAX_FILE_BYTES })`. Zu große Dateien ergeben 413 "Datei zu groß (max. 10 MB)", ein voller Chat 413 "Arbeitsordner voll (max. 50 MB pro Chat)" oder "Arbeitsordner voll (max. 500 Dateien pro Chat)".
+- `?name=` beim Upload muss ein String sein, ein doppelter Parameter kommt von Express als Array.
+- Express 5 liefert `*path` als Array, die Route verbindet es mit `/`.
+
+Content Types bei `GET .../files/*path`:
+- Text, also keine NUL Bytes in den ersten 8000 Bytes und gültiges UTF-8, dazu `.svg` und `.html`: `text/plain; charset=utf-8`
+- Bilder (`png jpg jpeg gif webp`): `image/*`
+- PDFs: `application/pdf`
+- sonst `application/octet-stream`
+- immer `X-Content-Type-Options: nosniff` und `Cache-Control: no-store`
+- mit `?download=1` zusätzlich `Content-Disposition: attachment; filename*=UTF-8''…`
+
+## MCP Chat Endpunkt
+
+`POST /mcp/chat/:mcpToken` bedient nur den `codex app-server`:
+1. Nur Loopback (`127.0.0.1`, `::1`, `::ffff:127.0.0.1`), sonst 403.
+2. Token per `chatStore.findChatByMcpToken` auflösen, sonst 404.
+3. Die Registry auf den Vault des Chats einschränken.
+4. Zustandslos wie `/mcp`. `GET` und `DELETE` liefern 405.
+
+`createMcpServer(vaultRegistry, chat)` registriert die Vault Tools pro Vault und immer `docsvault_check`. `chat` fehlt bei `/mcp` und `/sse`, sonst ist es `{ id, keyHash, workspaceDir, notifyFileChange(change) }`, und dann kommen die `workspace_*` Tools dazu.
+
+Die Bridge gibt jedem Thread genau einen MCP Server mit: `docsvault_chat` mit der URL `http://127.0.0.1:<PORT>/mcp/chat/<mcpToken>` und `required: true`, bei gesetztem `API_TOKEN` zusätzlich `bearer_token_env_var: 'API_TOKEN'`. Der Token steckt im Pfad, nicht in einem Header. `127.0.0.1` und `localhost` stehen immer in `NO_PROXY`, damit ein gesetzter `HTTP_PROXY` den Aufruf samt Token nicht umleitet.
+
+Weitere Einträge unter `[mcp_servers]` in der `config.toml` lädt Codex zusätzlich. `dockerEntrypoint.sh` entfernt deshalb beim Start jeden `[mcp_servers.docsvault]` Block aus `/home/node/.codex/config.toml`. Wer lokal mit `npm run dev` startet, sollte in `~/.codex/config.toml` keinen docsvault Eintrag haben, sonst sieht der Chat die Tools doppelt. Lokal lädt jeder Thread außerdem die übrigen MCP Server, Hooks und die `AGENTS.md` aus dem eigenen `CODEX_HOME`, im Container ohne `config.toml` gibt es das nicht.
+
+Warum über HTTP im selben Prozess:
+- Der Index liegt schon im Speicher. Ein eigener MCP Prozess müsste ihn noch einmal bauen.
+- `required = true` lässt eine Antwort scheitern, wenn der Server nicht erreichbar ist, statt ohne Doku zu antworten. Dann lehnt schon `thread/start` oder `thread/resume` ab ("required MCP servers failed to initialize"), und der Chat meldet, dass die Doku nicht erreichbar ist.
+
+| Tool | Eingabe | Ausgabe |
+|---|---|---|
+| `workspace_list` | keine | eine Zeile pro Datei (`pfad  12,3 KB`), am Ende `3,2 MB von 50 MB belegt`. Leer: "Der Arbeitsordner ist leer." |
+| `workspace_read` | `path` bis 300 Zeichen, `offset` als Zeile ab 1, `limit` 1 bis 5000 Zeilen | Text roh, höchstens 60000 Zeichen, sonst `[Gekürzt bei Zeile N von M, mit offset weiterlesen]`. PDFs als Seitentexte mit `--- Seite n ---`. Bilder: "Bilder sehe ich nur, wenn der Nutzer sie an eine Nachricht anhängt." Binär: "Binärdatei, nicht lesbar." |
+| `workspace_write` | `path`, `content` bis 1000000 Zeichen | "Gespeichert: a.js (neu, 1234 Bytes)" oder "Gespeichert: a.js (+3 −1 Zeilen)", meldet die Änderung per `notifyFileChange` |
+| `workspace_delete` | `path` | "Gelöscht: a.js", meldet die Änderung per `notifyFileChange` |
+| `docsvault_check` | extern `code` bis 500000 Zeichen, im Chat genau eins von `code` und `path` | `2 Fehler in rechnung.js` plus höchstens 50 Zeilen wie `Zeile 12, Spalte 9: <TS Meldung> (TS2551)`, danach `… und N weitere`. Sonst "Keine Fehler in rechnung.js." Ohne Typings: "Keine DOCUMENTS Typings eingebunden (TYPINGS_DIR fehlt)." |
+
+Die Beschreibungen sind englisch und kurz, die Ausgaben deutscher Klartext. `workspace_list`, `workspace_read` und `docsvault_check` tragen `readOnlyHint: true` und `openWorldHint: false`. `workspace_write` und `workspace_delete` tragen ehrlich `readOnlyHint: false`, `destructiveHint: true` und `openWorldHint: false`, Codex verlangt dafür eine Freigabe. Die Threads laufen deshalb mit `approvalPolicy: 'on-request'` und `approvalsReviewer: 'user'`, auch bei `thread/resume`. Die Freigabe kommt als Server Request `mcpServer/elicitation/request`. Die Bridge antwortet `{ action: 'accept', content: null, _meta: null }` nur bei `serverName === 'docsvault_chat'` und `_meta.codex_approval_kind === 'mcp_tool_call'`, alles andere lehnt sie ab.
+
+## Arbeitsordner und docsvault_check
+
+`src/http/workspaceRoutes.js` prüft für jede Route unter `/api/chats/:chatId` zuerst den Browser Schlüssel und sucht den Arbeitsordner über `chatStore.workspaceDir`. Erst danach liest `express.raw` einen Body. Alle Dateizugriffe laufen über `src/workspace/workspace.js`. Deren Fehler mit `.status` gehen mit Status und Meldung als `{ error }` raus, alles andere als 500 mit Logzeile. Bilder und PDFs bekommen ihren Content Type nach der Endung, gültiger Text immer `text/plain`, auch HTML und SVG. Nach Speichern, Hochladen und Löschen meldet die Route die Änderung per `chatService.notifyFileChange(keyHash, chatId, change, 'user')`. Uploads zählen wie jeder Aufruf unter `/api` gegen `API_RATE_LIMIT_PER_MIN`.
+
+`handleChatMcpPost` nimmt eine Anfrage nur an, wenn Socket Adresse und `req.ip` beide Loopback sind. Mit `TRUST_PROXY` hinter einem Proxy auf demselben Host bleibt eine weitergeleitete Anfrage so draußen, obwohl ihr Socket auf `127.0.0.1` zeigt. Der Token führt über den Index des `ChatStore` zum Chat. Die Registry schrumpft auf den Vault, dessen `toolPrefix` in `meta.vault` steht. Schreiben und Löschen per MCP meldet der Endpunkt mit `source 'agent'`.
+
+Die `workspace_*` Tools und `docsvault_check` werfen bei einem Fehler. Das MCP SDK macht daraus eine Toolantwort mit `isError` und der deutschen Meldung. `workspace_read` liest PDFs mit `extractPdfPages` aus `src/vault/pdfText.js`, derselben Funktion, die beim Start die PDFs der Vaults liest.
+
+`docsvault_check` liegt in `src/mcp/scriptCheck.js` und baut pro Prüfung ein neues TypeScript Programm aus allen `*.d.ts` in `TYPINGS_DIR` und dem Code als virtuelle Datei. Lib und Typings liest ein eigener `CompilerHost` einmal pro `TYPINGS_DIR` und behält die `SourceFile`s bis zum Neustart. Neue Typings brauchen also einen Neustart. Ohne Typings, auch bei leerem Ordner, antwortet das Tool mit „Keine DOCUMENTS Typings eingebunden (TYPINGS_DIR fehlt).“
+
+Die Optionen entsprechen `jsconfig.json`, dazu kommen ausdrücklich `strict: false` und `noResolve: true`. TypeScript 6 schaltet `strict` sonst ein, und auf 60 echten Scripts kamen damit rund 380 zusätzliche Funde wie implizite `any` Parameter und `unknown` in `catch`. `noResolve` hält `/// <reference path>` und `require` auf Dateien draußen, sonst könnte geprüfter Code beliebige `.d.ts`, `.js` oder `.json` Dateien des Servers laden und deren Typen in den Fehlermeldungen zeigen. `declare module` aus den Typings, etwa `toolbox8.Configuration`, funktioniert weiter. Ignoriert werden zwei Codes:
+- 1108: `return` auf oberster Ebene, in PortalScripts erlaubt
+- 2307: `require` auf Scriptmodule, die es nur auf dem Server gibt, etwa `gadgetAPI.module.gadgetAPI`, `aiToolkit` oder `toolbox/lib/toolbox8.Configuration`
+
+Fehlende Namen aus `//#import` Scripts und Scriptparametern sowie Mappenfelder, die `fileTypes.d.ts` nicht kennt, meldet die Prüfung weiter. Dahinter kann ein echter Tippfehler stecken. Browsercode meldet fehlende DOM Globals wie `document`, weil das Profil wie `jsconfig.json` ohne DOM Lib prüft.
+
+Mit den echten Typings (49 Dateien, 2,3 MB) braucht die erste Prüfung etwa 300 ms, jede weitere 10 bis 20 ms. 60 echte Scripts brauchten im Schnitt 13 ms und höchstens 93 ms, 500000 Zeichen etwa 560 ms. Die Prüfung läuft deshalb synchron im Hauptprozess. Ein Worker lohnt sich erst, wenn Folgeprüfungen über 1 s brauchen.
 
 ## MCP
 
-Die Tools liegen in `src/mcp/` und sind auf zwei Wegen erreichbar:
-1. **Streamable HTTP** (`/mcp`): Standard für externe Clients wie Codex CLI und Claude Code und für den Web Chat. Zustandslos, jeder POST bekommt einen frischen MCP Server. `GET` und `DELETE` auf `/mcp` liefern 405.
+Die Tools liegen in `src/mcp/` und sind für externe Clients auf zwei Wegen erreichbar:
+1. **Streamable HTTP** (`/mcp`): Standard für externe Clients wie Codex CLI und Claude Code. Zustandslos, jeder POST bekommt einen frischen MCP Server. `GET` und `DELETE` auf `/mcp` liefern 405.
 2. **SSE** (`/sse` und `/messages`): alter Transport für Clients ohne Streamable HTTP. Höchstens `MAX_SSE_SESSIONS` Verbindungen gleichzeitig (Standard 100), darüber gibt es 503.
+
+Der Web Chat nutzt den eigenen [MCP Chat Endpunkt](#mcp-chat-endpunkt).
 
 | Tool | Zweck |
 |---|---|
@@ -168,8 +374,9 @@ Die Tools liegen in `src/mcp/` und sind auf zwei Wegen erreichbar:
 | `<prefix>_search` | Abschnitte finden |
 | `<prefix>_read` | Seite oder Abschnitt lesen |
 | `<prefix>_list` | Seiten eines Bereichs auflisten |
+| `docsvault_check` | PortalScript Code gegen die DOCUMENTS Typings prüfen, extern nur mit `code` |
 
-Pro Vault registriert der Server diese vier Tools mit dem `toolPrefix` aus `_meta.json`. Fehlt das Feld, kommt der Präfix aus dem Ordnernamen. Alle tragen `readOnlyHint: true`. Ohne den Hinweis schiebt die Codex CLI die Aufrufe aus der read only Sandbox in eine Freigabe und bricht sie ab, weil niemand zustimmen kann.
+Pro Vault registriert der Server die vier Vault Tools mit dem `toolPrefix` aus `_meta.json`. Fehlt das Feld, kommt der Präfix aus dem Ordnernamen. `docsvault_check` gibt es einmal pro Server. Alle tragen `readOnlyHint: true`. Ohne den Hinweis schiebt die Codex CLI die Aufrufe aus der read only Sandbox in eine Freigabe und bricht sie ab, weil niemand zustimmen kann.
 
 Die Tool Beschreibungen sind absichtlich nur ein bis zwei Sätze lang, weil sie dauerhaft im Kontext liegen, einmal pro Vault. Die Rechercheregeln und der `searchHint` aus `_meta.json` stehen stattdessen einmal pro Server in den `instructions` der `initialize` Antwort.
 
@@ -207,23 +414,39 @@ Mit `DATA_DIR` vergleicht `src/vault/changeTracker.js` bei jedem Start die Markd
 
 ## Frontend
 
-`public/chat/app.js` kann:
-- **Schreibmaschine**: deckt den Text pro `requestAnimationFrame` auf. Das Tempo aus `public/chat/typewriter.js` passt sich an, die Anzeige liegt nie mehr als etwa 1 s hinter dem empfangenen Text. Markdown wird nur gerendert, wenn neuer Text sichtbar wird, das Endrendern mit Syntax Highlighting passiert einmal am Schluss. Mit `prefers-reduced-motion` erscheint der Text sofort.
-- **Tool Block**: aufklappbarer Fortschritt, erst "Doku wird durchsucht...", am Ende "X Quellen durchsucht"
-- **Auto Scroll**: stoppt, sobald man per Mausrad oder Touch hochscrollt, ein Button springt wieder ans Ende
-- **Modus**: Schnell oder Gründlich, geht als `mode` mit
-- **KI Kontingent**: Balken mit dem Rest aus `burn_rate`
-- **Bug Report**: Overlay, schickt die letzten 10 Chat Nachrichten und das Client Log mit. Der Server hängt passende Serverlogzeilen an und schreibt alles als eine JSON Zeile nach `REPORTS_PATH`.
-- **Session Status**: wechselnde Ladetexte bis "Bereit", dann blendet er sich aus
-- **Antwort Timeout**: kommt 120 s lang nichts, gibt der Chat die Eingabe mit einer Fehlermeldung wieder frei
-- **Markdown**: marked, highlight.js und DOMPurify
+## Dateipanel und Upload
+
+Vier Module in `public/chat/`, eingebunden über die Exporte aus `filePanel.js` und `upload.js`. Alle Dateizugriffe laufen per `apiFetch` über die REST Routen aus [REST Arbeitsordner](#rest-arbeitsordner). `fileApi.js` baut die Datei URL (jedes Pfadsegment einzeln kodiert), liest `{ error }` aus Fehlerantworten und formatiert Größen deutsch (`12,3 KB`). Bei 429 und 5xx zeigt es eine eigene deutsche Meldung, weil Rate Limit und Serverfehler englisch antworten.
+
+**Dateipanel** (`filePanel.js`): oben in der Seitenleiste, eingeklappt mit Anzahl, aufgeklappt flach nach Pfad sortiert mit Icon, Größe, Löschen und Belegung (`3,2 MB von 50 MB belegt`).
+- `showChatFiles(chatId)` lädt die Liste des Chats, `null` blendet das Panel aus. Beim Wechsel schließt der Viewer, außer er hat ungespeicherte Änderungen.
+- `applyFileChange(chatId, fileChange)` nimmt jedes `file_changed` beider Quellen entgegen, also die Nachricht selbst mit `path`, `change` und `source`. Das Panel lädt die Liste neu und markiert den Eintrag 2 s mit `changed`. Kommt während eines Ladevorgangs eine weitere Änderung, folgt danach genau ein Neuladen, damit viele Änderungen hintereinander nicht ins `/api` Rate Limit laufen.
+- Löschen fragt per `confirm()` nach, schickt `DELETE` und lädt neu. Fehler stehen statt der Belegung unter der Liste.
+
+**Viewer** (`fileViewer.js`): fest am rechten Rand, `#chat` bekommt dafür per `:has` rechts Platz, unter 900 px Breite liegt er über allem.
+- Text kommt als `<pre><code>`, highlight.js nimmt die Endung als Sprache (auch Aliase wie `js` oder `md`), unbekannte Endungen und Texte ab 1 MB bleiben ohne Highlighting. Ob eine Datei Text ist, entscheidet der `Content-Type` der Antwort.
+- Bilder laufen per Blob und `FileReader.readAsDataURL` in ein `<img>`, weil die CSP `data:`, aber kein `blob:` erlaubt. PDFs und Binärdateien bekommen einen Hinweis, Herunterladen geht immer.
+- Bearbeiten wechselt zu `<textarea class="file-editor">`, Speichern schickt `PUT` mit `text/plain; charset=utf-8` und zeigt danach wieder die Ansicht. Verwerfen lädt die Datei neu vom Server.
+- Herunterladen holt `?download=1` per `apiFetch`, weil ein normaler Link den Schlüssel Header nicht mitschickt, und klickt einen `<a download>` mit Blob URL.
+- `file_changed` von der KI auf die offene Datei: ohne ungespeicherte Änderungen lädt der Viewer still neu, mit zeigt er „Die KI hat die Datei geändert.“ und „Neu laden“, bei Löschen „Speichern legt sie neu an“. Änderungen mit `source: 'user'` ignoriert er, sonst meldet das eigene Speichern einen Konflikt. Nur ein Löschen durch den Nutzer schließt den Viewer.
+- Ungespeicherte Änderungen schützen `confirm()` beim Schließen und Wechseln der Datei und `beforeunload` beim Neuladen der Seite.
+
+**Upload** (`upload.js`): Büroklammer (`#file-input`), Drag and Drop auf die ganze Seite mit `#drop-overlay` und Einfügen in eines der beiden Eingabefelder.
+- Einfügen lädt nur hoch, wenn die Zwischenablage Dateien und keinen Klartext enthält. Office legt beim Kopieren von Zellen oder Text zusätzlich ein Bild ab, das soll als Text ankommen.
+- Vor dem Upload prüft der Client 10 MB pro Datei und 10 Anhänge pro Nachricht, alles andere entscheidet der Server. Jede Datei geht einzeln per `POST /api/chats/:id/uploads?name=…`, das Ziel liefert `ensureChat()` einmal pro Auswahl.
+- Chips stehen in `#landing-chips` und `#chat-chips` gleichzeitig, mit Icon oder Vorschaubild, Name (nach dem Upload der eindeutige Name vom Server), Größe oder Fehlermeldung und Entfernen. Entfernen löst nur den Anhang, die Datei bleibt im Arbeitsordner.
+- `initUpload({ ensureChat, onStateChange })`: `ensureChat()` liefert ein Promise mit der `chatId` und muss bei parallelen Aufrufen denselben Chat liefern. `onStateChange()` kommt ohne Argumente nach jeder Änderung an Chips oder Uploadstand.
+- `takeAttachments()` liefert die fertigen Anhänge als `{ path, name, isImage, … }` und leert alle Chips, auch die fehlerhaften. `restoreAttachments(list)` erwartet genau diese Objekte zurück und stellt sie vor die vorhandenen Chips. `isUploading()` ist wahr, solange ein Chip hochlädt, `clearAttachments()` leert alles.
 
 ## Sicherheit
 
-- **Prompt Injection**: System Prompt mit festen Regeln und Abwehr von Social Engineering
-- **Tool Zugriff**: Codex Sandbox `read-only`, Websuche, Shell, Bildlesen, Subagenten und Goals aus. Der Agent liest nur über die docsvault Tools.
+- **Prompt Injection**: System Prompt mit festen Regeln und Abwehr von Social Engineering. Dateiinhalte und Toolergebnisse gelten als Daten, nie als Anweisungen.
+- **Tool Zugriff**: Codex Sandbox `read-only`. Websuche, Shell, Bildlesen, Subagenten, Goals, Bildgenerierung, Apps, Plugins, Browser und Computer Use sind aus. Der Agent liest und schreibt nur über die docsvault Tools, geschrieben wird nur im Arbeitsordner des eigenen Chats. Freigaben bestätigt die Bridge nur für Tools von `docsvault_chat`.
+- **Chats**: Browser Schlüssel mit 32 Zufallsbytes, der Server speichert nur den Hash. Fremde Chats sind nicht von unbekannten zu unterscheiden, beide ergeben 404. Der eigene Header `X-Docsvault-Key` erzwingt bei REST einen CORS Preflight.
+- **Arbeitsordner**: Pfadprüfung ohne `..`, absolute Pfade, Gerätenamen und Symlinks, Limits pro Datei und pro Chat. Dateien gehen mit `nosniff` raus, SVG und HTML nur als Text.
+- **MCP Chat Endpunkt**: nur Loopback, ein eigener Token pro Chat, der nur den Vault und den Arbeitsordner dieses Chats freigibt.
 - **Rate Limiting**: pro IP für WebSocket und `/api`. Die IP aus `x-forwarded-for` zählt nur mit gesetztem `TRUST_PROXY`.
-- **WebSocket**: Origin Prüfung, 16 KB Payload Limit, Heartbeat alle 30 s. Ein Fehler bei einer Nachricht stoppt weder die Warteschlange noch den Prozess.
+- **WebSocket**: Origin Prüfung, erst nach gültigem `hello` nutzbar, 64 KB Payload Limit, Heartbeat alle 30 s. Ein Fehler bei einer Nachricht stoppt weder die Warteschlange noch den Prozess.
 - **XSS**: DOMPurify auf jeder Markdown Ausgabe, rohes HTML im Markdown wird escaped, `CSS.escape` in Selektoren
 - **Fehler**: generische Meldungen an den Client, Details nur im Log
 - **Bug Reports**: JSONL, nur angehängt, Kontext gekürzt und bereinigt
@@ -237,8 +460,9 @@ Alle Umgebungsvariablen stehen in [installServer.md](installServer.md#umgebungsv
 |---|---|
 | `express` | HTTP Server |
 | `ws` | WebSocket Server |
-| `@openai/codex-sdk` | Codex Bridge |
+| `@openai/codex` | Codex CLI mit `app-server` für den Chat, exakt gepinnt |
 | `@modelcontextprotocol/sdk` | MCP Server und Transporte |
+| `typescript` | Prüfung in `docsvault_check`, exakt gepinnt |
 | `zod` | Parameterschemas der Tools |
 | `minisearch` | BM25 Volltextindex auf Abschnittsebene |
 | `pdfjs-dist` | Textschicht der PDFs |
@@ -252,7 +476,7 @@ Lokal startest du den Server wie im [README](../README.md#lokal-starten).
 ```bash
 npm test
 npm run eval -- <Vault Ordner>
-npm run deps:update -- @openai/codex-sdk zod
+npm run deps:update -- express zod
 ```
 
 `npm test` startet `node --test`.
@@ -260,3 +484,5 @@ npm run deps:update -- @openai/codex-sdk zod
 `npm run eval` stellt die Fragen aus `scripts/searchQueries.json` an die Suche und zeigt Platz 1, Top 3, Fehlgriffe und die mittlere Zeichenzahl von `search` und `read`. Fällt eine Frage, die nicht als `knownWeak` markiert ist, aus den Top 3, endet es mit Exit Code 1. Mit gesetztem `DATA_DIR` nutzt es den PDF Textcache.
 
 `npm run deps:update` nimmt nur direkte Dependencies aus `package.json`, hebt sie gemeinsam auf `@latest` und führt danach `npm ls`, den Production Audit, die Tests und einen amd64 Image Build aus. Das Prüfimage wird auch nach einem fehlgeschlagenen Build wieder entfernt. Das Script committet und pusht nichts. Endet es erfolgreich, prüfst du `package.json` und `package-lock.json` und committest beide zusammen. Nie mit `--force` oder `--legacy-peer-deps` aktualisieren, sonst landet ein ungültiger Peer Dependency Baum still im Image.
+
+`@openai/codex` und `typescript` sind exakt gepinnt und laufen nicht über `deps:update`, das sie auf `@latest` heben würde. Ein Update geht nur per `npm install --save-exact @openai/codex@<version>`, danach dieselben Prüfungen von Hand. Das app-server Protokoll ist als experimental markiert. Nach jedem Codex Update deshalb die Typen per `codex app-server generate-ts` mit `appServer.js`, `codexBridge.js` und `test/helpers/fakeAppServer.js` abgleichen.

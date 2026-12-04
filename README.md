@@ -1,6 +1,6 @@
 # docsvault
 
-docsvault stellt Markdown Doku per MCP bereit und bringt einen Web Chat mit, der darauf antwortet. Jeder Unterordner im Vaults Verzeichnis ist ein Vault mit vier Tools: `<prefix>_overview`, `<prefix>_search`, `<prefix>_read` und `<prefix>_list`. Gesucht wird in einem BM25 Index auf Abschnittsebene über Markdown Seiten und PDFs, den Chat beantwortet das OpenAI Codex SDK. Die Doku liegt nicht im Image, sondern wird als Volume eingehängt.
+docsvault stellt Markdown Doku per MCP bereit und bringt einen Web Chat mit, der darauf antwortet. Jeder Unterordner im Vaults Verzeichnis ist ein Vault mit vier Tools: `<prefix>_overview`, `<prefix>_search`, `<prefix>_read` und `<prefix>_list`. Dazu prüft `docsvault_check` PortalScript Code gegen die DOCUMENTS Typings. Gesucht wird in einem BM25 Index auf Abschnittsebene über Markdown Seiten und PDFs. Den Chat beantwortet ein dauerhaft laufender `codex app-server`, jeder Chat bleibt gespeichert und hat einen eigenen Arbeitsordner für Dateien. Doku und Typings liegen nicht im Image, sondern werden als Volume eingehängt.
 
 ## Lokal starten
 
@@ -11,7 +11,7 @@ npm ci
 npm run dev
 ```
 
-Der Server liest die Vaults aus `vaults/` im Repo oder aus `VAULTS_ROOT` und läuft auf `http://localhost:3000`. Damit der Chat antwortet, braucht Codex einen Login (`npx codex login`). Steht in deiner `~/.codex/config.toml` ein docsvault Eintrag, sieht der lokale Chat die Tools doppelt, also raus damit.
+Der Server liest die Vaults aus `vaults/` im Repo oder aus `VAULTS_ROOT` und läuft auf `http://localhost:3000`. Damit der Chat antwortet, braucht Codex einen Login. Lokal am besten in einem eigenen `CODEX_HOME`, sonst lädt der Chat deine eigene Codex Konfiguration mit und seine Chats landen in deinem Codex Verlauf: `CODEX_HOME=~/.docsvaultCodex npx codex login`, danach `npm run dev` mit derselben Variable (Details in [docs/architecture.md](docs/architecture.md) unter "Chat Backend"). Chats landen in `data/` im Repo oder in `DATA_DIR`. Für `docsvault_check` zeigt `TYPINGS_DIR` auf einen Ordner mit den DOCUMENTS Typings (`*.d.ts`). Steht in deiner `~/.codex/config.toml` ein docsvault Eintrag, sieht der lokale Chat die Tools doppelt, also raus damit.
 
 ## Mit Docker
 
@@ -19,6 +19,7 @@ Der Server liest die Vaults aus `vaults/` im Repo oder aus `VAULTS_ROOT` und lä
 docker build -t docsvault .
 docker run -d --name docsvault --restart unless-stopped -p 3000:3000 \
   -v /srv/docsvault/vaults:/app/vaults:ro \
+  -v /srv/docsvault/typings:/app/typings:ro \
   -v docsvault-codex:/home/node/.codex \
   -v docsvaultData:/app/data \
   docsvault

@@ -5,6 +5,7 @@ test
 reports.json
 vault
 vaults
+data
 
 # secrets nicht in den build-context leaken
 .env
