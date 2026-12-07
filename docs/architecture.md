@@ -440,7 +440,7 @@ Mit `DATA_DIR` vergleicht `src/vault/changeTracker.js` bei jedem Start die Markd
 `index.html` lädt nur `chat/app.js` als ES Modul, alle anderen Module sind Imports davon. Es gibt keinen Build, Bibliotheken kommen aus `public/vendor/`. Vorher setzt `theme.js` im `<head>` synchron `data-theme` aus `localStorage.theme`, damit nichts flackert. Das klappt ohne `'unsafe-inline'` in der CSP, `changes.html` und die Hilfe binden es genauso ein.
 
 - `app.js`: Hauptablauf mit Theme, API Token, Browser Schlüssel, Schlüsselhinweis, WebSocket, Chatliste, Senden, Steer, Abbruch, Status und Bug Report.
-- `chatList.js`: `renderChatList(listEl, chats, activeChatId, { onOpen, onRename, onDelete })` gruppiert nach Heute, Letzte 7 Tage und Älter, zeigt laufende Chats mit Spinner, benennt per `prompt()` um und löscht nach `confirm()`.
+- `chatList.js`: `renderChatList(listEl, chats, activeChatId)` gruppiert nach Heute, Letzte 7 Tage und Älter und zeigt laufende Chats mit Spinner. Die Klicks behandelt `app.js` mit einem Listener auf `#chat-list`: öffnen, per `prompt()` umbenennen und nach `confirm()` löschen.
 - `icons.js`: alle Icons als `SVG_…` Konstanten. Buttons in `index.html` tragen nur `data-icon="SVG_…"`, `app.js` setzt beim Start das passende SVG ein. Wo ein Icon eindeutig ist, sind Buttons reine Iconbuttons (Neuer Chat, Bug melden, Bearbeiten, Speichern, Verwerfen, Herunterladen, Löschen, Umbenennen, Seitenleisten). Jeder hat `aria-label` und `title` auf Deutsch und mindestens 32 px Klickfläche, `:focus-visible` zeigt einen Rahmen in der Akzentfarbe. Installieren behält seinen Text, weil sein Icon wie Herunterladen aussieht.
 - `turnView.js`: rendert Verlauf und Live Events in `#messages`, kümmert sich ums Scrollen und um die Kopierbuttons.
 
@@ -498,8 +498,8 @@ Vier Module in `public/chat/`, eingebunden über die Exporte aus `filePanel.js` 
 - Einfügen lädt nur hoch, wenn die Zwischenablage Dateien und keinen Klartext enthält. Office legt beim Kopieren von Zellen oder Text zusätzlich ein Bild ab, das soll als Text ankommen.
 - Vor dem Upload prüft der Client 10 MB pro Datei und 10 Anhänge pro Nachricht, alles andere entscheidet der Server. Jede Datei geht einzeln per `POST /api/chats/:id/uploads?name=…`, das Ziel liefert `ensureChat()` einmal pro Auswahl.
 - Chips stehen in `#landing-chips` und `#chat-chips` gleichzeitig, mit Icon oder Vorschaubild, Name (nach dem Upload der eindeutige Name vom Server), Größe oder Fehlermeldung und Entfernen. Entfernen löst nur den Anhang, die Datei bleibt im Arbeitsordner.
-- `initUpload({ ensureChat, onStateChange })`: `ensureChat()` liefert ein Promise mit der `chatId` und muss bei parallelen Aufrufen denselben Chat liefern. `onStateChange()` kommt ohne Argumente nach jeder Änderung an Chips oder Uploadstand.
-- `takeAttachments()` liefert die fertigen Anhänge als `{ path, name, isImage, … }` und leert alle Chips, auch die fehlerhaften. `restoreAttachments(list)` erwartet genau diese Objekte zurück und stellt sie vor die vorhandenen Chips. `isUploading()` ist wahr, solange ein Chip hochlädt, `clearAttachments()` leert alles.
+- `initUpload({ ensureChat, updateSendButtons })`: `ensureChat()` liefert ein Promise mit der `chatId` und muss bei parallelen Aufrufen denselben Chat liefern. `updateSendButtons()` kommt ohne Argumente nach jedem Neuzeichnen der Chips.
+- `takeAttachments()` liefert die fertigen Anhänge als `{ path, name, size, … }` und leert alle Chips, auch die fehlerhaften. `restoreAttachments(list)` erwartet genau diese Objekte zurück und stellt sie vor die vorhandenen Chips. `isUploading()` ist wahr, solange ein Chip hochlädt, `clearAttachments()` leert alles.
 
 ## Sicherheit
 
