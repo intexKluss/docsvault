@@ -455,10 +455,10 @@ Mit `DATA_DIR` vergleicht `src/vault/changeTracker.js` bei jedem Start die Markd
 
 Vier Module in `public/chat/`, eingebunden über die Exporte aus `filePanel.js` und `upload.js`. Alle Dateizugriffe laufen per `apiFetch` über die REST Routen aus [REST Arbeitsordner](#rest-arbeitsordner). `fileApi.js` baut die Datei URL (jedes Pfadsegment einzeln kodiert), liest `{ error }` aus Fehlerantworten und formatiert Größen deutsch (`12,3 KB`). Bei 429 und 5xx zeigt es eine eigene deutsche Meldung, weil Rate Limit und Serverfehler englisch antworten.
 
-**Dateipanel** (`filePanel.js`): oben in der Seitenleiste, eingeklappt mit Anzahl, aufgeklappt flach nach Pfad sortiert mit Icon, Größe, Löschen und Belegung (`3,2 MB von 50 MB belegt`).
+**Dateipanel** (`filePanel.js`): oben in der Seitenleiste, eingeklappt mit Anzahl, aufgeklappt flach in der Reihenfolge vom Server (nach Pfad sortiert) mit Icon, Größe, Löschen und Belegung (`3,2 MB von 50 MB belegt`).
 - `showChatFiles(chatId)` lädt die Liste des Chats, `null` blendet das Panel aus. Beim Wechsel schließt der Viewer, außer er hat ungespeicherte Änderungen.
 - `applyFileChange(chatId, fileChange)` nimmt jedes `file_changed` beider Quellen entgegen, also die Nachricht selbst mit `path`, `change` und `source`. Das Panel lädt die Liste neu und markiert den Eintrag 2 s mit `changed`. Kommt während eines Ladevorgangs eine weitere Änderung, folgt danach genau ein Neuladen, damit viele Änderungen hintereinander nicht ins `/api` Rate Limit laufen.
-- Löschen fragt per `confirm()` nach, schickt `DELETE` und lädt neu. Fehler stehen statt der Belegung unter der Liste.
+- Löschen fragt per `confirm()` nach, schickt `DELETE`, neu lädt das `file_changed` Echo des Servers. Fehler stehen statt der Belegung unter der Liste.
 
 **Viewer** (`fileViewer.js`): fest am rechten Rand, `#chat` bekommt dafür per `:has` rechts Platz, unter 900 px Breite liegt er über allem.
 - Text kommt als `<pre><code>`, highlight.js nimmt die Endung als Sprache (auch Aliase wie `js` oder `md`), unbekannte Endungen und Texte ab 1 MB bleiben ohne Highlighting. Ob eine Datei Text ist, entscheidet der `Content-Type` der Antwort.

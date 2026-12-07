@@ -102,10 +102,6 @@ function showPanelError(message) {
 }
 
 function renderFiles(listing) {
-  listing.files.sort(function (first, second) {
-    return first.path.localeCompare(second.path, 'de');
-  });
-
   fileListEl.replaceChildren();
   for (var fileIndex = 0; fileIndex < listing.files.length; fileIndex++) {
     fileListEl.appendChild(createEntry(listing.files[fileIndex]));
@@ -178,9 +174,6 @@ function deleteFile(path) {
     if (!response.ok) {
       return readErrorMessage(response).then(showPanelError);
     }
-
-    noticeFileChange(chatId, { path, change: 'deleted', source: 'user' });
-    loadFiles();
   }).catch(function () {
     showPanelError(DELETE_FAILED_MESSAGE);
   });
