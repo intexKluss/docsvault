@@ -1,4 +1,4 @@
-import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, extname, join, resolve, sep } from 'node:path';
 import { isUtf8 } from 'node:buffer';
 import { buildHunks, diffLines } from '../vault/lineDiff.js';
@@ -142,6 +142,11 @@ export function deleteWorkspaceFile(workspaceDir, relativePath) {
   }
 
   rmSync(absolutePath);
+  var folder = dirname(absolutePath);
+  while (folder !== resolve(workspaceDir) && readdirSync(folder).length === 0) {
+    rmdirSync(folder);
+    folder = dirname(folder);
+  }
   return { path: workspacePath, kind: 'deleted', size: 0, diff: null };
 }
 

@@ -327,6 +327,22 @@ describe('workspace', function () {
       assert.equal(existsSync(join(workspaceDir, 'a.js')), false);
     });
 
+    it('removes folders the deletion left empty, up to the workspace', function () {
+      mkdirSync(join(workspaceDir, 'a', 'b', 'c'), { recursive: true });
+      writeFileSync(join(workspaceDir, 'a', 'b', 'c', 'tief.txt'), 'x');
+      writeFileSync(join(workspaceDir, 'a', 'bleibt.txt'), 'y');
+      mkdirSync(join(workspaceDir, 'solo'));
+      writeFileSync(join(workspaceDir, 'solo', 'einzig.txt'), 'z');
+
+      deleteWorkspaceFile(workspaceDir, 'a/b/c/tief.txt');
+      deleteWorkspaceFile(workspaceDir, 'solo/einzig.txt');
+
+      assert.equal(existsSync(join(workspaceDir, 'a', 'b')), false);
+      assert.equal(existsSync(join(workspaceDir, 'a', 'bleibt.txt')), true);
+      assert.equal(existsSync(join(workspaceDir, 'solo')), false);
+      assert.equal(existsSync(workspaceDir), true);
+    });
+
     it('returns 404 for missing files and folders', function () {
       mkdirSync(join(workspaceDir, 'sub'));
       assert.throws(function () {
