@@ -32,12 +32,6 @@ var INIT_MESSAGES = [
   'Wir wischen den Staub vom Archiv...',
 ];
 
-var AI_STATUS_TEXTS = {
-  starting: 'Die KI startet gerade...',
-  restarting: 'Die KI wird neu gestartet...',
-  error: 'Die KI ist gerade nicht erreichbar.',
-};
-
 var TURN_EVENTS = {
   turn_started: true,
   user_message: true,
@@ -588,7 +582,7 @@ function showAiStatus() {
   if (aiStatus.state === 'error') {
     state = 'error';
   }
-  setStatus(state, aiStatus.message || AI_STATUS_TEXTS[aiStatus.state]);
+  setStatus(state, aiStatus.message);
 }
 
 function updateBurnRate(burnRate) {
