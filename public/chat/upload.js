@@ -12,23 +12,21 @@ var UPLOAD_FAILED_MESSAGE = 'Upload fehlgeschlagen. Prüf die Verbindung.';
 
 var CHIP_ICONS = { uploading: SVG_SPINNER, done: SVG_FILE, error: SVG_ALERT };
 
+var chipContainers = [document.getElementById('landing-chips'), document.getElementById('chat-chips')];
+var fileInputEl = document.getElementById('file-input');
+var dropOverlayEl = document.getElementById('drop-overlay');
+
 var attachments = [];
-var chipContainers = [];
 var ensureChat = null;
 var updateSendButtons = null;
 
 export function initUpload(handlers) {
   ensureChat = handlers.ensureChat;
   updateSendButtons = handlers.updateSendButtons;
-  chipContainers = [document.getElementById('landing-chips'), document.getElementById('chat-chips')];
-  var fileInputEl = document.getElementById('file-input');
-  var dropOverlayEl = document.getElementById('drop-overlay');
 
   var pickButtonIds = ['landing-attach', 'chat-attach', 'file-upload'];
   for (var pickIndex = 0; pickIndex < pickButtonIds.length; pickIndex++) {
-    document.getElementById(pickButtonIds[pickIndex]).addEventListener('click', function () {
-      fileInputEl.click();
-    });
+    document.getElementById(pickButtonIds[pickIndex]).addEventListener('click', openFilePicker);
   }
   fileInputEl.addEventListener('change', function () {
     addFiles(fileInputEl.files);
@@ -90,6 +88,10 @@ export function isUploading() {
 export function clearAttachments() {
   attachments = [];
   renderChips();
+}
+
+function openFilePicker() {
+  fileInputEl.click();
 }
 
 function pasteFiles(event) {

@@ -25,9 +25,7 @@ var changedUntil = {};
 var collapsedFolders = {};
 
 for (var toggleIndex = 0; toggleIndex < toggleButtons.length; toggleIndex++) {
-  toggleButtons[toggleIndex].addEventListener('click', function () {
-    setSidebarOpen(!document.body.classList.contains('files-open'));
-  });
+  toggleButtons[toggleIndex].addEventListener('click', toggleSidebar);
 }
 
 closeButtonEl.addEventListener('click', function () {
@@ -70,6 +68,10 @@ export function applyFileChange(chatId, fileChange) {
   }
   noticeFileChange(chatId, fileChange);
   loadFiles();
+}
+
+function toggleSidebar() {
+  setSidebarOpen(!document.body.classList.contains('files-open'));
 }
 
 function setSidebarOpen(open) {
