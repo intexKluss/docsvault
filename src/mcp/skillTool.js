@@ -5,7 +5,18 @@ import { READONLY_TOOL, textContent } from './toolShared.js';
 
 var SKILLS_DIR = new URL('../../codexSkills/', import.meta.url);
 
-export var CODEX_SKILLS = readCodexSkills();
+export var CODEX_SKILLS = [];
+var folderNames = readdirSync(SKILLS_DIR).sort();
+for (var folderIndex = 0; folderIndex < folderNames.length; folderIndex++) {
+  var raw = readFileSync(new URL(`${folderNames[folderIndex]}/SKILL.md`, SKILLS_DIR), 'utf8');
+  var lines = raw.split('\n');
+  var frontmatter = readFrontmatter(lines);
+  var bodyOffset = 0;
+  for (var lineIndex = 0; lineIndex < frontmatter.bodyStart; lineIndex++) {
+    bodyOffset += lines[lineIndex].length + 1;
+  }
+  CODEX_SKILLS.push({ name: frontmatter.fields.name, description: frontmatter.fields.description, text: raw.slice(bodyOffset).trim() });
+}
 
 export function registerSkillTool(server) {
   var skillNames = CODEX_SKILLS[0].name;
@@ -29,20 +40,4 @@ export function registerSkillTool(server) {
       throw new Error(`Unbekannter Skill "${params.name}". Gültig sind: ${skillNames}.`);
     }
   );
-}
-
-function readCodexSkills() {
-  var skills = [];
-  var folderNames = readdirSync(SKILLS_DIR).sort();
-  for (var folderIndex = 0; folderIndex < folderNames.length; folderIndex++) {
-    var raw = readFileSync(new URL(`${folderNames[folderIndex]}/SKILL.md`, SKILLS_DIR), 'utf8');
-    var lines = raw.split('\n');
-    var frontmatter = readFrontmatter(lines);
-    var bodyOffset = 0;
-    for (var lineIndex = 0; lineIndex < frontmatter.bodyStart; lineIndex++) {
-      bodyOffset += lines[lineIndex].length + 1;
-    }
-    skills.push({ name: frontmatter.fields.name, description: frontmatter.fields.description, text: raw.slice(bodyOffset).trim() });
-  }
-  return skills;
 }
