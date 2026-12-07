@@ -179,6 +179,10 @@ export async function createServer(options = {}) {
     ws.on('pong', function () {
       ws.isAlive = true;
     });
+    ws.on('error', function (err) {
+      console.warn(`[ws] client ${ws.clientId} dropped: ${err.message}`);
+      ws.terminate();
+    });
 
     sendJson(ws, { type: 'session_init' });
     sendJson(ws, { type: 'vaults', list: vaultSummaries });
