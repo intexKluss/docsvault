@@ -53,6 +53,7 @@ var OPEN_DIFF_MAX_LINES = 40;
 var SCROLLED_UP_PX = 40;
 var AT_BOTTOM_PX = 20;
 var COPY_FEEDBACK_MS = 1500;
+var THOUGHT_TITLE_PATTERN = /^\*\*(.+?)\*\*/;
 
 var COPY_BUTTON_HTML = SVG_COPY + '<span>Kopieren</span>';
 var THINKING_HTML = '<div class="thinking-indicator">'
@@ -231,7 +232,7 @@ export function startItem(item) {
     workStepsList(block).appendChild(liveItem.element);
   } else if (item.kind === 'tool') {
     liveItem.element = createToolCard(item);
-    workStepsList(block).appendChild(liveItem.element);
+    appendToolCard(workStepsList(block), liveItem.element);
   } else if (item.kind === 'compaction') {
     liveItem.element = createNotice('msg-notice', COMPACTION_RUNNING_TEXT);
     block.appendChild(liveItem.element);
@@ -292,8 +293,10 @@ export function completeItem(entry) {
   } else if (entry.kind === 'reasoning' && !entry.text.trim()) {
     liveItem.element.remove();
   } else if (entry.kind === 'reasoning') {
-    renderFinalMarkdown(liveItem.element.querySelector('.thought-text'), entry.text);
+    var thoughtText = entry.text.trim().replace(THOUGHT_TITLE_PATTERN, '').trim();
+    renderFinalMarkdown(liveItem.element.querySelector('.thought-text'), thoughtText);
     liveItem.element.querySelector('.thought-title').textContent = thoughtTitle(entry.text);
+    liveItem.element.classList.toggle('empty', !thoughtText);
     liveItem.element.open = false;
   } else {
     var element = liveItem.element;
@@ -354,7 +357,7 @@ export function finishTurn(entry) {
     if (thinkingIndicator) {
       thinkingIndicator.remove();
     }
-    finishWorkSteps(block);
+    finishWorkSteps(block, entry.durationMs);
     if (block !== lastBlock && block.children.length === 0) {
       block.remove();
     }
@@ -459,13 +462,19 @@ export function toolLabel(item) {
   if (labelKey === 'read' && vaultName && toolArguments.path) {
     return label + ': ' + toolArguments.path.split('/').pop().replace(/\.md$/i, '');
   }
-  if (labelKey !== 'list' && labelKey !== 'overview' && toolArguments.path) {
+  if (toolArguments.path) {
     return label + ': ' + toolArguments.path;
+  }
+  if (toolArguments.section && toolArguments.subfolder) {
+    return label + ': ' + toolArguments.section + '/' + toolArguments.subfolder;
+  }
+  if (toolArguments.section) {
+    return label + ': ' + toolArguments.section;
   }
   return label;
 }
 
-export function workStepsLabel(thoughtCount, toolCount) {
+export function workStepsLabel(thoughtCount, toolCount, failedCount, durationMs) {
   var label = 'Arbeitsschritte';
   var separator = ': ';
   if (thoughtCount === 1) {
@@ -478,11 +487,29 @@ export function workStepsLabel(thoughtCount, toolCount) {
   }
   if (toolCount === 1) {
     label += separator + '1 Toolaufruf';
+    separator = ', ';
   }
   if (toolCount > 1) {
     label += separator + toolCount + ' Toolaufrufe';
+    separator = ', ';
   }
-  return label;
+  if (failedCount > 0) {
+    label += separator + failedCount + ' fehlgeschlagen';
+    separator = ', ';
+  }
+  if (typeof durationMs !== 'number') {
+    return label;
+  }
+
+  var seconds = Math.round(durationMs / 1000);
+  if (seconds < 60) {
+    return label + separator + seconds + ' s';
+  }
+  return label + separator + Math.floor(seconds / 60) + ' min ' + (seconds % 60) + ' s';
+}
+
+export function toolGroupLabel(tool, count) {
+  return count + '× ' + toolLabel({ tool, status: 'completed', arguments: null });
 }
 
 function copyCodeBlock(event) {
@@ -624,6 +651,7 @@ function createToolCard(item) {
   var card = document.createElement('details');
   card.className = 'tool-card';
   card.dataset.status = 'inProgress';
+  card.dataset.tool = item.tool;
   card.innerHTML = '<summary><span class="tool-card-icon">' + SVG_SPINNER + '</span><span class="tool-card-label"></span><span class="tool-card-time"></span>' + SVG_CHEVRON + '</summary>'
     + '<div class="tool-card-body"><div class="tool-card-progress"></div>'
     + '<h4>Parameter</h4><pre><code class="language-json"></code></pre>'
@@ -636,6 +664,46 @@ function createToolCard(item) {
   argumentsCode.textContent = JSON.stringify(item.arguments || {}, null, 2);
   hljs.highlightElement(argumentsCode);
   return card;
+}
+
+function appendToolCard(stepsList, card) {
+  var lastStep = stepsList.lastElementChild;
+  if (!lastStep || lastStep.dataset.tool !== card.dataset.tool) {
+    stepsList.appendChild(card);
+    return;
+  }
+
+  var group = lastStep;
+  if (lastStep.classList.contains('tool-card')) {
+    group = document.createElement('details');
+    group.className = 'tool-group';
+    group.dataset.tool = card.dataset.tool;
+    group.innerHTML = '<summary><span class="tool-card-icon"></span><span class="tool-card-label"></span><span class="tool-group-failed"></span>' + SVG_CHEVRON + '</summary>'
+      + '<div class="tool-group-list"></div>';
+    lastStep.replaceWith(group);
+    group.querySelector('.tool-group-list').appendChild(lastStep);
+  }
+  group.querySelector('.tool-group-list').appendChild(card);
+  updateToolGroup(group);
+}
+
+function updateToolGroup(group) {
+  var cards = group.querySelectorAll('.tool-card');
+  var failedCount = group.querySelectorAll('.tool-card[data-status="failed"]').length;
+  var status = 'completed';
+  if (group.querySelector('.tool-card[data-status="inProgress"]')) {
+    status = 'inProgress';
+  } else if (failedCount === cards.length) {
+    status = 'failed';
+  }
+
+  group.dataset.status = status;
+  group.querySelector('.tool-card-icon').innerHTML = TOOL_STATUS_ICONS[status];
+  group.querySelector('.tool-card-label').textContent = toolGroupLabel(group.dataset.tool, cards.length);
+  group.querySelector('.tool-group-failed').textContent = '';
+  if (failedCount > 0) {
+    group.querySelector('.tool-group-failed').textContent = failedCount + ' fehlgeschlagen';
+  }
 }
 
 function createAgentTextElement(block, phase) {
@@ -673,7 +741,7 @@ function renderDirtyItems() {
     }
 
     if (liveItem.kind === 'reasoning') {
-      liveItem.element.querySelector('.thought-text').innerHTML = renderMarkdown(liveItem.text, marked, DOMPurify);
+      liveItem.element.querySelector('.thought-text').innerHTML = renderMarkdown(liveItem.text.trim().replace(THOUGHT_TITLE_PATTERN, ''), marked, DOMPurify);
       liveItem.element.querySelector('.thought-title').textContent = thoughtTitle(liveItem.text);
       continue;
     }
@@ -685,7 +753,7 @@ function renderDirtyItems() {
 }
 
 function thoughtTitle(text) {
-  var titleMatch = text.trim().match(/^\*\*(.+?)\*\*/);
+  var titleMatch = text.trim().match(THOUGHT_TITLE_PATTERN);
   if (!titleMatch) {
     return 'Gedanke';
   }
@@ -710,6 +778,11 @@ function finishToolCard(card, entry) {
   card.querySelector('summary').title = label;
   if (typeof entry.durationMs === 'number') {
     card.querySelector('.tool-card-time').textContent = (entry.durationMs / 1000).toFixed(1) + 's';
+  }
+
+  var group = card.closest('.tool-group');
+  if (group) {
+    updateToolGroup(group);
   }
 
   if (entry.tool === 'docsvault_check' && entry.status === 'completed' && entry.result) {
@@ -771,7 +844,7 @@ function createDiffBody(diff) {
   return diffEl;
 }
 
-function finishWorkSteps(block) {
+function finishWorkSteps(block, durationMs) {
   var workSteps = block.querySelector('.work-steps');
   if (!workSteps) {
     return;
@@ -788,5 +861,6 @@ function finishWorkSteps(block) {
   workSteps.querySelector('.work-steps-icon').innerHTML = SVG_CHECK;
   var thoughtCount = stepsList.querySelectorAll('.thought').length;
   var toolCount = stepsList.querySelectorAll('.tool-card').length;
-  workSteps.querySelector('.work-steps-label').textContent = workStepsLabel(thoughtCount, toolCount);
+  var failedCount = stepsList.querySelectorAll('.tool-card[data-status="failed"]').length;
+  workSteps.querySelector('.work-steps-label').textContent = workStepsLabel(thoughtCount, toolCount, failedCount, durationMs);
 }

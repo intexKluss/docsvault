@@ -1195,13 +1195,23 @@ body.landing #chat {
   font-size: 12px;
 }
 
-.tool-card {
+.thought.empty > summary {
+  pointer-events: none;
+}
+
+.thought.empty > summary .chevron {
+  visibility: hidden;
+}
+
+.tool-card,
+.tool-group {
   border: 1px solid var(--border-light);
   border-radius: 8px;
   background: var(--bg);
 }
 
-.tool-card > summary {
+.tool-card > summary,
+.tool-group > summary {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -1210,8 +1220,35 @@ body.landing #chat {
   color: var(--text-muted);
 }
 
-.tool-card > summary:hover {
+.tool-card > summary:hover,
+.tool-group > summary:hover {
   color: var(--text);
+}
+
+.tool-group[data-status='inProgress'] > summary .tool-card-icon svg {
+  color: var(--accent);
+  animation: spin 1.5s linear infinite;
+}
+
+.tool-group[data-status='completed'] > summary .tool-card-icon svg {
+  color: var(--green-dim);
+}
+
+.tool-group[data-status='failed'] > summary .tool-card-icon svg,
+.tool-group-failed {
+  color: var(--red);
+}
+
+.tool-group-failed {
+  flex-shrink: 0;
+  font-size: 11px;
+}
+
+.tool-group-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0 10px 10px;
 }
 
 .tool-card-icon svg {

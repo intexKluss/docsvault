@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { setVaults, toolLabel, workStepsLabel } from '../../public/chat/turnView.js';
+import { setVaults, toolGroupLabel, toolLabel, workStepsLabel } from '../../public/chat/turnView.js';
 
 describe('toolLabel', function () {
   it('names the search query while running and when done', function () {
@@ -16,9 +16,11 @@ describe('toolLabel', function () {
     assert.equal(toolLabel(item), 'Gelesen: handbuch/mappen.md');
   });
 
-  it('keeps list and overview labels without details', function () {
-    assert.equal(toolLabel({ tool: 'otris_list', status: 'completed', arguments: { section: 'Portalscript' } }), 'Verzeichnis durchsucht');
-    assert.equal(toolLabel({ tool: 'otris_overview', arguments: { section: 'Portalscript' } }), 'Lade Übersicht');
+  it('names section and subfolder of list and overview', function () {
+    assert.equal(toolLabel({ tool: 'otris_list', status: 'completed', arguments: { section: 'Portalscript' } }), 'Verzeichnis durchsucht: Portalscript');
+    assert.equal(toolLabel({ tool: 'otris_list', status: 'completed', arguments: { section: 'Portalscript', subfolder: 'Gadgets', max_results: 100 } }), 'Verzeichnis durchsucht: Portalscript/Gadgets');
+    assert.equal(toolLabel({ tool: 'otris_overview', arguments: { section: 'Portalscript' } }), 'Lade Übersicht: Portalscript');
+    assert.equal(toolLabel({ tool: 'otris_overview', arguments: {} }), 'Lade Übersicht');
   });
 
   it('prefers the workspace tool names over the vault suffixes', function () {
@@ -50,9 +52,9 @@ describe('toolLabel', function () {
     assert.equal(toolLabel({ tool: 'otris_read', arguments: { path: 'Handbücher/Gadgets/Aufbau eines Gadgets' } }), 'Lese in otris: Aufbau eines Gadgets');
     assert.equal(toolLabel({ tool: 'otris_read', status: 'completed', arguments: { path: 'Handbücher/Gadgets/Aufbau eines Gadgets', locator: 'L12' } }), 'Gelesen in otris: Aufbau eines Gadgets');
     assert.equal(toolLabel({ tool: 'squeeze_read', status: 'completed', arguments: { path: 'SQUEEZE/userexit.md' } }), 'Gelesen in Squeeze: userexit');
-    assert.equal(toolLabel({ tool: 'breeze_overview', status: 'completed', arguments: { section: 'Start' } }), 'Übersicht von Breeze Invoice');
+    assert.equal(toolLabel({ tool: 'breeze_overview', status: 'completed', arguments: { section: 'Start' } }), 'Übersicht von Breeze Invoice: Start');
     assert.equal(toolLabel({ tool: 'breeze_overview', arguments: {} }), 'Lade Übersicht von Breeze Invoice');
-    assert.equal(toolLabel({ tool: 'intex_regeln_list', status: 'completed', arguments: { section: 'Regeln' } }), 'Verzeichnis von Intex Regeln');
+    assert.equal(toolLabel({ tool: 'intex_regeln_list', status: 'completed', arguments: { section: 'Regeln' } }), 'Verzeichnis von Intex Regeln: Regeln');
     assert.equal(toolLabel({ tool: 'workspace_read', status: 'completed', arguments: { path: 'a.js' } }), 'Datei gelesen: a.js');
     assert.equal(toolLabel({ tool: 'bc_search', arguments: { query: 'Beleg' } }), 'Durchsuche Doku: Beleg');
     setVaults([]);
@@ -74,5 +76,22 @@ describe('workStepsLabel', function () {
     assert.equal(workStepsLabel(0, 3), 'Arbeitsschritte: 3 Toolaufrufe');
     assert.equal(workStepsLabel(2, 0), 'Arbeitsschritte: 2 Gedanken');
     assert.equal(workStepsLabel(0, 0), 'Arbeitsschritte');
+  });
+
+  it('adds failed calls and the duration of the turn', function () {
+    assert.equal(workStepsLabel(5, 245, 48, 151433), 'Arbeitsschritte: 5 Gedanken, 245 Toolaufrufe, 48 fehlgeschlagen, 2 min 31 s');
+    assert.equal(workStepsLabel(0, 1, 0, 4200), 'Arbeitsschritte: 1 Toolaufruf, 4 s');
+    assert.equal(workStepsLabel(1, 0, 0, null), 'Arbeitsschritte: 1 Gedanke');
+  });
+});
+
+describe('toolGroupLabel', function () {
+  it('counts the calls and names the tool without details', function () {
+    setVaults([{ toolPrefix: 'bc', name: 'DEXPRO Business Central' }]);
+
+    assert.equal(toolGroupLabel('bc_list', 12), '12× Verzeichnis von DEXPRO Business Central');
+    assert.equal(toolGroupLabel('bc_read', 47), '47× Gelesen in DEXPRO Business Central');
+    assert.equal(toolGroupLabel('workspace_read', 2), '2× Datei gelesen');
+    setVaults([]);
   });
 });
