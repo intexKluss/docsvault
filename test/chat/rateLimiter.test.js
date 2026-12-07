@@ -3,60 +3,11 @@ import { spawnSync } from 'node:child_process';
 import { beforeEach, describe, it } from 'node:test';
 import { RateLimiter } from '../../src/chat/rateLimiter.js';
 
-var TEST_CONFIG = { rateLimitPerMin: 5, maxMessageLength: 100 };
-
 describe('RateLimiter', function () {
   var rateLimiter;
 
   beforeEach(function () {
-    rateLimiter = new RateLimiter(TEST_CONFIG);
-  });
-
-  describe('validateMessage', function () {
-    it('accepts valid string', function () {
-      assert.doesNotThrow(function () {
-        rateLimiter.validateMessage('hello');
-      });
-    });
-
-    it('rejects null', function () {
-      assert.throws(function () {
-        rateLimiter.validateMessage(null);
-      }, { message: /leer/i });
-    });
-
-    it('rejects undefined', function () {
-      assert.throws(function () {
-        rateLimiter.validateMessage(undefined);
-      }, { message: /leer/i });
-    });
-
-    it('rejects non-string', function () {
-      assert.throws(function () {
-        rateLimiter.validateMessage(42);
-      }, { message: /string/i });
-      assert.throws(function () {
-        rateLimiter.validateMessage({});
-      }, { message: /string/i });
-    });
-
-    it('rejects empty string', function () {
-      assert.throws(function () {
-        rateLimiter.validateMessage('   ');
-      }, { message: /leer/i });
-    });
-
-    it('rejects too long message', function () {
-      assert.throws(function () {
-        rateLimiter.validateMessage('a'.repeat(101));
-      }, { message: /zu lang/i });
-    });
-
-    it('accepts message at exact limit', function () {
-      assert.doesNotThrow(function () {
-        rateLimiter.validateMessage('a'.repeat(100));
-      });
-    });
+    rateLimiter = new RateLimiter(5);
   });
 
   describe('checkRateLimit', function () {
@@ -94,7 +45,7 @@ describe('RateLimiter', function () {
       Date.now = function () {
         return fakeNow;
       };
-      var limitedRateLimiter = new RateLimiter({ ...TEST_CONFIG, rateLimitPerMin: 2 });
+      var limitedRateLimiter = new RateLimiter(2);
       try {
         limitedRateLimiter.checkRateLimit('ip');
         limitedRateLimiter.checkRateLimit('ip');
@@ -118,7 +69,7 @@ describe('RateLimiter', function () {
       var result = spawnSync(process.execPath, [
         '--input-type=module',
         '--eval',
-        `import { RateLimiter } from '${moduleUrl}'; new RateLimiter({});`,
+        `import { RateLimiter } from '${moduleUrl}'; new RateLimiter(1);`,
       ], { timeout: 5000 });
 
       assert.equal(result.status, 0);

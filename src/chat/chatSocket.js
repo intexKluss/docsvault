@@ -120,9 +120,6 @@ async function handleMessage(ws, req, rawMessage, services) {
     if (FLOOD_LIMITED_TYPES.includes(msg.type)) {
       services.floodLimiter.checkRateLimit(req.ip);
     }
-    if (msg.type === 'message') {
-      services.rateLimiter.validateMessage(msg.text);
-    }
   } catch (err) {
     sendError(ws, msg, err.message);
     return;

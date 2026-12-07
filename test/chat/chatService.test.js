@@ -41,9 +41,9 @@ describe('ChatService', function () {
     rmSync(dataDir, { recursive: true, force: true });
   });
 
-  function startService(bridgeOptions = {}, maxActiveTurns = 5) {
+  function startService(bridgeOptions = {}, maxActiveTurns = 5, maxMessageLength = 20000) {
     var bridge = fakeBridge(bridgeOptions);
-    var service = new ChatService({ bridge, chatStore, maxActiveTurns });
+    var service = new ChatService({ bridge, chatStore, maxActiveTurns, maxMessageLength });
     var watcher = watchEvents(service);
     service.start();
     runningServices.push(service);
@@ -268,6 +268,48 @@ describe('ChatService', function () {
       assert.equal(startInput.attachments[0].path, 'bild.png');
       assert.equal(startInput.attachments[0].isImage, true);
       assert.equal(startInput.attachments[0].absPath, join(workspaceDir, 'bild.png'));
+    });
+
+    describe('message text', function () {
+      var service;
+      var chat;
+
+      beforeEach(function () {
+        service = startService({ holdTurns: true }, 5, 100).service;
+        chat = service.createChat(keyHash, 'request-1');
+      });
+
+      it('accepts valid string', async function () {
+        await service.sendMessage(keyHash, chat.id, message('m1', 'hello'));
+        assert.equal(chatStore.readHistory(keyHash, chat.id)[0].text, 'hello');
+      });
+
+      it('rejects null', async function () {
+        await assert.rejects(service.sendMessage(keyHash, chat.id, message('m1', null)), { status: 400, message: /leer/i });
+      });
+
+      it('rejects undefined', async function () {
+        await assert.rejects(service.sendMessage(keyHash, chat.id, message('m1', undefined)), { status: 400, message: /leer/i });
+      });
+
+      it('rejects values that are no string', async function () {
+        await assert.rejects(service.sendMessage(keyHash, chat.id, message('m1', 42)), { status: 400, message: /string/i });
+        await assert.rejects(service.sendMessage(keyHash, chat.id, message('m1', {})), { status: 400, message: /string/i });
+      });
+
+      it('rejects empty string', async function () {
+        await assert.rejects(service.sendMessage(keyHash, chat.id, message('m1', '   ')), { status: 400, message: /leer/i });
+      });
+
+      it('rejects too long message', async function () {
+        await assert.rejects(service.sendMessage(keyHash, chat.id, message('m1', 'a'.repeat(101))), { status: 400, message: /zu lang/i });
+        assert.deepEqual(chatStore.readHistory(keyHash, chat.id), []);
+      });
+
+      it('accepts message at exact limit', async function () {
+        await service.sendMessage(keyHash, chat.id, message('m1', 'a'.repeat(100)));
+        assert.equal(chatStore.readHistory(keyHash, chat.id)[0].text, 'a'.repeat(100));
+      });
     });
 
     it('keeps answering in chats from the time of the vault choice, whatever vault they name', async function () {

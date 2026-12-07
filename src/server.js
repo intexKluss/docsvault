@@ -102,10 +102,10 @@ export async function createServer(options = {}) {
   var codexCwd = join(chatDataDir, 'codexCwd');
   mkdirSync(codexCwd, { recursive: true });
   var bridge = options.bridge ?? new CodexBridge(vaultRegistry, { cwd: codexCwd });
-  var rateLimiter = new RateLimiter(config);
-  var floodLimiter = new RateLimiter({ rateLimitPerMin: FLOOD_LIMIT_PER_MIN });
+  var rateLimiter = new RateLimiter(config.rateLimitPerMin);
+  var floodLimiter = new RateLimiter(FLOOD_LIMIT_PER_MIN);
   var mcpRateLimit = createRateLimit(readIntEnv('MCP_RATE_LIMIT_PER_MIN', 300));
-  var chatService = new ChatService({ bridge, chatStore, maxActiveTurns: config.maxSessions });
+  var chatService = new ChatService({ bridge, chatStore, maxActiveTurns: config.maxSessions, maxMessageLength: config.maxMessageLength });
 
   var app = express();
   var trustProxy = process.env.TRUST_PROXY;

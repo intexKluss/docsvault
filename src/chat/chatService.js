@@ -21,6 +21,7 @@ export class ChatService {
   #bridge;
   #chatStore;
   #maxActiveTurns;
+  #maxMessageLength;
   #listeners = new Set();
   #turns = new Map();
   #deletingChats = new Set();
@@ -30,10 +31,11 @@ export class ChatService {
   #cleanupTimer = null;
   #idleTimer = null;
 
-  constructor({ bridge, chatStore, maxActiveTurns }) {
+  constructor({ bridge, chatStore, maxActiveTurns, maxMessageLength }) {
     this.#bridge = bridge;
     this.#chatStore = chatStore;
     this.#maxActiveTurns = maxActiveTurns;
+    this.#maxMessageLength = maxMessageLength;
   }
 
   start() {
@@ -192,6 +194,18 @@ export class ChatService {
     }
     if (typeof clientMessageId !== 'string' || clientMessageId.length < 1 || clientMessageId.length > MAX_CLIENT_MESSAGE_ID_LENGTH || !Array.isArray(attachments)) {
       throw workspaceError(400, 'Ungültige Nachricht.');
+    }
+    if (text == null) {
+      throw workspaceError(400, 'Nachricht darf nicht leer sein');
+    }
+    if (typeof text !== 'string') {
+      throw workspaceError(400, 'Nachricht muss ein String sein');
+    }
+    if (text.trim().length === 0) {
+      throw workspaceError(400, 'Nachricht darf nicht leer sein');
+    }
+    if (text.length > this.#maxMessageLength) {
+      throw workspaceError(400, `Nachricht zu lang (max ${this.#maxMessageLength} Zeichen)`);
     }
     if (attachments.length > MAX_ATTACHMENTS) {
       throw workspaceError(400, `Höchstens ${MAX_ATTACHMENTS} Anhänge pro Nachricht.`);
