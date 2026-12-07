@@ -102,8 +102,6 @@ var burnRateEl = document.getElementById('burn-rate');
 var chatThemeButtonEl = document.getElementById('btn-theme');
 var landingThemeButtonEl = document.getElementById('landing-theme');
 var vaultSelectorEl = document.getElementById('vault-selector');
-var vaultBadgeEl = document.getElementById('vault-badge');
-var vaultBadgeNameEl = vaultBadgeEl.querySelector('.vault-badge-name');
 var mobileQuery = matchMedia('(max-width: 800px)');
 var chatListHandlers = { onOpen: openChat, onRename: renameChat, onDelete: deleteChat };
 
@@ -536,7 +534,6 @@ function handleWelcome(msg) {
     selectedVault = defaultVault();
   }
   renderVaultSelector();
-  updateVaultBadge();
   renderChats();
   landingInputEl.disabled = false;
   landingInputEl.placeholder = buildInputPlaceholder();
@@ -664,7 +661,6 @@ function startNewChat() {
   clearAttachments();
   history.replaceState(null, '', location.pathname + location.search);
   renderVaultSelector();
-  updateVaultBadge();
   landingInputEl.placeholder = buildInputPlaceholder();
   showLanding();
   renderChats();
@@ -709,7 +705,6 @@ function handleChatOpened(msg) {
   showChatFiles(chat.id);
   history.replaceState(null, '', '#chat/' + encodeURIComponent(chat.id));
   renderVaultSelector();
-  updateVaultBadge();
   showAiStatus();
   if (msg.history.length > 0 || msg.live || pendingMessages.length > 0 || messageLost) {
     showChatView();
@@ -911,19 +906,7 @@ function selectVault(event) {
   } catch {
   }
   renderVaultSelector();
-  updateVaultBadge();
   landingInputEl.placeholder = buildInputPlaceholder();
-}
-
-function updateVaultBadge() {
-  var vault = activeVault();
-  if (vaults.length < 2 || !vault) {
-    vaultBadgeEl.classList.add('hidden');
-    return;
-  }
-
-  vaultBadgeNameEl.textContent = vault.name;
-  vaultBadgeEl.classList.remove('hidden');
 }
 
 function activeVault() {
