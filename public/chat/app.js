@@ -61,8 +61,6 @@ var INPUT_MAX_HEIGHT_PX = 200;
 var MAX_MESSAGE_LENGTH = 20000;
 var CONTEXT_WARN_PERCENT = 70;
 var CONTEXT_FULL_PERCENT = 90;
-var VAULT_STORAGE_KEY = 'docsvaultVault';
-var PREFERRED_VAULT = 'otris';
 var KEY_NOTICE_STORAGE_KEY = 'docsvaultKeyNotice';
 
 var STATUS_ICONS = {
@@ -100,16 +98,13 @@ var burnRateEl = document.getElementById('burn-rate');
 var contextUsageEl = document.getElementById('context-usage');
 var chatThemeButtonEl = document.getElementById('btn-theme');
 var landingThemeButtonEl = document.getElementById('landing-theme');
-var vaultSelectorEl = document.getElementById('vault-selector');
 var mobileQuery = matchMedia('(max-width: 800px)');
 var chatListHandlers = { onOpen: openChat, onRename: renameChat, onDelete: deleteChat };
 
 var ws = null;
 var connected = false;
 var isChat = false;
-var vaults = [];
 var chats = [];
-var selectedVault = null;
 var activeChatId = null;
 var runningTurnId = null;
 var cancelRequested = false;
@@ -120,11 +115,6 @@ var reconnectAttempts = 0;
 var statusHideTimer = null;
 var reportPending = false;
 var clientLog = [];
-var chosenVault = null;
-try {
-  chosenVault = localStorage.getItem(VAULT_STORAGE_KEY);
-} catch {
-}
 
 var iconButtons = document.querySelectorAll('[data-icon]');
 for (var iconIndex = 0; iconIndex < iconButtons.length; iconIndex++) {
@@ -266,7 +256,7 @@ function ensureChat() {
     creation.reject = reject;
   });
   chatCreation = creation;
-  sendJson({ type: 'create_chat', requestId: creation.requestId, vault: selectedVault });
+  sendJson({ type: 'create_chat', requestId: creation.requestId });
   return creation.promise;
 }
 
@@ -531,26 +521,21 @@ function handleEvent(msg) {
 function handleWelcome(msg) {
   connected = true;
   reconnectAttempts = 0;
-  vaults = msg.vaults;
   chats = msg.chats;
   aiStatus = msg.aiStatus;
   if (msg.burnRate) {
     updateBurnRate(msg.burnRate);
   }
-  if (vaults.length === 0) {
+  if (msg.vaults.length === 0) {
     landingInputEl.placeholder = 'Keine Dokumentation verfügbar';
     setStatus('error', 'Keine Dokumentation verfügbar. Bitte den Administrator kontaktieren.');
     renderChats();
     return;
   }
 
-  if (!activeChatId) {
-    selectedVault = defaultVault();
-  }
-  renderVaultSelector();
   renderChats();
   landingInputEl.disabled = false;
-  landingInputEl.placeholder = buildInputPlaceholder();
+  landingInputEl.placeholder = randomFrom(PLACEHOLDERS);
   showAiStatus();
   updateSendButtons();
 
@@ -570,20 +555,6 @@ function handleWelcome(msg) {
     return;
   }
   landingInputEl.focus();
-}
-
-function defaultVault() {
-  var fallbackVault = vaults[0].toolPrefix;
-  for (var vaultIndex = 0; vaultIndex < vaults.length; vaultIndex++) {
-    var toolPrefix = vaults[vaultIndex].toolPrefix;
-    if (toolPrefix === chosenVault) {
-      return toolPrefix;
-    }
-    if (toolPrefix === PREFERRED_VAULT) {
-      fallbackVault = toolPrefix;
-    }
-  }
-  return fallbackVault;
 }
 
 function showAiStatus() {
@@ -652,7 +623,6 @@ function handleChatCreated(msg) {
   sendJson({ type: 'open_chat', chatId: activeChatId });
   chatCreation.resolve(activeChatId);
   chatCreation = null;
-  renderVaultSelector();
   renderChats();
 }
 
@@ -689,16 +659,12 @@ function startNewChat() {
   runningTurnId = null;
   cancelRequested = false;
   pendingMessages = [];
-  if (vaults.length > 0) {
-    selectedVault = defaultVault();
-  }
   renderChat([], null);
   showContextUsage(null);
   showChatFiles(null);
   clearAttachments();
   history.replaceState(null, '', location.pathname + location.search);
-  renderVaultSelector();
-  landingInputEl.placeholder = buildInputPlaceholder();
+  landingInputEl.placeholder = randomFrom(PLACEHOLDERS);
   showLanding();
   renderChats();
   updateSendButtons();
@@ -717,7 +683,6 @@ function handleChatOpened(msg) {
     runningTurnId = msg.live.turnId;
   }
   cancelRequested = false;
-  selectedVault = chat.vault;
   renderChat(msg.history, msg.live);
   var contextPercent = null;
   for (var historyIndex = 0; historyIndex < msg.history.length; historyIndex++) {
@@ -748,7 +713,6 @@ function handleChatOpened(msg) {
 
   showChatFiles(chat.id);
   history.replaceState(null, '', '#chat/' + encodeURIComponent(chat.id));
-  renderVaultSelector();
   showAiStatus();
   if (msg.history.length > 0 || msg.live || pendingMessages.length > 0 || messageLost) {
     showChatView();
@@ -808,7 +772,7 @@ function showChatView() {
   isChat = true;
   chatSpeedButtonEl.dataset.mode = landingSpeedButtonEl.dataset.mode;
   updateSpeedDisplay(chatSpeedButtonEl);
-  chatInputEl.placeholder = buildInputPlaceholder();
+  chatInputEl.placeholder = randomFrom(PLACEHOLDERS);
   if (!document.startViewTransition) {
     enterChatLayout();
     return;
@@ -919,56 +883,6 @@ function sendJson(payload) {
 
   ws.send(JSON.stringify(payload));
   return true;
-}
-
-function renderVaultSelector() {
-  vaultSelectorEl.textContent = '';
-  vaultSelectorEl.classList.toggle('hidden', vaults.length < 2);
-  for (var vaultIndex = 0; vaultIndex < vaults.length; vaultIndex++) {
-    var vault = vaults[vaultIndex];
-    var isActive = vault.toolPrefix === selectedVault;
-    var segment = document.createElement('button');
-    segment.type = 'button';
-    segment.className = 'vault-segment';
-    segment.classList.toggle('active', isActive);
-    segment.textContent = vault.name;
-    segment.title = vault.description;
-    segment.dataset.toolPrefix = vault.toolPrefix;
-    segment.setAttribute('role', 'tab');
-    segment.setAttribute('aria-selected', String(isActive));
-    segment.disabled = Boolean(activeChatId);
-    segment.addEventListener('click', selectVault);
-    vaultSelectorEl.appendChild(segment);
-  }
-}
-
-function selectVault(event) {
-  selectedVault = event.currentTarget.dataset.toolPrefix;
-  chosenVault = selectedVault;
-  try {
-    localStorage.setItem(VAULT_STORAGE_KEY, chosenVault);
-  } catch {
-  }
-  renderVaultSelector();
-  landingInputEl.placeholder = buildInputPlaceholder();
-}
-
-function activeVault() {
-  for (var vaultIndex = 0; vaultIndex < vaults.length; vaultIndex++) {
-    if (vaults[vaultIndex].toolPrefix === selectedVault) {
-      return vaults[vaultIndex];
-    }
-  }
-  return null;
-}
-
-function buildInputPlaceholder() {
-  var vault = activeVault();
-  if (vaults.length >= 2 && vault) {
-    return 'Was willst du zu ' + vault.name + ' wissen?';
-  }
-
-  return randomFrom(PLACEHOLDERS);
 }
 
 function handleInput(event) {
