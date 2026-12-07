@@ -300,7 +300,7 @@ export class ChatService {
   }
 
   async cancel(keyHash, chatId) {
-    if (!this.#chatStore.getChat(keyHash, chatId)) {
+    if (!this.#findChat(keyHash, chatId)) {
       throw workspaceError(404, CHAT_MISSING_MESSAGE);
     }
 
