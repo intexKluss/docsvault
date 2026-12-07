@@ -25,21 +25,21 @@ export function renderChatList(listEl, chats, activeChatId) {
       currentGroup = group;
     }
 
-    var item = document.createElement('div');
-    item.className = 'chat-item';
-    item.classList.toggle('active', chat.id === activeChatId);
-    item.dataset.chatId = chat.id;
-    item.innerHTML = '<button type="button" class="chat-item-open" data-action="open"><span class="chat-item-title"></span></button>'
+    var chatItemEl = document.createElement('div');
+    chatItemEl.className = 'chat-item';
+    chatItemEl.classList.toggle('active', chat.id === activeChatId);
+    chatItemEl.dataset.chatId = chat.id;
+    chatItemEl.innerHTML = '<button type="button" class="chat-item-open" data-action="open"><span class="chat-item-title"></span></button>'
       + '<button type="button" class="chat-item-action" data-action="rename" title="Umbenennen" aria-label="Chat umbenennen">' + SVG_PENCIL + '</button>'
       + '<button type="button" class="chat-item-action" data-action="delete" title="Löschen" aria-label="Chat löschen">' + SVG_TRASH + '</button>';
 
-    var openButton = item.querySelector('.chat-item-open');
+    var openButton = chatItemEl.querySelector('.chat-item-open');
     openButton.title = chat.title;
     openButton.querySelector('.chat-item-title').textContent = chat.title;
     if (chat.running) {
       openButton.insertAdjacentHTML('afterbegin', '<span class="chat-item-spinner" title="Antwortet gerade">' + SVG_SPINNER + '</span>');
     }
-    listEl.appendChild(item);
+    listEl.appendChild(chatItemEl);
   }
 }
 

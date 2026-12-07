@@ -219,14 +219,14 @@ function handleChatListClick(event) {
     return;
   }
 
-  var item = button.closest('.chat-item');
-  var chatId = item.dataset.chatId;
+  var chatItemEl = button.closest('.chat-item');
+  var chatId = chatItemEl.dataset.chatId;
   if (button.dataset.action === 'open') {
     openChat(chatId);
     return;
   }
 
-  var title = item.querySelector('.chat-item-title').textContent;
+  var title = chatItemEl.querySelector('.chat-item-title').textContent;
   if (button.dataset.action === 'rename') {
     var enteredTitle = prompt('Neuer Name für den Chat:', title);
     if (enteredTitle === null) {
@@ -885,9 +885,9 @@ function handleUserMessage(entry) {
   confirmUserMessage(entry.id);
 }
 
-function findPendingIndex(clientMessageId) {
+function findPendingIndex(messageId) {
   for (var pendingIndex = 0; pendingIndex < pendingMessages.length; pendingIndex++) {
-    if (pendingMessages[pendingIndex].id === clientMessageId) {
+    if (pendingMessages[pendingIndex].id === messageId) {
       return pendingIndex;
     }
   }

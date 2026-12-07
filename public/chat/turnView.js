@@ -365,14 +365,14 @@ export function completeItem(entry) {
     liveItem.element.classList.toggle('empty', !thoughtText);
     liveItem.element.open = false;
   } else {
-    var element = liveItem.element;
+    var textEl = liveItem.element;
     var isCommentary = entry.phase === 'commentary';
-    if (element.classList.contains('commentary') !== isCommentary) {
-      element = createAgentTextElement(element.closest('.msg-ai'), entry.phase);
-      element.dataset.itemId = entry.id;
+    if (textEl.classList.contains('commentary') !== isCommentary) {
+      textEl = createAgentTextElement(textEl.closest('.msg-ai'), entry.phase);
+      textEl.dataset.itemId = entry.id;
       liveItem.element.remove();
     }
-    renderFinalMarkdown(element, entry.text);
+    renderFinalMarkdown(textEl, entry.text);
   }
 }
 
@@ -775,20 +775,20 @@ function updateToolGroup(group) {
 }
 
 function createAgentTextElement(block, phase) {
-  var element = document.createElement('div');
+  var textEl = document.createElement('div');
   if (phase === 'commentary') {
-    element.className = 'commentary';
-    workStepsList(block).appendChild(element);
-    return element;
+    textEl.className = 'commentary';
+    workStepsList(block).appendChild(textEl);
+    return textEl;
   }
 
-  element.className = 'msg-content';
+  textEl.className = 'msg-content';
   var workSteps = block.querySelector('.work-steps');
   if (workSteps) {
     workSteps.open = false;
   }
-  block.appendChild(element);
-  return element;
+  block.appendChild(textEl);
+  return textEl;
 }
 
 function scheduleRender(itemId) {
@@ -829,9 +829,9 @@ function thoughtTitle(text) {
   return 'Gedanke: ' + titleMatch[1];
 }
 
-function renderFinalMarkdown(element, text) {
-  element.innerHTML = renderMarkdown(text, marked, DOMPurify);
-  var preBlocks = element.querySelectorAll('pre');
+function renderFinalMarkdown(contentEl, text) {
+  contentEl.innerHTML = renderMarkdown(text, marked, DOMPurify);
+  var preBlocks = contentEl.querySelectorAll('pre');
   for (var blockIndex = 0; blockIndex < preBlocks.length; blockIndex++) {
     var pre = preBlocks[blockIndex];
     hljs.highlightElement(pre.querySelector('code'));
