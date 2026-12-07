@@ -299,7 +299,7 @@ export function appendDelta(itemId, kind, delta, part) {
 
 export function showToolProgress(itemId, message) {
   var liveItem = liveItems[itemId];
-  if (!liveItem || liveItem.kind !== 'tool') {
+  if (!liveItem) {
     return;
   }
 
