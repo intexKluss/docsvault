@@ -430,7 +430,7 @@ export class CodexBridge {
 
   #answerServerRequest(method, params) {
     if (method === 'mcpServer/elicitation/request' && params.serverName === MCP_SERVER_NAME && params._meta?.codex_approval_kind === 'mcp_tool_call') {
-      console.log(`[codex] thread ${params.threadId} approved: ${params.message}`);
+      console.log(`[codex] thread ${params.threadId} approved a ${MCP_SERVER_NAME} tool call`);
       return { action: 'accept', content: null, _meta: null };
     }
 

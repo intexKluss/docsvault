@@ -609,6 +609,7 @@ describe('CodexBridge', function () {
       assert.deepEqual((await fake.request('mcpServer/elicitation/request', { ...approval, serverName: 'papmcp' })).result, { action: 'decline', content: null, _meta: null });
       assert.deepEqual((await fake.request('mcpServer/elicitation/request', { ...approval, _meta: { codex_approval_kind: 'other' } })).result, { action: 'decline', content: null, _meta: null });
       assert.deepEqual((await fake.request('mcpServer/elicitation/request', { ...approval, _meta: null })).result, { action: 'decline', content: null, _meta: null });
+      assert.deepEqual(matching(logs, /approved/), ['[codex] thread t1 approved a docsvault_chat tool call']);
     });
 
     it('declines command and file change approvals and rejects everything else', async function () {

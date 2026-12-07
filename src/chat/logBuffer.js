@@ -1,5 +1,6 @@
 var MAX_ENTRIES = 500;
-var MAX_MESSAGE_LENGTH = 2000;
+var MAX_MESSAGE_LENGTH = 500;
+var MCP_CHAT_URL_PATTERN = /\/mcp\/chat\/[0-9a-f]+/g;
 
 var logEntries = [];
 
@@ -15,10 +16,6 @@ export function installLogCapture() {
 }
 
 export function recentLogs(count, ids) {
-  if (ids.length === 0) {
-    return logEntries.slice(-count);
-  }
-
   var matchingEntries = [];
   for (var entryIndex = 0; entryIndex < logEntries.length; entryIndex++) {
     var entry = logEntries[entryIndex];
@@ -40,6 +37,11 @@ export function recentLogs(count, ids) {
 function captureConsoleLevel(level) {
   var originalWrite = console[level].bind(console);
   console[level] = function (...args) {
+    for (var argIndex = 0; argIndex < args.length; argIndex++) {
+      if (typeof args[argIndex] === 'string') {
+        args[argIndex] = args[argIndex].replace(MCP_CHAT_URL_PATTERN, '/mcp/chat/<token>');
+      }
+    }
     record(level, args);
     originalWrite(...args);
   };

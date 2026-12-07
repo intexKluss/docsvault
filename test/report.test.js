@@ -20,7 +20,7 @@ describe('Server bug report', function () {
     reportsFile = join(reportsDir, 'reports.json');
     testServer = await startTestServer({
       otris: { meta: { name: 'otris', description: 'Test', toolPrefix: 'otris' }, files: { 'howtos/x.md': '# X\n\ninhalt' } },
-    }, fakeBridge(), { REPORTS_PATH: reportsFile, RATE_LIMIT_PER_MIN: '6' });
+    }, fakeBridge(), { REPORTS_PATH: reportsFile, RATE_LIMIT_PER_MIN: '8' });
   });
 
   after(function () {
@@ -89,9 +89,10 @@ describe('Server bug report', function () {
     assert.equal(chatLines, 1);
   });
 
-  it('ignores a chat id of another key', async function () {
+  it('ignores a chat id of another key and adds no log lines of other chats', async function () {
     var ws = await connect();
     try {
+      console.log('[chat] some-chat line for nobody');
       var savedWait = waitForType(ws, ['report_saved']);
       ws.send(JSON.stringify({ type: 'report', description: 'fremder chat', chatId: 'not-mine' }));
       await savedWait;
@@ -99,7 +100,31 @@ describe('Server bug report', function () {
       ws.close();
     }
 
-    assert.equal(readLastReport().chatId, null);
+    var report = readLastReport();
+    assert.equal(report.chatId, null);
+    for (var lineIndex = 0; lineIndex < report.serverLog.length; lineIndex++) {
+      assert.match(report.serverLog[lineIndex].msg, /^\[server\]/);
+    }
+  });
+
+  it('logs no mcp token and keeps every server log line short', async function () {
+    var ws = await connect();
+    var token = 'a'.repeat(64);
+    try {
+      console.warn(`[server] mcp failed for http://127.0.0.1:3000/mcp/chat/${token}: connection refused`);
+      console.warn('[server] ' + 'x'.repeat(3000));
+      var savedWait = waitForType(ws, ['report_saved']);
+      ws.send(JSON.stringify({ type: 'report', description: 'token' }));
+      await savedWait;
+    } finally {
+      ws.close();
+    }
+
+    var serverLog = readLastReport().serverLog;
+    var tokenLine = serverLog[serverLog.length - 2].msg;
+    assert.equal(tokenLine, '[server] mcp failed for http://127.0.0.1:3000/mcp/chat/<token>: connection refused');
+    assert.equal(serverLog[serverLog.length - 1].msg.length, 500);
+    assert.equal(JSON.stringify(serverLog).includes(token), false);
   });
 
   it('stores the report with an ISO timestamp and a readable localTime', async function () {
