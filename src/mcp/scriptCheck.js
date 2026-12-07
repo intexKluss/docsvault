@@ -25,7 +25,29 @@ export function checkScript(code) {
     throw new Error(NO_TYPINGS_MESSAGE);
   }
   if (!typings || typings.dir !== typingsDir) {
-    typings = loadTypings(typingsDir);
+    var rootNames = [];
+    var entries = readdirSync(typingsDir, { withFileTypes: true });
+    for (var entryIndex = 0; entryIndex < entries.length; entryIndex++) {
+      if (entries[entryIndex].isFile() && entries[entryIndex].name.endsWith('.d.ts')) {
+        rootNames.push(join(typingsDir, entries[entryIndex].name));
+      }
+    }
+
+    var count = rootNames.length;
+    rootNames.push(CHECK_FILE_NAME);
+
+    var sourceFiles = new Map();
+    var typingsHost = ts.createCompilerHost(COMPILER_OPTIONS);
+    var readSourceFile = typingsHost.getSourceFile;
+    typingsHost.getSourceFile = function (name, languageVersionOrOptions) {
+      if (!sourceFiles.has(name)) {
+        sourceFiles.set(name, readSourceFile(name, languageVersionOrOptions));
+      }
+
+      return sourceFiles.get(name);
+    };
+
+    typings = { dir: typingsDir, count, rootNames, host: typingsHost };
   }
   if (typings.count === 0) {
     throw new Error(NO_TYPINGS_MESSAGE);
@@ -64,30 +86,4 @@ export function checkScript(code) {
   }
 
   return diagnostics;
-}
-
-function loadTypings(typingsDir) {
-  var rootNames = [];
-  var entries = readdirSync(typingsDir, { withFileTypes: true });
-  for (var entryIndex = 0; entryIndex < entries.length; entryIndex++) {
-    if (entries[entryIndex].isFile() && entries[entryIndex].name.endsWith('.d.ts')) {
-      rootNames.push(join(typingsDir, entries[entryIndex].name));
-    }
-  }
-
-  var count = rootNames.length;
-  rootNames.push(CHECK_FILE_NAME);
-
-  var sourceFiles = new Map();
-  var host = ts.createCompilerHost(COMPILER_OPTIONS);
-  var readSourceFile = host.getSourceFile;
-  host.getSourceFile = function (name, languageVersionOrOptions) {
-    if (!sourceFiles.has(name)) {
-      sourceFiles.set(name, readSourceFile(name, languageVersionOrOptions));
-    }
-
-    return sourceFiles.get(name);
-  };
-
-  return { dir: typingsDir, count, rootNames, host };
 }
