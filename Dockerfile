@@ -15,6 +15,7 @@ RUN mkdir -p /home/node/.codex && chown node:node /home/node/.codex
 
 COPY src/ ./src/
 COPY public/ ./public/
+COPY codexSkills/ ./codexSkills/
 COPY dockerEntrypoint.sh ./
 RUN sed -i 's/\r$//' dockerEntrypoint.sh && chmod +x dockerEntrypoint.sh
 RUN mkdir -p /app/vaults /app/data /app/typings && chown node:node /app/vaults /app/data
