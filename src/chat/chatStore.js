@@ -1,6 +1,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, renameSync, rmdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { workspaceError } from '../workspace/workspace.js';
 
 var BROWSER_KEY_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 var MAX_CHATS_PER_KEY = 200;
@@ -95,9 +96,7 @@ export class ChatStore {
 
   createChat(keyHash) {
     if (this.listChats(keyHash).length >= MAX_CHATS_PER_KEY) {
-      var limitError = new Error(`Du hast schon ${MAX_CHATS_PER_KEY} Chats. Lösche alte Chats, um neue anzulegen.`);
-      limitError.status = 409;
-      throw limitError;
+      throw workspaceError(409, `Du hast schon ${MAX_CHATS_PER_KEY} Chats. Lösche alte Chats, um neue anzulegen.`);
     }
 
     var now = new Date().toISOString();
