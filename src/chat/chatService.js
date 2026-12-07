@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { lstatSync } from 'node:fs';
-import { fileType, resolveWorkspacePath } from '../workspace/workspace.js';
+import { fileType, resolveWorkspacePath, workspaceError } from '../workspace/workspace.js';
 import { DEFAULT_TITLE } from './chatStore.js';
 import { RESTART_TURN_MESSAGE } from './codexBridge.js';
 
@@ -80,7 +79,7 @@ export class ChatService {
 
   createChat(keyHash, vault, requestId) {
     if (!this.#vaultsByPrefix.has(vault)) {
-      throw chatError(400, 'Diesen Vault gibt es nicht.');
+      throw workspaceError(400, 'Diesen Vault gibt es nicht.');
     }
 
     var meta = this.#chatStore.createChat(keyHash, vault);
@@ -91,7 +90,7 @@ export class ChatService {
 
   openChat(keyHash, chatId) {
     if (!this.#findChat(keyHash, chatId)) {
-      throw chatError(404, CHAT_MISSING_MESSAGE);
+      throw workspaceError(404, CHAT_MISSING_MESSAGE);
     }
 
     var history = this.#chatStore.readHistory(keyHash, chatId);
@@ -142,12 +141,12 @@ export class ChatService {
       cleanTitle = title.trim();
     }
     if (cleanTitle.length < 1 || cleanTitle.length > MAX_TITLE_LENGTH) {
-      throw chatError(400, `Der Titel muss 1 bis ${MAX_TITLE_LENGTH} Zeichen lang sein.`);
+      throw workspaceError(400, `Der Titel muss 1 bis ${MAX_TITLE_LENGTH} Zeichen lang sein.`);
     }
 
     var meta = this.#chatStore.updateChat(keyHash, chatId, { title: cleanTitle });
     if (!meta) {
-      throw chatError(404, CHAT_MISSING_MESSAGE);
+      throw workspaceError(404, CHAT_MISSING_MESSAGE);
     }
 
     var chat = this.#summarize(meta);
@@ -157,12 +156,12 @@ export class ChatService {
 
   async deleteChat(keyHash, chatId) {
     if (!this.#findChat(keyHash, chatId)) {
-      throw chatError(404, CHAT_MISSING_MESSAGE);
+      throw workspaceError(404, CHAT_MISSING_MESSAGE);
     }
 
     var turn = this.#turns.get(chatId);
     if (turn && !turn.turnId) {
-      throw chatError(409, TURN_STARTING_MESSAGE);
+      throw workspaceError(409, TURN_STARTING_MESSAGE);
     }
 
     if (turn) {
@@ -195,37 +194,35 @@ export class ChatService {
   async sendMessage(keyHash, chatId, { clientMessageId, text, mode, attachments }) {
     var chat = this.#findChat(keyHash, chatId);
     if (!chat) {
-      throw chatError(404, CHAT_MISSING_MESSAGE);
+      throw workspaceError(404, CHAT_MISSING_MESSAGE);
     }
     if (typeof clientMessageId !== 'string' || clientMessageId.length < 1 || clientMessageId.length > MAX_CLIENT_MESSAGE_ID_LENGTH || !Array.isArray(attachments)) {
-      throw chatError(400, 'Ungültige Nachricht.');
+      throw workspaceError(400, 'Ungültige Nachricht.');
     }
     if (attachments.length > MAX_ATTACHMENTS) {
-      throw chatError(400, `Höchstens ${MAX_ATTACHMENTS} Anhänge pro Nachricht.`);
+      throw workspaceError(400, `Höchstens ${MAX_ATTACHMENTS} Anhänge pro Nachricht.`);
     }
 
     var workspaceDir = this.#chatStore.workspaceDir(keyHash, chatId);
     var turnAttachments = [];
     var entryAttachments = [];
     for (var attachmentIndex = 0; attachmentIndex < attachments.length; attachmentIndex++) {
-      var absPath = resolveWorkspacePath(workspaceDir, attachments[attachmentIndex]);
-      var attachmentPath = attachments[attachmentIndex].replaceAll('\\', '/');
-      var stats = lstatSync(absPath, { throwIfNoEntry: false });
-      if (!stats || !stats.isFile()) {
-        throw chatError(400, `Anhang nicht gefunden: ${attachmentPath}`);
+      var attachment = resolveWorkspacePath(workspaceDir, attachments[attachmentIndex]);
+      if (!attachment.stats || !attachment.stats.isFile()) {
+        throw workspaceError(400, `Anhang nicht gefunden: ${attachment.workspacePath}`);
       }
 
-      var isImage = fileType(attachmentPath) === 'image';
-      turnAttachments.push({ path: attachmentPath, absPath, isImage });
-      entryAttachments.push({ path: attachmentPath, isImage });
+      var isImage = fileType(attachment.workspacePath) === 'image';
+      turnAttachments.push({ path: attachment.workspacePath, absPath: attachment.absolutePath, isImage });
+      entryAttachments.push({ path: attachment.workspacePath, isImage });
     }
 
     var status = this.#bridge.status;
     if (status.state === 'starting' || status.state === 'restarting') {
-      throw chatError(503, status.message);
+      throw workspaceError(503, status.message);
     }
     if (!this.#vaultsByPrefix.has(chat.vault)) {
-      throw chatError(400, 'Den Vault dieses Chats gibt es nicht mehr. Starte bitte einen neuen Chat.');
+      throw workspaceError(400, 'Den Vault dieses Chats gibt es nicht mehr. Starte bitte einen neuen Chat.');
     }
 
     var turnMode = 'thorough';
@@ -236,7 +233,7 @@ export class ChatService {
     var runningTurn = this.#turns.get(chatId);
     if (runningTurn) {
       if (!runningTurn.turnId) {
-        throw chatError(409, TURN_STARTING_MESSAGE);
+        throw workspaceError(409, TURN_STARTING_MESSAGE);
       }
 
       try {
@@ -249,14 +246,14 @@ export class ChatService {
       } catch (err) {
         console.warn(`[chat] ${chatId} steer into ${runningTurn.turnId} failed: ${err.message}`);
         if (err.stillActive) {
-          throw chatError(409, err.message);
+          throw workspaceError(409, err.message);
         }
         var steerError = err;
       }
 
       chat = this.#findChat(keyHash, chatId);
       if (!chat) {
-        throw chatError(404, CHAT_MISSING_MESSAGE);
+        throw workspaceError(404, CHAT_MISSING_MESSAGE);
       }
       if (!steerError) {
         this.#changedFiles.delete(chatId);
@@ -268,12 +265,12 @@ export class ChatService {
         return;
       }
       if (this.#turns.has(chatId)) {
-        throw chatError(409, steerError.message);
+        throw workspaceError(409, steerError.message);
       }
     }
 
     if (this.#turns.size >= this.#maxActiveTurns) {
-      throw chatError(503, 'Gerade sind sehr viele Anfragen unterwegs. Versuch es gleich noch einmal.');
+      throw workspaceError(503, 'Gerade sind sehr viele Anfragen unterwegs. Versuch es gleich noch einmal.');
     }
 
     var now = new Date().toISOString();
@@ -306,7 +303,7 @@ export class ChatService {
 
   async cancel(keyHash, chatId) {
     if (!this.#chatStore.getChat(keyHash, chatId)) {
-      throw chatError(404, CHAT_MISSING_MESSAGE);
+      throw workspaceError(404, CHAT_MISSING_MESSAGE);
     }
 
     var turn = this.#turns.get(chatId);
@@ -496,7 +493,7 @@ export class ChatService {
     } catch (err) {
       console.warn(`[chat] ${turn.chatId} interrupt of ${turn.turnId} failed: ${err.message}`);
       if (err.stillActive) {
-        throw chatError(502, err.message);
+        throw workspaceError(502, err.message);
       }
 
       this.#finishTurn(turn, 'interrupted', null, null);
@@ -609,12 +606,6 @@ export class ChatService {
 
     this.#emit(turn.keyHash, { type: 'chat_updated', chat: this.#summarize(meta) });
   }
-}
-
-function chatError(status, message) {
-  var err = new Error(message);
-  err.status = status;
-  return err;
 }
 
 function clipArguments(toolArguments) {
