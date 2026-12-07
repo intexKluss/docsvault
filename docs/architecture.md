@@ -487,7 +487,7 @@ Vier Module in `public/chat/`, eingebunden über die Exporte aus `filePanel.js` 
 - **MCP Chat Endpunkt**: nur Loopback, ein eigener Token pro Chat, der nur den Vault und den Arbeitsordner dieses Chats freigibt.
 - **Rate Limiting**: pro IP für WebSocket, `/api` und die externen MCP Endpunkte `/mcp`, `/sse` und `/messages`. Die IP aus `x-forwarded-for` zählt nur mit gesetztem `TRUST_PROXY` und nur so weit, wie Express den Proxies vertraut.
 - **WebSocket**: Origin Prüfung, erst nach gültigem `hello` nutzbar, 64 KB Payload Limit, Heartbeat alle 30 s. Ein Fehler bei einer Nachricht stoppt weder die Warteschlange noch den Prozess.
-- **XSS**: DOMPurify auf jeder Markdown Ausgabe, rohes HTML im Markdown wird escaped, `CSS.escape` in Selektoren
+- **XSS**: DOMPurify auf jeder Markdown Ausgabe, rohes HTML im Markdown wird escaped, `CSS.escape` in Selektoren. Die CSP erlaubt Scripts nur als Dateien vom Server (`script-src 'self'`), Inline Scripts und Inline Handler laufen nicht.
 - **Fehler**: generische Meldungen an den Client, Details nur im Log
 - **Bug Reports**: JSONL, nur angehängt, Kontext gekürzt und bereinigt
 - **Auth**: optional per `API_TOKEN`. Der Vergleich läuft über SHA-256 Hashes in konstanter Zeit, auch bei unterschiedlicher Länge. Was ohne Token offen ist und wie Clients ihn schicken, steht in [installServer.md](installServer.md#sicherheit-und-auth).

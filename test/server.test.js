@@ -56,6 +56,7 @@ describe('Server', function () {
       var csp = response.headers.get('content-security-policy');
       assert.ok(csp);
       assert.ok(csp.includes("default-src 'self'"));
+      assert.ok(csp.includes("script-src 'self';"));
     });
   });
 

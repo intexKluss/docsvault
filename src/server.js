@@ -22,7 +22,7 @@ import { loadVaultRegistry } from './vault/vaultRegistry.js';
 
 var MODULE_PATH = fileURLToPath(import.meta.url);
 var PROJECT_ROOT = join(dirname(MODULE_PATH), '..');
-var CONTENT_SECURITY_POLICY = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ws: wss:; font-src 'self' data:";
+var CONTENT_SECURITY_POLICY = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ws: wss:; font-src 'self' data:";
 var MAX_WS_PAYLOAD_BYTES = 64 * 1024;
 var HEARTBEAT_INTERVAL_MS = 30000;
 var SHUTDOWN_TIMEOUT_MS = 10000;
