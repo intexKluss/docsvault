@@ -184,7 +184,7 @@ export function uniqueWorkspaceName(workspaceDir, fileName) {
   return candidate;
 }
 
-function workspaceError(status, message) {
+export function workspaceError(status, message) {
   var error = new Error(message);
   error.status = status;
   return error;
