@@ -5,6 +5,8 @@ import { join } from 'node:path';
 var BROWSER_KEY_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 var MAX_CHATS_PER_KEY = 200;
 
+export var DEFAULT_TITLE = 'Neuer Chat';
+
 export class ChatStore {
   #chatsDir;
   #chats = new Map();
@@ -99,7 +101,7 @@ export class ChatStore {
     }
 
     var now = new Date().toISOString();
-    var meta = { id: randomUUID(), title: 'Neuer Chat', vault, threadId: null, mcpToken: randomBytes(32).toString('hex'), createdAt: now, lastActiveAt: now };
+    var meta = { id: randomUUID(), title: DEFAULT_TITLE, vault, threadId: null, mcpToken: randomBytes(32).toString('hex'), createdAt: now, lastActiveAt: now };
     var chatDir = join(this.#chatsDir, keyHash, meta.id);
     var metaPath = join(chatDir, 'meta.json');
     mkdirSync(join(chatDir, 'files'), { recursive: true });
