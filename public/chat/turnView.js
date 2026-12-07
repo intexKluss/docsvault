@@ -160,14 +160,10 @@ export function renderChat(history, live) {
 }
 
 export function addUserMessage(entry, pending) {
-  var waitingBlock = null;
-  if (currentAiBlock && currentAiBlock.querySelector('.thinking-indicator')) {
-    waitingBlock = currentAiBlock;
-  }
-
+  var isWaiting = isCurrentBlockWaiting();
   appendUserBubble(entry, pending);
-  if (waitingBlock) {
-    messagesEl.appendChild(waitingBlock);
+  if (isWaiting) {
+    messagesEl.appendChild(currentAiBlock);
   } else {
     currentAiBlock = createAiBlock(null);
     currentAiBlock.innerHTML = THINKING_HTML;
@@ -188,9 +184,8 @@ export function removeUserMessage(messageId) {
     return;
   }
 
-  var placeholder = userWrap.nextElementSibling;
-  if (placeholder && placeholder === currentAiBlock && !placeholder.dataset.turnId && placeholder.querySelector('.thinking-indicator')) {
-    placeholder.remove();
+  if (isCurrentBlockWaiting() && userWrap.nextElementSibling === currentAiBlock && !currentAiBlock.dataset.turnId) {
+    currentAiBlock.remove();
     currentAiBlock = null;
   }
 
@@ -502,7 +497,7 @@ export function finishTurn(entry) {
     lastBlock.appendChild(metaEl);
   }
 
-  if (currentAiBlock && blocks.indexOf(currentAiBlock) === -1 && currentAiBlock.querySelector('.thinking-indicator')) {
+  if (isCurrentBlockWaiting() && blocks.indexOf(currentAiBlock) === -1) {
     currentAiBlock.remove();
   }
   currentAiBlock = null;
@@ -512,7 +507,7 @@ export function appendNotice(className, text) {
   var wrap = document.createElement('div');
   wrap.className = 'msg-wrap';
   wrap.appendChild(createNotice(className, text));
-  if (className === 'msg-notice' && currentAiBlock && currentAiBlock.querySelector('.thinking-indicator')) {
+  if (className === 'msg-notice' && isCurrentBlockWaiting()) {
     messagesEl.insertBefore(wrap, currentAiBlock);
   } else {
     messagesEl.appendChild(wrap);
@@ -703,6 +698,10 @@ function appendUserBubble(entry, pending) {
     userWrap.appendChild(attachmentsEl);
   }
   messagesEl.appendChild(userWrap);
+}
+
+function isCurrentBlockWaiting() {
+  return Boolean(currentAiBlock && currentAiBlock.querySelector('.thinking-indicator'));
 }
 
 function createNotice(className, text) {
