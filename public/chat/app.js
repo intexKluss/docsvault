@@ -770,13 +770,13 @@ function handleChatOpened(msg) {
     var pending = sentMessages[pendingIndex];
     if (pending.socket === ws) {
       pendingMessages.push(pending);
-      addUserMessage({ id: pending.clientMessageId, text: pending.text, attachments: pending.attachments }, true);
+      addUserMessage(pending, true);
       continue;
     }
 
     var delivered = false;
     for (var historyIndex = 0; historyIndex < msg.history.length; historyIndex++) {
-      if (msg.history[historyIndex].kind === 'user' && msg.history[historyIndex].id === pending.clientMessageId) {
+      if (msg.history[historyIndex].kind === 'user' && msg.history[historyIndex].id === pending.id) {
         delivered = true;
         break;
       }
@@ -808,7 +808,7 @@ function restoreMessage(pending) {
   if (pendingIndex > -1) {
     pendingMessages.splice(pendingIndex, 1);
   }
-  removeUserMessage(pending.clientMessageId);
+  removeUserMessage(pending.id);
 
   var inputEl = landingInputEl;
   if (isChat) {
@@ -888,7 +888,7 @@ function handleUserMessage(entry) {
 
 function findPendingIndex(clientMessageId) {
   for (var pendingIndex = 0; pendingIndex < pendingMessages.length; pendingIndex++) {
-    if (pendingMessages[pendingIndex].clientMessageId === clientMessageId) {
+    if (pendingMessages[pendingIndex].id === clientMessageId) {
       return pendingIndex;
     }
   }
@@ -985,7 +985,7 @@ function sendMessage() {
   clearLengthHint();
   var mode = speedButton.dataset.mode;
   var pending = {
-    clientMessageId: Date.now().toString(36) + Math.random().toString(36).slice(2),
+    id: Date.now().toString(36) + Math.random().toString(36).slice(2),
     text,
     attachments: takeAttachments(),
     socket: null,
@@ -994,7 +994,7 @@ function sendMessage() {
   inputEl.value = '';
   autoResize(inputEl);
   showChatView();
-  addUserMessage({ id: pending.clientMessageId, text, attachments: pending.attachments }, true);
+  addUserMessage(pending, true);
   updateSendButtons();
   logClient('frage senden (mode=' + mode + '): ' + text.slice(0, LOG_QUESTION_MAX));
 
@@ -1004,7 +1004,7 @@ function sendMessage() {
       attachmentPaths.push(pending.attachments[attachmentIndex].path);
     }
     pending.socket = ws;
-    sendJson({ type: 'message', chatId, clientMessageId: pending.clientMessageId, text, mode, attachments: attachmentPaths });
+    sendJson({ type: 'message', chatId, clientMessageId: pending.id, text, mode, attachments: attachmentPaths });
   }, function () {
     restoreMessage(pending);
   });
