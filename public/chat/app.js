@@ -5,7 +5,6 @@ import { initTurnView, setVaults, renderChat, addUserMessage, confirmUserMessage
 import { showChatFiles, applyFileChange } from './filePanel.js';
 import { initUpload, takeAttachments, restoreAttachments, isUploading, clearAttachments } from './upload.js';
 import { makeResizable } from './panelResize.js';
-import { SVG_ALERT, SVG_CHECK, SVG_LIGHTNING, SVG_MOON, SVG_SEARCH, SVG_SEND, SVG_SPINNER, SVG_STOP, SVG_SUN } from './icons.js';
 import * as icons from './icons.js';
 
 var PLACEHOLDERS = [
@@ -67,9 +66,9 @@ var KEY_NOTICE_STORAGE_KEY = 'docsvaultKeyNotice';
 var VAULT_PREFIX_PATTERN = /^In [^:\n]+: /;
 
 var STATUS_ICONS = {
-  loading: SVG_SPINNER,
-  ready: SVG_CHECK,
-  error: SVG_ALERT,
+  loading: icons.SVG_SPINNER,
+  ready: icons.SVG_CHECK,
+  error: icons.SVG_ALERT,
 };
 
 var messagesEl = document.getElementById('messages');
@@ -310,7 +309,7 @@ function updateSendButtons() {
   var chatIndex = findChatIndex(activeChatId);
   var isTurnRunning = Boolean(runningTurnId) || (chatIndex > -1 && chats[chatIndex].running);
   if (isTurnRunning && !chatInputEl.value.trim()) {
-    chatSendButtonEl.innerHTML = SVG_STOP;
+    chatSendButtonEl.innerHTML = icons.SVG_STOP;
     chatSendButtonEl.classList.add('stop-btn');
     chatSendButtonEl.title = 'Antwort stoppen';
     chatSendButtonEl.setAttribute('aria-label', 'Antwort stoppen');
@@ -318,7 +317,7 @@ function updateSendButtons() {
     return;
   }
 
-  chatSendButtonEl.innerHTML = SVG_SEND;
+  chatSendButtonEl.innerHTML = icons.SVG_SEND;
   chatSendButtonEl.classList.remove('stop-btn');
   chatSendButtonEl.title = 'Senden';
   chatSendButtonEl.setAttribute('aria-label', 'Senden');
@@ -326,10 +325,10 @@ function updateSendButtons() {
 }
 
 function updateThemeButtons() {
-  var icon = SVG_SUN;
+  var icon = icons.SVG_SUN;
   var title = 'Helles Design';
   if (document.documentElement.getAttribute('data-theme') === 'light') {
-    icon = SVG_MOON;
+    icon = icons.SVG_MOON;
     title = 'Dunkles Design';
   }
 
@@ -856,10 +855,10 @@ function enterChatLayout() {
 
 function updateSpeedDisplay(speedButton) {
   if (speedButton.dataset.mode === 'fast') {
-    speedButton.innerHTML = SVG_LIGHTNING + '<span>Schnell</span>';
+    speedButton.innerHTML = icons.SVG_LIGHTNING + '<span>Schnell</span>';
     speedButton.title = 'Schnell';
   } else {
-    speedButton.innerHTML = SVG_SEARCH + '<span>Gründlich</span>';
+    speedButton.innerHTML = icons.SVG_SEARCH + '<span>Gründlich</span>';
     speedButton.title = 'Gründlich';
   }
 }
