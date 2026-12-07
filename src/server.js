@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { WebSocketServer } from 'ws';
 import { requireToken, wsAuthOk } from './http/auth.js';
-import { createApiRouter } from './http/apiRoutes.js';
+import { apiRateLimit, createApiRouter } from './http/apiRoutes.js';
 import { createWorkspaceRouter } from './http/workspaceRoutes.js';
 import { trackVaultChanges } from './vault/changeTracker.js';
 import { ChatService } from './chat/chatService.js';
@@ -123,11 +123,11 @@ export async function createServer(options = {}) {
 
   app.use(createApiRouter(vaultRegistry, dataDir));
   app.use(createWorkspaceRouter(chatStore, chatService));
-  app.get('/sse', catchRouteErrors('/sse', function (req, res) {
+  app.get('/sse', apiRateLimit, catchRouteErrors('/sse', function (req, res) {
     return handleSseGet(req, res, vaultRegistry);
   }));
-  app.post('/messages', catchRouteErrors('/messages', handleSsePost));
-  app.post('/mcp', catchRouteErrors('/mcp', function (req, res) {
+  app.post('/messages', apiRateLimit, catchRouteErrors('/messages', handleSsePost));
+  app.post('/mcp', apiRateLimit, catchRouteErrors('/mcp', function (req, res) {
     return handleStreamablePost(req, res, vaultRegistry);
   }));
   app.get('/mcp', function (req, res) {

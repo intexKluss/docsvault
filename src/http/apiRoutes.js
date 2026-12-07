@@ -43,7 +43,7 @@ export function createApiRouter(vaultRegistry, dataDir) {
   return router;
 }
 
-function apiRateLimit(req, res, next) {
+export function apiRateLimit(req, res, next) {
   var ip = req.ip || req.socket.remoteAddress || 'unknown';
   var now = Date.now();
   var entry = apiRateCounts.get(ip);
