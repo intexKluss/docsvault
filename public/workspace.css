@@ -185,7 +185,11 @@ body.files-animate .file-sidebar {
 
 .file-entry-delete {
   display: flex;
-  padding: 6px 8px;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
   color: var(--text-faint);
   opacity: 0;
   transition: opacity var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
@@ -254,7 +258,7 @@ body.files-animate .file-sidebar {
 }
 
 #file-viewer-name {
-  flex: 1 1 calc(100% - 48px);
+  flex: 1;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -269,8 +273,8 @@ body.files-animate .file-sidebar {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  order: 2;
-  margin-right: auto;
+  order: 3;
+  flex-basis: 100%;
   font-size: 12px;
   color: var(--text-muted);
 }
@@ -304,11 +308,14 @@ body.files-animate .file-sidebar {
 }
 
 .file-viewer-header > button {
-  order: 3;
-  padding: 5px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  order: 1;
+  width: 32px;
+  height: 32px;
   border: 1px solid var(--border);
   border-radius: 8px;
-  font-size: 13px;
   color: var(--text-muted);
   transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
 }
@@ -323,26 +330,24 @@ body.files-animate .file-sidebar {
   cursor: default;
 }
 
+.file-viewer-header > button svg {
+  width: 16px;
+  height: 16px;
+}
+
 .file-viewer-header > #file-viewer-save {
   background: var(--accent);
   border-color: var(--accent);
-  color: #fff;
+  color: var(--bg);
 }
 
 .file-viewer-header > #file-viewer-save:hover {
-  background: var(--accent-hover);
+  background: color-mix(in srgb, var(--accent) 85%, var(--text-heading));
 }
 
 .file-viewer-header > #file-viewer-close {
-  display: flex;
-  order: 1;
-  padding: 6px;
+  order: 2;
   border: none;
-}
-
-#file-viewer-close svg {
-  width: 16px;
-  height: 16px;
 }
 
 .file-viewer-body {
@@ -416,8 +421,8 @@ body.files-animate .file-sidebar {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
+  width: 32px;
+  height: 32px;
   margin-right: auto;
   border-radius: 50%;
   color: var(--text-muted);
@@ -534,8 +539,8 @@ body.files-animate .file-sidebar {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  width: 22px;
-  height: 22px;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
   color: var(--text-faint);
   transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);

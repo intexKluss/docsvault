@@ -5,7 +5,8 @@ import { initTurnView, renderChat, addUserMessage, confirmUserMessage, removeUse
 import { showChatFiles, applyFileChange } from './filePanel.js';
 import { initUpload, takeAttachments, restoreAttachments, isUploading, clearAttachments } from './upload.js';
 import { makeResizable } from './panelResize.js';
-import { SVG_SPINNER, SVG_CHECK, SVG_ALERT } from './icons.js';
+import { SVG_ALERT, SVG_CHECK, SVG_LIGHTNING, SVG_MOON, SVG_SEARCH, SVG_SEND, SVG_SPINNER, SVG_STOP, SVG_SUN } from './icons.js';
+import * as icons from './icons.js';
 
 var PLACEHOLDERS = [
   'Wo stehst du auf dem Schlauch?',
@@ -64,12 +65,6 @@ var VAULT_STORAGE_KEY = 'docsvaultVault';
 var PREFERRED_VAULT = 'otris';
 var KEY_NOTICE_STORAGE_KEY = 'docsvaultKeyNotice';
 
-var SVG_LIGHTNING = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>';
-var SVG_SEARCH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>';
-var SVG_SEND = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>';
-var SVG_STOP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="1"/></svg>';
-var SVG_SUN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>';
-var SVG_MOON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
 var STATUS_ICONS = {
   loading: SVG_SPINNER,
   ready: SVG_CHECK,
@@ -131,6 +126,10 @@ try {
 } catch {
 }
 
+var iconButtons = document.querySelectorAll('[data-icon]');
+for (var iconIndex = 0; iconIndex < iconButtons.length; iconIndex++) {
+  iconButtons[iconIndex].insertAdjacentHTML('afterbegin', icons[iconButtons[iconIndex].dataset.icon]);
+}
 initTurnView(messagesEl);
 makeResizable(document.getElementById('sidebar-resize'), { cssVar: '--sidebar-width', storageKey: 'docsvaultSidebarWidth', min: 200, max: 480, growsTo: 'right' });
 makeResizable(document.getElementById('files-resize'), { cssVar: '--files-width', storageKey: 'docsvaultFilesWidth', min: 200, max: 520, growsTo: 'left' });
@@ -287,6 +286,7 @@ function updateSendButtons() {
     chatSendButtonEl.innerHTML = SVG_STOP;
     chatSendButtonEl.classList.add('stop-btn');
     chatSendButtonEl.title = 'Antwort stoppen';
+    chatSendButtonEl.setAttribute('aria-label', 'Antwort stoppen');
     chatSendButtonEl.disabled = cancelRequested || !connected;
     return;
   }
@@ -294,6 +294,7 @@ function updateSendButtons() {
   chatSendButtonEl.innerHTML = SVG_SEND;
   chatSendButtonEl.classList.remove('stop-btn');
   chatSendButtonEl.title = 'Senden';
+  chatSendButtonEl.setAttribute('aria-label', 'Senden');
   chatSendButtonEl.disabled = !sendable || !chatInputEl.value.trim();
 }
 
@@ -304,16 +305,18 @@ function canSend() {
 
 function updateThemeButtons() {
   var icon = SVG_SUN;
-  var title = 'Light Mode';
+  var title = 'Helles Design';
   if (document.documentElement.getAttribute('data-theme') === 'light') {
     icon = SVG_MOON;
-    title = 'Dark Mode';
+    title = 'Dunkles Design';
   }
 
   chatThemeButtonEl.innerHTML = icon;
   chatThemeButtonEl.title = title;
+  chatThemeButtonEl.setAttribute('aria-label', title);
   landingThemeButtonEl.innerHTML = icon;
   landingThemeButtonEl.title = title;
+  landingThemeButtonEl.setAttribute('aria-label', title);
 }
 
 function setStatus(state, text) {

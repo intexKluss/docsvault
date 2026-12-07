@@ -1,6 +1,6 @@
 import { apiFetch } from './api.js';
 import { formatSize, readErrorMessage } from './fileApi.js';
-import { SVG_FILE, SVG_SPINNER, SVG_ALERT } from './icons.js';
+import { SVG_ALERT, SVG_CLOSE, SVG_FILE, SVG_SPINNER } from './icons.js';
 
 var MAX_FILE_BYTES = 10 * 1024 * 1024;
 var MAX_ATTACHMENTS = 10;
@@ -10,7 +10,6 @@ var TOO_MANY_MESSAGE = 'Höchstens 10 Anhänge pro Nachricht';
 var NO_CHAT_MESSAGE = 'Der Chat für den Upload konnte nicht angelegt werden.';
 var UPLOAD_FAILED_MESSAGE = 'Upload fehlgeschlagen. Prüf die Verbindung.';
 
-var SVG_CLOSE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
 var CHIP_ICONS = { uploading: SVG_SPINNER, done: SVG_FILE, error: SVG_ALERT };
 
 var attachments = [];

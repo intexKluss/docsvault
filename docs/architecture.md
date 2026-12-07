@@ -54,7 +54,7 @@ public/
   chat/upload.js            Upload, Drag and Drop, Einfügen, Anhang Chips
   chat/fileApi.js           Datei URL, Fehlermeldungen und Größen für den Arbeitsordner
   chat/markdownRenderer.js  Markdown zu HTML (marked und DOMPurify)
-  chat/icons.js             SVG Icons, die mehrere Module brauchen
+  chat/icons.js             alle SVG Icons, einheitlich mit Strichstärke 2
   chat/panelResize.js       Ziehgriffe für die Breite von Seitenleisten und Viewer
   changes.html              Änderungsansicht, Code in changes/
   help/                     Hilfe zum Verbinden der Coding Agents, Kapitel in help/chapters/
@@ -421,6 +421,7 @@ Mit `DATA_DIR` vergleicht `src/vault/changeTracker.js` bei jedem Start die Markd
 
 - `app.js`: Hauptablauf mit Theme, API Token, Browser Schlüssel, Schlüsselhinweis, WebSocket, Chatliste, Senden, Steer, Abbruch, Status und Bug Report.
 - `chatList.js`: `renderChatList(listEl, chats, activeChatId, { onOpen, onRename, onDelete })` gruppiert nach Heute, Letzte 7 Tage und Älter, zeigt laufende Chats mit Spinner, benennt per `prompt()` um und löscht nach `confirm()`.
+- `icons.js`: alle Icons als `SVG_…` Konstanten. Buttons in `index.html` tragen nur `data-icon="SVG_…"`, `app.js` setzt beim Start das passende SVG ein. Wo ein Icon eindeutig ist, sind Buttons reine Iconbuttons (Neuer Chat, Bug melden, Bearbeiten, Speichern, Verwerfen, Herunterladen, Löschen, Umbenennen, Seitenleisten). Jeder hat `aria-label` und `title` auf Deutsch und mindestens 32 px Klickfläche, `:focus-visible` zeigt einen Rahmen in der Akzentfarbe. Installieren behält seinen Text, weil sein Icon wie Herunterladen aussieht.
 - `turnView.js`: rendert Verlauf und Live Events in `#messages`, kümmert sich ums Scrollen und um die Kopierbuttons.
 
 ### Ablauf im Browser

@@ -104,6 +104,12 @@ button {
   color: inherit;
 }
 
+button:focus-visible,
+summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 body.landing,
 body.chat {
   display: flex;
@@ -181,8 +187,7 @@ body.sidebar-animate .sidebar {
 }
 
 .sidebar-icon-btn svg,
-.sidebar-open-btn svg,
-.sidebar-new-chat svg {
+.sidebar-open-btn svg {
   width: 18px;
   height: 18px;
 }
@@ -202,21 +207,8 @@ body.sidebar-hidden .sidebar-open-btn {
   transform: translateY(-50%);
 }
 
-.sidebar-new-chat {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  font-size: 13px;
-  color: var(--text);
-  transition: background var(--dur-fast) var(--ease-out);
-}
-
-.sidebar-new-chat:hover {
-  background: var(--bg-hover);
+#sidebar-new-chat {
+  margin-left: auto;
 }
 
 body.chat:not(.sidebar-hidden) #btn-new-chat {
@@ -292,8 +284,8 @@ body.chat:not(.sidebar-hidden) #btn-new-chat {
 
 .chat-item-action {
   display: none;
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
@@ -828,7 +820,10 @@ body.landing #chat {
 .header-btn {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
+  min-width: 32px;
+  min-height: 32px;
   padding: 6px 14px;
   border-radius: 8px;
   font-size: 13px;
