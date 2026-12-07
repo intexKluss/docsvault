@@ -95,10 +95,6 @@ export class ChatService {
     }
 
     var history = this.#chatStore.readHistory(keyHash, chatId);
-    if (!history) {
-      throw chatError(404, CHAT_MISSING_MESSAGE);
-    }
-
     var turn = this.#turns.get(chatId);
     var turnOpen = false;
     var lastTurnId = null;
