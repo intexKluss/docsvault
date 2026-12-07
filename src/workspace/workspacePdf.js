@@ -39,7 +39,7 @@ export function readWorkspacePdf(data, startLine, endLine, maxChars) {
     reader.once('exit', function (code, signal) {
       reject(new Error(`pdf reader stopped with ${signal || code}`));
     });
-    reader.once('error', reject);
+    reader.on('error', reject);
     reader.send({ data, startLine, endLine, maxChars });
   });
 }
