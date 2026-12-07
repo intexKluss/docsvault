@@ -756,10 +756,7 @@ function thoughtTitle(text) {
 
 function finishToolCard(card, entry) {
   card.dataset.status = entry.status;
-  var statusIcon = SVG_ALERT;
-  if (Object.hasOwn(TOOL_STATUS_ICONS, entry.status)) {
-    statusIcon = TOOL_STATUS_ICONS[entry.status];
-  }
+  var statusIcon = TOOL_STATUS_ICONS[entry.status];
   if (entry.tool === 'docsvault_skill' && entry.status === 'completed') {
     statusIcon = SVG_BOOK;
   }
