@@ -670,7 +670,11 @@ function thoughtTitle(text) {
 
 function finishToolCard(card, entry) {
   card.dataset.status = entry.status;
-  card.querySelector('.tool-card-icon').innerHTML = TOOL_STATUS_ICONS[entry.status];
+  var statusIcon = SVG_ALERT;
+  if (Object.hasOwn(TOOL_STATUS_ICONS, entry.status)) {
+    statusIcon = TOOL_STATUS_ICONS[entry.status];
+  }
+  card.querySelector('.tool-card-icon').innerHTML = statusIcon;
   card.querySelector('.tool-card-progress').textContent = '';
 
   var label = toolLabel(entry);

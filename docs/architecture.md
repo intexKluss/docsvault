@@ -437,7 +437,7 @@ Mit `DATA_DIR` vergleicht `src/vault/changeTracker.js` bei jedem Start die Markd
 ### Turn Ansicht
 
 - Ein KI Block `.msg-ai[data-turn-id]` sammelt die Items eines Turns. Jeder Nutzerbeitrag, auch ein gesteerter, schließt den Block, das nächste Item öffnet einen neuen mit derselben `turnId`.
-- Reasoning, Toolaufrufe und `agentText` mit `phase: 'commentary'` landen oben im aufklappbaren Arbeitsblock. Ein Denkblock ist offen, solange er streamt, und trägt die erste fette Zeile als Titel. Eine Toolkarte zeigt Label, Dauer, Parameter als JSON und Ergebnis, bei `docsvault_check` färbt die erste Ergebniszeile grün oder rot.
+- Reasoning, Toolaufrufe und `agentText` mit `phase: 'commentary'` landen oben im aufklappbaren Arbeitsblock. Ein Denkblock ist offen, solange er streamt, und trägt die erste fette Zeile als Titel. Eine Toolkarte zeigt Statusicon (unbekannte Status bekommen das Warnsymbol), Label, Dauer, Parameter als JSON und Ergebnis, bei `docsvault_check` färbt die erste Ergebniszeile grün oder rot.
 - Alle anderen Texte landen in `.msg-content`. Beginnt die Antwort, klappt der Arbeitsblock zu. Erkennt erst `item_completed` einen Text als `commentary`, wandert er in den Arbeitsblock.
 - Deltas werden sofort angehängt und einmal pro `requestAnimationFrame` als Markdown gerendert. Bei `item_completed` kommt das endgültige Rendern mit highlight.js und Kopierbuttons.
 - `file_changed` geht immer an `applyFileChange`, mit `source: 'agent'` zusätzlich als Diffkarte in den Block, bis 40 Zeilen aufgeklappt.
