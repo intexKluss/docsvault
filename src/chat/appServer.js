@@ -15,7 +15,7 @@ export class AppServer {
   #nextId = 0;
   #pending = new Map();
   #notificationListener = function () {};
-  #serverRequestListener = null;
+  #serverRequestListener = function () {};
   #exitListener = function () {};
 
   constructor({ command, args, env, spawnProcess }) {
@@ -139,11 +139,7 @@ export class AppServer {
   }
 
   #answerServerRequest(message) {
-    var result = null;
-    if (this.#serverRequestListener) {
-      result = this.#serverRequestListener(message.method, message.params);
-    }
-
+    var result = this.#serverRequestListener(message.method, message.params);
     if (!result) {
       this.#write({ id: message.id, error: NOT_SUPPORTED });
       return;
