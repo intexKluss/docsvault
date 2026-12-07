@@ -86,25 +86,46 @@ describe('MCP Handler', function () {
     assert.ok(Math.round(chars / 4) < 300, `tool descriptions zu groß: ~${Math.round(chars / 4)} tokens`);
   });
 
-  it('read accepts optional heading and locator params and bounds max_length', function () {
+  it('read accepts optional heading and locator params and any max_length', function () {
     var schema = registryTools.otris_read.inputSchema;
     assert.ok(schema, 'read tool should have an input schema');
     assert.ok(schema.shape.locator, 'read tool should declare locator');
     assert.ok(schema.safeParse({ path: 'a/b' }).success);
     assert.ok(schema.safeParse({ path: 'a/b', heading: 'Intro' }).success);
     assert.ok(schema.safeParse({ path: 'a/b', locator: 'L12' }).success);
-    assert.ok(schema.safeParse({ path: 'a/b', max_length: 25000 }).success);
-    assert.ok(!schema.safeParse({ path: 'a/b', max_length: 25001 }).success);
-    assert.ok(!schema.safeParse({ path: 'a/b', max_length: 0 }).success);
+    assert.ok(schema.safeParse({ path: 'a/b', max_length: 26000 }).success);
+    assert.ok(schema.safeParse({ path: 'a/b', max_length: 0 }).success);
+    assert.match(schema.shape.max_length.description, /at most 25000/);
   });
 
-  it('search bounds max_results', function () {
+  it('search accepts any max_results and names the limit', function () {
     var schema = registryTools.otris_search.inputSchema;
     assert.ok(schema, 'search tool should have an input schema');
     assert.ok(schema.safeParse({ query: 'x' }).success);
-    assert.ok(schema.safeParse({ query: 'x', max_results: 100 }).success);
-    assert.ok(!schema.safeParse({ query: 'x', max_results: 101 }).success);
-    assert.ok(!schema.safeParse({ query: 'x', max_results: 0 }).success);
+    assert.ok(schema.safeParse({ query: 'x', max_results: 150 }).success);
+    assert.ok(schema.safeParse({ query: 'x', max_results: 0 }).success);
+    assert.match(schema.shape.max_results.description, /at most 100/);
+  });
+
+  it('clamps too large limits over the MCP protocol instead of failing the call', async function () {
+    var vaultPath = `${MCP_VAULT_ROOT}/otris`;
+    var server = createMcpServer([{ name: 'otris', description: 'otris Docs', toolPrefix: 'otris', path: vaultPath }]);
+    var client = new Client({ name: 'clamp-test', version: '1.0.0' });
+    var transports = InMemoryTransport.createLinkedPair();
+    await server.connect(transports[1]);
+    await client.connect(transports[0]);
+
+    var read = await client.callTool({ name: 'otris_read', arguments: { path: 'general/Other', max_length: 26000 } });
+    var search = await client.callTool({ name: 'otris_search', arguments: { query: 'general documentation', max_results: 500 } });
+    var list = await client.callTool({ name: 'otris_list', arguments: { section: 'general', max_results: 9000 } });
+    await client.close();
+
+    assert.ok(!read.isError, read.content[0].text);
+    assert.match(read.content[0].text, /MCP general documentation/);
+    assert.ok(!search.isError, search.content[0].text);
+    assert.equal(search.content[0].text, 'general/Other\n  L1 Other: MCP general documentation.');
+    assert.ok(!list.isError, list.content[0].text);
+    assert.equal(list.content[0].text, 'general/Other');
   });
 
   it('marks an unknown overview section as a tool error', async function () {
@@ -136,10 +157,11 @@ describe('MCP Handler', function () {
     assert.match(text, /\nL\d+ Zwei\n/);
   });
 
-  it('list accepts max_results', function () {
+  it('list accepts any max_results and names the limit', function () {
     var schema = registryTools.otris_list.inputSchema;
     assert.ok(schema.safeParse({ section: 'a', max_results: 10 }).success);
-    assert.ok(!schema.safeParse({ section: 'a', max_results: 501 }).success);
+    assert.ok(schema.safeParse({ section: 'a', max_results: 501 }).success);
+    assert.match(schema.shape.max_results.description, /at most 500/);
   });
 
   describe('instructions', function () {

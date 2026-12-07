@@ -148,7 +148,7 @@ function registerVaultTools(server, vault) {
     {
       query: z.string().max(300).describe('Search terms.'),
       section: z.string().optional().describe('Limit to one section.'),
-      max_results: z.number().int().min(1).max(MAX_RESULTS).optional().describe(`Default ${DEFAULT_MAX_RESULTS}.`),
+      max_results: z.number().optional().describe(`Default ${DEFAULT_MAX_RESULTS}, at most ${MAX_RESULTS}.`),
     },
     READONLY_TOOL,
     async function (params) {
@@ -177,7 +177,7 @@ function registerVaultTools(server, vault) {
       path: z.string().describe('Path from search or list.'),
       locator: z.string().optional().describe('Locator from search or the section list.'),
       heading: z.string().optional().describe('Section heading, alternative to locator.'),
-      max_length: z.number().int().min(1).max(MAX_READ_LENGTH).optional().describe(`Characters, default ${DEFAULT_READ_LENGTH}.`),
+      max_length: z.number().optional().describe(`Characters, default ${DEFAULT_READ_LENGTH}, at most ${MAX_READ_LENGTH}.`),
     },
     READONLY_TOOL,
     async function (params) {
@@ -203,7 +203,7 @@ function registerVaultTools(server, vault) {
     {
       section: z.string().describe('Section name.'),
       subfolder: z.string().optional().describe('Subfolder within the section.'),
-      max_results: z.number().int().min(1).max(MAX_LIST_LIMIT).optional().describe(`Default ${DEFAULT_LIST_LIMIT}.`),
+      max_results: z.number().optional().describe(`Default ${DEFAULT_LIST_LIMIT}, at most ${MAX_LIST_LIMIT}.`),
     },
     READONLY_TOOL,
     async function (params) {
