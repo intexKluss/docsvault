@@ -141,19 +141,13 @@ export async function createServer(options = {}) {
   app.post('/mcp', mcpRateLimit, catchRouteErrors('/mcp', function (req, res) {
     return handleStreamablePost(req, res, vaultRegistry);
   }));
-  app.get('/mcp', function (req, res) {
-    res.writeHead(405).end();
-  });
-  app.delete('/mcp', function (req, res) {
-    res.writeHead(405).end();
-  });
   app.post('/mcp/chat/:mcpToken', catchRouteErrors('/mcp/chat', function (req, res) {
     return handleChatMcpPost(req, res, vaultRegistry, chatStore, chatService);
   }));
-  app.get('/mcp/chat/:mcpToken', function (req, res) {
+  app.get(['/mcp', '/mcp/chat/:mcpToken'], function (req, res) {
     res.writeHead(405).end();
   });
-  app.delete('/mcp/chat/:mcpToken', function (req, res) {
+  app.delete(['/mcp', '/mcp/chat/:mcpToken'], function (req, res) {
     res.writeHead(405).end();
   });
   app.use(express.static(join(PROJECT_ROOT, 'public')));
