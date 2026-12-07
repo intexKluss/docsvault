@@ -222,12 +222,12 @@ function handleChatListClick(event) {
 
   var item = button.closest('.chat-item');
   var chatId = item.dataset.chatId;
-  var title = item.querySelector('.chat-item-title').textContent;
   if (button.dataset.action === 'open') {
     openChat(chatId);
     return;
   }
 
+  var title = item.querySelector('.chat-item-title').textContent;
   if (button.dataset.action === 'rename') {
     var enteredTitle = prompt('Neuer Name für den Chat:', title);
     if (enteredTitle === null) {
