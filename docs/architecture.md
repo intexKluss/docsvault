@@ -33,6 +33,7 @@ src/
     list.js                 <prefix>_list
     workspaceTools.js       workspace_list, workspace_read, workspace_write, workspace_delete
     checkTool.js            docsvault_check, reicht die Prüfung an den Worker weiter
+    skillTool.js            docsvault_skill, liest beim Start die Skills aus codexSkills/
     checkWorker.js          Worker Thread für die Prüfung
     scriptCheck.js          TypeScript Prüfung gegen die Typings aus TYPINGS_DIR
     toolShared.js           READONLY_TOOL und textContent für alle Tools
@@ -69,6 +70,7 @@ scripts/
   updateDependencies.js     Dependency Update mit Prüfung (npm run deps:update)
 test/                       Tests für node --test, gegliedert wie src/
 docs/                       Anleitungen für Betrieb, MCP Clients und Vaults
+codexSkills/                Skills für den Chat, je Ordner eine SKILL.md mit name und description
 dockerEntrypoint.sh         räumt die Codex config.toml auf und startet den Server
 ```
 
@@ -84,7 +86,7 @@ Browser ──WS v2──> chatSocket ──> ChatService ──> CodexBridge �
 
 - **CodexBridge** startet beim Serverstart genau einen `codex app-server` und startet ihn nach einem Absturz neu.
 - **ChatService** bildet jeden Chat auf einen Codex Thread ab, startet Turns, reicht Nachrichten während einer laufenden Antwort per `turn/steer` weiter und bricht per `turn/interrupt` ab. Den Verlauf schreibt er über `ChatStore` nach `DATA_DIR`, die Events verteilt er an alle WebSockets desselben Browser Schlüssels.
-- **MCP pro Thread**: Codex erreicht docsvault über `http://127.0.0.1:<PORT>/mcp/chat/<mcpToken>`. Der Token bestimmt Chat, Vault und Arbeitsordner. Dort gibt es die Vault Tools des Chat Vaults, `workspace_*` und `docsvault_check`.
+- **MCP pro Thread**: Codex erreicht docsvault über `http://127.0.0.1:<PORT>/mcp/chat/<mcpToken>`. Der Token bestimmt Chat, Vault und Arbeitsordner. Dort gibt es die Vault Tools des Chat Vaults, `workspace_*`, `docsvault_skill` und `docsvault_check`.
 - **Transport**: Dateien laufen über REST, alles andere über den WebSocket.
 
 Externe MCP Clients gehen direkt auf `/mcp` oder auf `/sse` und `/messages` und sehen nur die Vault Tools und `docsvault_check`.
@@ -334,7 +336,7 @@ Content Types bei `GET .../files/*path`:
 3. Die Registry auf den Vault des Chats einschränken.
 4. Zustandslos wie `/mcp`. `GET` und `DELETE` liefern 405.
 
-`createMcpServer(vaultRegistry, chat)` registriert die Vault Tools pro Vault und immer `docsvault_check`. `chat` fehlt bei `/mcp` und `/sse`, sonst ist es `{ id, workspaceDir, notifyFileChange(change) }`, und dann kommen die `workspace_*` Tools dazu.
+`createMcpServer(vaultRegistry, chat)` registriert die Vault Tools pro Vault und immer `docsvault_check`. `chat` fehlt bei `/mcp` und `/sse`, sonst ist es `{ id, workspaceDir, notifyFileChange(change) }`, und dann kommen die `workspace_*` Tools und `docsvault_skill` dazu.
 
 Die Bridge gibt jedem Thread genau einen MCP Server mit: `docsvault_chat` mit der URL `http://127.0.0.1:<PORT>/mcp/chat/<mcpToken>` und `required: true`, bei gesetztem `API_TOKEN` zusätzlich `bearer_token_env_var: 'API_TOKEN'`. Der Token steckt im Pfad, nicht in einem Header. `127.0.0.1` und `localhost` stehen immer in `NO_PROXY`, damit ein gesetzter `HTTP_PROXY` den Aufruf samt Token nicht umleitet.
 
@@ -350,9 +352,10 @@ Warum über HTTP im selben Prozess:
 | `workspace_read` | `path` bis 300 Zeichen, `offset` als Zeile ab 1, `limit` 1 bis 5000 Zeilen | Text roh, höchstens 60000 Zeichen, sonst bis zur letzten ganzen Zeile und `[Gekürzt bei Zeile N von M, mit offset weiterlesen]`. Ist schon die erste Zeile länger, kommen ihre ersten 60000 Zeichen und `[Zeile N ist länger als 60.000 Zeichen und wurde gekürzt, mit offset N+1 weiterlesen]`, der Rest dieser Zeile ist nicht lesbar. Hinter dem Ende: "Die Datei hat nur M Zeilen." beziehungsweise "nur eine Zeile." PDFs als Seitentexte mit `--- Seite n ---`, höchstens 500 Seiten. Hört das Lesen eines PDFs vorher auf, fehlt `von M`. Bilder: "Bilder sehe ich nur, wenn der Nutzer sie an eine Nachricht anhängt." Binär: "Binärdatei, nicht lesbar." |
 | `workspace_write` | `path`, `content` bis 1000000 Zeichen | "Gespeichert: a.js (neu, 1234 Bytes)" oder "Gespeichert: a.js (+3 −1 Zeilen)", meldet die Änderung per `notifyFileChange` |
 | `workspace_delete` | `path` | "Gelöscht: a.js", meldet die Änderung per `notifyFileChange` |
+| `docsvault_skill` | `name` bis 100 Zeichen, die Beschreibung nennt die gültigen Namen | Text der `SKILL.md` ohne Frontmatter. Sonst `Unbekannter Skill "x". Gültig sind: docsSearch, otrisGadgets.` Die Skills liest `skillTool.js` einmal beim Start aus `codexSkills/*/SKILL.md`, ein neuer Skill braucht einen Neustart. |
 | `docsvault_check` | extern `code` bis 200000 Zeichen, im Chat genau eins von `code` und `path` | `2 Fehler in rechnung.js` plus höchstens 50 Zeilen wie `Zeile 12, Spalte 9: <TS Meldung> (TS2551)`, danach `… und N weitere`. Sonst "Keine Fehler in rechnung.js." Ohne Typings: "Keine DOCUMENTS Typings eingebunden (TYPINGS_DIR fehlt)." |
 
-Die Beschreibungen sind englisch und kurz, die Ausgaben deutscher Klartext. `workspace_list`, `workspace_read` und `docsvault_check` tragen `readOnlyHint: true` und `openWorldHint: false`. `workspace_write` und `workspace_delete` tragen ehrlich `readOnlyHint: false`, `destructiveHint: true` und `openWorldHint: false`, Codex verlangt dafür eine Freigabe. Die Threads laufen deshalb mit `approvalPolicy: 'on-request'` und `approvalsReviewer: 'user'`, auch bei `thread/resume`. Die Freigabe kommt als Server Request `mcpServer/elicitation/request`. Die Bridge antwortet `{ action: 'accept', content: null, _meta: null }` nur bei `serverName === 'docsvault_chat'` und `_meta.codex_approval_kind === 'mcp_tool_call'`, alles andere lehnt sie ab.
+Die Beschreibungen sind englisch und kurz, die Ausgaben deutscher Klartext. `workspace_list`, `workspace_read`, `docsvault_skill` und `docsvault_check` tragen `readOnlyHint: true` und `openWorldHint: false`. `workspace_write` und `workspace_delete` tragen ehrlich `readOnlyHint: false`, `destructiveHint: true` und `openWorldHint: false`, Codex verlangt dafür eine Freigabe. Die Threads laufen deshalb mit `approvalPolicy: 'on-request'` und `approvalsReviewer: 'user'`, auch bei `thread/resume`. Die Freigabe kommt als Server Request `mcpServer/elicitation/request`. Die Bridge antwortet `{ action: 'accept', content: null, _meta: null }` nur bei `serverName === 'docsvault_chat'` und `_meta.codex_approval_kind === 'mcp_tool_call'`, alles andere lehnt sie ab.
 
 ## Arbeitsordner und docsvault_check
 

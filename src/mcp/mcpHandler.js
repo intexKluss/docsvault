@@ -9,6 +9,7 @@ import { handleList, DEFAULT_LIST_LIMIT, MAX_LIST_LIMIT } from './list.js';
 import { handleOverview } from './overview.js';
 import { handleRead } from './read.js';
 import { handleSearch } from './search.js';
+import { registerSkillTool } from './skillTool.js';
 import { READONLY_TOOL, textContent } from './toolShared.js';
 import { registerWorkspaceTools } from './workspaceTools.js';
 import { DEFAULT_READ_LENGTH, DEFAULT_MAX_RESULTS, MAX_READ_LENGTH, MAX_RESULTS } from '../vault/vault.js';
@@ -37,6 +38,7 @@ export function createMcpServer(vaultRegistry, chat) {
   registerCheckTool(server, chat);
   if (chat) {
     registerWorkspaceTools(server, chat);
+    registerSkillTool(server);
   }
   return server;
 }

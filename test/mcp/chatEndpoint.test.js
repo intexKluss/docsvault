@@ -70,7 +70,7 @@ describe('MCP chat endpoint', function () {
     assert.equal(behindLocalProxy, 403);
   });
 
-  it('offers the chat vault, the workspace tools and docsvault_check', async function () {
+  it('offers the chat vault, the workspace tools, docsvault_skill and docsvault_check', async function () {
     var client = await connectClient(`${baseUrl}/mcp/chat/${chat.mcpToken}`);
     var tools = (await client.listTools()).tools;
     await client.close();
@@ -81,6 +81,7 @@ describe('MCP chat endpoint', function () {
     }
     assert.deepEqual(names.sort(), [
       'docsvault_check',
+      'docsvault_skill',
       'otris_list',
       'otris_overview',
       'otris_read',

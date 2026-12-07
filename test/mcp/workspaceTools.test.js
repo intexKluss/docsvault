@@ -49,7 +49,7 @@ describe('workspace tools', function () {
       annotations[tools[toolIndex].name] = tools[toolIndex].annotations;
     }
 
-    assert.deepEqual(Object.keys(annotations).sort(), ['docsvault_check', 'workspace_delete', 'workspace_list', 'workspace_read', 'workspace_write']);
+    assert.deepEqual(Object.keys(annotations).sort(), ['docsvault_check', 'docsvault_skill', 'workspace_delete', 'workspace_list', 'workspace_read', 'workspace_write']);
     assert.deepEqual(annotations.workspace_list, { readOnlyHint: true, openWorldHint: false });
     assert.deepEqual(annotations.workspace_read, { readOnlyHint: true, openWorldHint: false });
     assert.deepEqual(annotations.workspace_write, { readOnlyHint: false, destructiveHint: true, openWorldHint: false });
