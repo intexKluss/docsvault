@@ -875,10 +875,11 @@ function chatIdFromHash() {
 
 function sendJson(payload) {
   if (!ws || ws.readyState !== WebSocket.OPEN) {
-    return;
+    return false;
   }
 
   ws.send(JSON.stringify(payload));
+  return true;
 }
 
 function renderVaultSelector() {
@@ -1084,11 +1085,10 @@ function closeReportOverlay() {
 
 function submitReport() {
   var description = reportTextEl.value.trim();
-  if (!description || !ws || ws.readyState !== WebSocket.OPEN) {
+  if (!description) {
     return;
   }
 
-  clearReportError();
   var chatContext = [];
   var messageWraps = messagesEl.querySelectorAll('.msg-wrap');
   for (var wrapIndex = 0; wrapIndex < messageWraps.length; wrapIndex++) {
@@ -1101,14 +1101,19 @@ function submitReport() {
     }
   }
 
-  reportPending = true;
-  ws.send(JSON.stringify({
+  var sent = sendJson({
     type: 'report',
     description,
     chatContext: chatContext.slice(-REPORT_CONTEXT_ITEMS),
     clientLog,
     chatId: activeChatId,
-  }));
+  });
+  if (!sent) {
+    return;
+  }
+
+  clearReportError();
+  reportPending = true;
   reportSendButtonEl.disabled = true;
 }
 
