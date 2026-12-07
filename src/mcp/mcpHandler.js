@@ -96,13 +96,6 @@ export async function handleChatMcpPost(req, res, vaultRegistry, chatStore, chat
     return;
   }
 
-  var chatRegistry = [];
-  for (var vaultIndex = 0; vaultIndex < vaultRegistry.length; vaultIndex++) {
-    if (vaultRegistry[vaultIndex].toolPrefix === chatEntry.meta.vault) {
-      chatRegistry.push(vaultRegistry[vaultIndex]);
-    }
-  }
-
   var chat = {
     id: chatEntry.meta.id,
     workspaceDir: chatStore.workspaceDir(chatEntry.keyHash, chatEntry.meta.id),
@@ -111,7 +104,7 @@ export async function handleChatMcpPost(req, res, vaultRegistry, chatStore, chat
     },
   };
   var transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
-  var server = createMcpServer(chatRegistry, chat);
+  var server = createMcpServer(vaultRegistry, chat);
   await server.connect(transport);
   await transport.handleRequest(req, res);
 }

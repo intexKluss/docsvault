@@ -20,7 +20,6 @@ var TURN_STARTING_MESSAGE = 'Einen Moment, die Antwort startet gerade.';
 export class ChatService {
   #bridge;
   #chatStore;
-  #vaultsByPrefix;
   #maxActiveTurns;
   #listeners = new Set();
   #turns = new Map();
@@ -31,10 +30,9 @@ export class ChatService {
   #cleanupTimer = null;
   #idleTimer = null;
 
-  constructor({ bridge, chatStore, vaultsByPrefix, maxActiveTurns }) {
+  constructor({ bridge, chatStore, maxActiveTurns }) {
     this.#bridge = bridge;
     this.#chatStore = chatStore;
-    this.#vaultsByPrefix = vaultsByPrefix;
     this.#maxActiveTurns = maxActiveTurns;
   }
 
@@ -77,12 +75,8 @@ export class ChatService {
     return chats;
   }
 
-  createChat(keyHash, vault, requestId) {
-    if (!this.#vaultsByPrefix.has(vault)) {
-      throw workspaceError(400, 'Diesen Vault gibt es nicht.');
-    }
-
-    var meta = this.#chatStore.createChat(keyHash, vault);
+  createChat(keyHash, requestId) {
+    var meta = this.#chatStore.createChat(keyHash);
     var chat = this.#summarize(meta);
     this.#emit(keyHash, { type: 'chat_created', requestId, chat });
     return chat;
@@ -220,9 +214,6 @@ export class ChatService {
     var status = this.#bridge.status;
     if (status.state === 'starting' || status.state === 'restarting') {
       throw workspaceError(503, status.message);
-    }
-    if (!this.#vaultsByPrefix.has(chat.vault)) {
-      throw workspaceError(400, 'Den Vault dieses Chats gibt es nicht mehr. Starte bitte einen neuen Chat.');
     }
 
     var turnMode = 'thorough';
@@ -420,7 +411,7 @@ export class ChatService {
   }
 
   #summarize(meta) {
-    return { id: meta.id, title: meta.title, vault: meta.vault, createdAt: meta.createdAt, lastActiveAt: meta.lastActiveAt, running: this.#turns.has(meta.id) };
+    return { id: meta.id, title: meta.title, createdAt: meta.createdAt, lastActiveAt: meta.lastActiveAt, running: this.#turns.has(meta.id) };
   }
 
   #emit(keyHash, event) {

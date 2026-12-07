@@ -65,7 +65,7 @@ describe('Server bug report', function () {
     var ws = await connect();
     try {
       var createdWait = waitForType(ws, ['chat_created']);
-      ws.send(JSON.stringify({ type: 'create_chat', requestId: 'r1', vault: 'otris' }));
+      ws.send(JSON.stringify({ type: 'create_chat', requestId: 'r1' }));
       var created = await createdWait;
       console.log(`[chat] ${created.chat.id} report test line`);
       console.log('[chat] other-chat report test line');

@@ -34,7 +34,7 @@ describe('MCP chat endpoint', function () {
     dataDir = mkdtempSync(join(tmpdir(), 'docsvault-chat-mcp-'));
     chatStore = new ChatStore(dataDir);
     keyHash = hashBrowserKey(BROWSER_KEY);
-    chat = chatStore.createChat(keyHash, 'otris');
+    chat = chatStore.createChat(keyHash);
 
     var app = express();
     app.post('/mcp/chat/:mcpToken', function (req, res) {
@@ -70,7 +70,7 @@ describe('MCP chat endpoint', function () {
     assert.equal(behindLocalProxy, 403);
   });
 
-  it('offers the chat vault, the workspace tools, docsvault_skill and docsvault_check', async function () {
+  it('offers the tools of every vault, the workspace tools, docsvault_skill and docsvault_check', async function () {
     var client = await connectClient(`${baseUrl}/mcp/chat/${chat.mcpToken}`);
     var tools = (await client.listTools()).tools;
     await client.close();
@@ -82,6 +82,10 @@ describe('MCP chat endpoint', function () {
     assert.deepEqual(names.sort(), [
       'docsvault_check',
       'docsvault_skill',
+      'intex_regeln_list',
+      'intex_regeln_overview',
+      'intex_regeln_read',
+      'intex_regeln_search',
       'otris_list',
       'otris_overview',
       'otris_read',

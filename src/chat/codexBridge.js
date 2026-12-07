@@ -40,7 +40,7 @@ var TURN_ERROR_MESSAGES = {
 };
 
 export class CodexBridge {
-  #vaultsByPrefix;
+  #systemPrompt;
   #cwd;
   #spawnProcess;
   #restartDelaysMs;
@@ -64,8 +64,8 @@ export class CodexBridge {
   #mcpFailedThreads = new Set();
   #foreignConfigLogged = false;
 
-  constructor(vaultsByPrefix, options = {}) {
-    this.#vaultsByPrefix = vaultsByPrefix;
+  constructor(vaultRegistry, options = {}) {
+    this.#systemPrompt = buildSystemPrompt(vaultRegistry);
     this.#cwd = options.cwd;
     this.#spawnProcess = options.spawnProcess;
     this.#restartDelaysMs = options.restartDelaysMs || RESTART_DELAYS_MS;
@@ -151,7 +151,7 @@ export class CodexBridge {
       approvalPolicy: 'on-request',
       approvalsReviewer: 'user',
       sandbox: 'read-only',
-      developerInstructions: buildSystemPrompt([this.#vaultsByPrefix.get(chat.vault)]),
+      developerInstructions: this.#systemPrompt,
       config: { mcp_servers: { [MCP_SERVER_NAME]: mcpServer } },
     };
 

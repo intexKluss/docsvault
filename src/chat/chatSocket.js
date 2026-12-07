@@ -132,7 +132,7 @@ async function handleMessage(ws, req, rawMessage, services) {
   try {
     switch (msg.type) {
       case 'create_chat':
-        chatService.createChat(ws.keyHash, msg.vault, msg.requestId);
+        chatService.createChat(ws.keyHash, msg.requestId);
         return;
       case 'open_chat':
         var opened = chatService.openChat(ws.keyHash, msg.chatId);

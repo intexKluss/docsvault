@@ -80,11 +80,9 @@ export async function createServer(options = {}) {
     console.log(`[server] loaded ${vaultRegistry.length} vault(s): ${toolPrefixes}`);
   }
 
-  var vaultsByPrefix = new Map();
   var vaultSummaries = [];
   for (var registryIndex = 0; registryIndex < vaultRegistry.length; registryIndex++) {
     var vault = vaultRegistry[registryIndex];
-    vaultsByPrefix.set(vault.toolPrefix, vault);
     vaultSummaries.push({ toolPrefix: vault.toolPrefix, name: vault.name, description: vault.description });
     try {
       var pdfs = await loadPdfTexts(vault.path, dataDir);
@@ -103,11 +101,11 @@ export async function createServer(options = {}) {
   chatStore.loadIndex();
   var codexCwd = join(chatDataDir, 'codexCwd');
   mkdirSync(codexCwd, { recursive: true });
-  var bridge = options.bridge ?? new CodexBridge(vaultsByPrefix, { cwd: codexCwd });
+  var bridge = options.bridge ?? new CodexBridge(vaultRegistry, { cwd: codexCwd });
   var rateLimiter = new RateLimiter(config);
   var floodLimiter = new RateLimiter({ rateLimitPerMin: FLOOD_LIMIT_PER_MIN });
   var mcpRateLimit = createRateLimit(readIntEnv('MCP_RATE_LIMIT_PER_MIN', 300));
-  var chatService = new ChatService({ bridge, chatStore, vaultsByPrefix, maxActiveTurns: config.maxSessions });
+  var chatService = new ChatService({ bridge, chatStore, maxActiveTurns: config.maxSessions });
 
   var app = express();
   var trustProxy = process.env.TRUST_PROXY;

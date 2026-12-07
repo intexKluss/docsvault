@@ -47,8 +47,8 @@ describe('workspace routes', function () {
       chatStore.deleteChat(keyHash, chat.id);
       chatStore.deleteChat(hashBrowserKey(OTHER_KEY), otherChat.id);
     }
-    chat = chatStore.createChat(keyHash, 'otris');
-    otherChat = chatStore.createChat(hashBrowserKey(OTHER_KEY), 'otris');
+    chat = chatStore.createChat(keyHash);
+    otherChat = chatStore.createChat(hashBrowserKey(OTHER_KEY));
     workspaceDir = chatStore.workspaceDir(keyHash, chat.id);
     notified.length = 0;
   });

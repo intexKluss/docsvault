@@ -57,7 +57,7 @@ describe('chat socket', { timeout: 10000 }, function () {
 
   async function createChat(client) {
     var requestId = randomBytes(8).toString('hex');
-    send(client, { type: 'create_chat', requestId, vault: 'otris' });
+    send(client, { type: 'create_chat', requestId });
     var created = await waitForMessage(client, 'chat_created', function (createdMessage) {
       return createdMessage.requestId === requestId;
     });
@@ -68,7 +68,7 @@ describe('chat socket', { timeout: 10000 }, function () {
     var key = newKey();
     var client = await connect(null);
 
-    send(client, { type: 'create_chat', requestId: 'zu früh', vault: 'otris' });
+    send(client, { type: 'create_chat', requestId: 'zu früh' });
     send(client, { type: 'hello', protocol: 1, key });
     var protocolError = await waitForMessage(client, 'error');
     send(client, { type: 'hello', protocol: 2, key });
@@ -185,9 +185,8 @@ describe('chat socket', { timeout: 10000 }, function () {
     send(client, { type: 'message', chatId: chat.id, clientMessageId: 'leer', text: '   ', mode: 'fast', attachments: [] });
     send(client, { type: 'message', chatId: chat.id, clientMessageId: 'lang', text: 'x'.repeat(51), mode: 'fast', attachments: [] });
     send(client, { type: 'message', chatId: chat.id, clientMessageId: 'anhang', text: 'Schau', mode: 'fast', attachments: ['fehlt.js'] });
-    send(client, { type: 'create_chat', requestId: 'r-gone', vault: 'gone' });
     send(client, { type: 'rename_chat', chatId: chat.id, title: '' });
-    await waitForMessage(client, 'error', null, 5);
+    await waitForMessage(client, 'error', null, 4);
 
     var errors = findMessages(client, 'error');
     assert.deepEqual(errors[0], { type: 'error', message: 'Nachricht darf nicht leer sein', chatId: chat.id, clientMessageId: 'leer' });
@@ -195,8 +194,7 @@ describe('chat socket', { timeout: 10000 }, function () {
     assert.equal(errors[1].clientMessageId, 'lang');
     assert.equal(errors[2].message, 'Anhang nicht gefunden: fehlt.js');
     assert.equal(errors[2].clientMessageId, 'anhang');
-    assert.equal(errors[3].requestId, 'r-gone');
-    assert.equal(errors[4].message, 'Der Titel muss 1 bis 80 Zeichen lang sein.');
+    assert.equal(errors[3].message, 'Der Titel muss 1 bis 80 Zeichen lang sein.');
     assert.equal(findMessages(client, 'user_message').length, 0);
   });
 
@@ -228,7 +226,7 @@ describe('chat socket', { timeout: 10000 }, function () {
       await waitForMessage(client, 'chat_opened', null, openIndex + 1);
     }
     send(client, { type: 'rename_chat', chatId: chat.id, title: 'Eins' });
-    send(client, { type: 'create_chat', requestId: 'zu-viel', vault: 'otris' });
+    send(client, { type: 'create_chat', requestId: 'zu-viel' });
     var limitError = await waitForMessage(client, 'error');
 
     assert.match(limitError.message, /zu schnell/);

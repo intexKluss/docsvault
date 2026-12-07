@@ -93,7 +93,7 @@ export class ChatStore {
     return this.#chats.get(chatId);
   }
 
-  createChat(keyHash, vault) {
+  createChat(keyHash) {
     if (this.listChats(keyHash).length >= MAX_CHATS_PER_KEY) {
       var limitError = new Error(`Du hast schon ${MAX_CHATS_PER_KEY} Chats. Lösche alte Chats, um neue anzulegen.`);
       limitError.status = 409;
@@ -101,7 +101,7 @@ export class ChatStore {
     }
 
     var now = new Date().toISOString();
-    var meta = { id: randomUUID(), title: DEFAULT_TITLE, vault, threadId: null, mcpToken: randomBytes(32).toString('hex'), createdAt: now, lastActiveAt: now };
+    var meta = { id: randomUUID(), title: DEFAULT_TITLE, threadId: null, mcpToken: randomBytes(32).toString('hex'), createdAt: now, lastActiveAt: now };
     var chatDir = join(this.#chatsDir, keyHash, meta.id);
     var metaPath = join(chatDir, 'meta.json');
     mkdirSync(join(chatDir, 'files'), { recursive: true });

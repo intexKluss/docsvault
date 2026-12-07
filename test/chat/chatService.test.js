@@ -10,7 +10,6 @@ import { fakeBridge } from '../helpers/fakeBridge.js';
 
 var VALID_KEY = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJ0123-_x';
 var OTHER_KEY = 'ZYXWVUTSRQPONMLKJIHGFEDCBAzyxwvutsrqponmlkj';
-var VAULTS = new Map([['otris', { toolPrefix: 'otris', name: 'otris', description: 'Test' }]]);
 var DAY_MS = 24 * 60 * 60 * 1000;
 var MINUTE_MS = 60 * 1000;
 var WAIT_TIMEOUT_MS = 2000;
@@ -44,7 +43,7 @@ describe('ChatService', function () {
 
   function startService(bridgeOptions = {}, maxActiveTurns = 5) {
     var bridge = fakeBridge(bridgeOptions);
-    var service = new ChatService({ bridge, chatStore, vaultsByPrefix: VAULTS, maxActiveTurns });
+    var service = new ChatService({ bridge, chatStore, maxActiveTurns });
     var watcher = watchEvents(service);
     service.start();
     runningServices.push(service);
@@ -58,7 +57,7 @@ describe('ChatService', function () {
   describe('sending', function () {
     it('runs a turn, stores the history in order and sets the title from the first line', async function () {
       var { bridge, service, watcher } = startService();
-      var chat = service.createChat(keyHash, 'otris', 'request-1');
+      var chat = service.createChat(keyHash, 'request-1');
       var storedThreadIdAtStart = 'not called';
       var startTurn = bridge.startTurn;
       bridge.startTurn = function (threadId, input) {
@@ -96,7 +95,7 @@ describe('ChatService', function () {
 
     it('keeps the title after the first message and a title renamed before it', async function () {
       var { service, watcher } = startService();
-      var chat = service.createChat(keyHash, 'otris', 'request-1');
+      var chat = service.createChat(keyHash, 'request-1');
       service.renameChat(keyHash, chat.id, 'Mein Titel');
 
       await service.sendMessage(keyHash, chat.id, message('m1', 'Erste Frage'));
@@ -109,7 +108,7 @@ describe('ChatService', function () {
 
     it('steers a message into the running turn', async function () {
       var { bridge, service, watcher } = startService({ holdTurns: true });
-      var chat = service.createChat(keyHash, 'otris', 'request-1');
+      var chat = service.createChat(keyHash, 'request-1');
       await service.sendMessage(keyHash, chat.id, message('m1', 'Erste Frage'));
       await waitForEvent(watcher, 'turn_started');
 
@@ -131,7 +130,7 @@ describe('ChatService', function () {
 
     it('starts a new turn when the steer fails because the turn just ended', async function () {
       var { bridge, service, watcher } = startService({ holdTurns: true, steerFails: 'ended' });
-      var chat = service.createChat(keyHash, 'otris', 'request-1');
+      var chat = service.createChat(keyHash, 'request-1');
       await service.sendMessage(keyHash, chat.id, message('m1', 'Erste Frage'));
       await waitForEvent(watcher, 'turn_started');
       var steerTurn = bridge.steerTurn;
@@ -153,7 +152,7 @@ describe('ChatService', function () {
 
     it('rejects a message with the bridge message when the steer fails in a still running turn and stores nothing', async function () {
       var { bridge, service, watcher } = startService({ holdTurns: true });
-      var chat = service.createChat(keyHash, 'otris', 'request-1');
+      var chat = service.createChat(keyHash, 'request-1');
       await service.sendMessage(keyHash, chat.id, message('m1', 'Erste Frage'));
       await waitForEvent(watcher, 'turn_started');
       bridge.steerTurn = async function () {
@@ -167,7 +166,7 @@ describe('ChatService', function () {
 
     it('asks to wait while the turn is still starting', async function () {
       var { bridge, service } = startService({ holdTurns: true });
-      var chat = service.createChat(keyHash, 'otris', 'request-1');
+      var chat = service.createChat(keyHash, 'request-1');
       var threadStart = deferred();
       bridge.ensureThread = function () {
         return threadStart.promise;
@@ -182,8 +181,8 @@ describe('ChatService', function () {
 
     it('limits the running turns to maxActiveTurns', async function () {
       var { service } = startService({ holdTurns: true }, 1);
-      var firstChat = service.createChat(keyHash, 'otris', 'request-1');
-      var secondChat = service.createChat(keyHash, 'otris', 'request-2');
+      var firstChat = service.createChat(keyHash, 'request-1');
+      var secondChat = service.createChat(keyHash, 'request-2');
       await service.sendMessage(keyHash, firstChat.id, message('m1', 'Erste Frage'));
 
       await assert.rejects(service.sendMessage(keyHash, secondChat.id, message('m2', 'Zweite Frage')), { status: 503, message: /sehr viele Anfragen/ });
@@ -192,7 +191,7 @@ describe('ChatService', function () {
 
     it('fails the turn with the bridge message when the start fails', async function () {
       var { bridge, service, watcher } = startService();
-      var chat = service.createChat(keyHash, 'otris', 'request-1');
+      var chat = service.createChat(keyHash, 'request-1');
       bridge.startTurn = async function () {
         throw bridgeError('Fehler bei der Verarbeitung. Bitte versuche es erneut.', 'turn/start timed out');
       };
@@ -211,7 +210,7 @@ describe('ChatService', function () {
 
     it('fails the turn with the bridge message when the thread cannot start', async function () {
       var { bridge, service, watcher } = startService();
-      var chat = service.createChat(keyHash, 'otris', 'request-1');
+      var chat = service.createChat(keyHash, 'request-1');
       bridge.ensureThread = async function () {
         throw bridgeError(DOCS_UNREACHABLE_MESSAGE, 'required MCP servers failed to initialize');
       };
@@ -225,7 +224,7 @@ describe('ChatService', function () {
 
     it('adds a notice when the thread had to be started anew', async function () {
       var { bridge, service, watcher } = startService();
-      var chat = service.createChat(keyHash, 'otris', 'request-1');
+      var chat = service.createChat(keyHash, 'request-1');
       chatStore.updateChat(keyHash, chat.id, { threadId: 'thread-old' });
       bridge.ensureThread = async function () {
         return 'thread-new';
@@ -241,9 +240,9 @@ describe('ChatService', function () {
       assert.equal(chatStore.getChat(keyHash, chat.id).threadId, 'thread-new');
     });
 
-    it('validates attachments, the ai status and the vault before storing anything', async function () {
+    it('validates attachments and the ai status before storing anything', async function () {
       var { bridge, service } = startService({ holdTurns: true });
-      var chat = service.createChat(keyHash, 'otris', 'request-1');
+      var chat = service.createChat(keyHash, 'request-1');
       var workspaceDir = chatStore.workspaceDir(keyHash, chat.id);
       writeWorkspaceFile(workspaceDir, 'bild.png', Buffer.from('png'));
       var tooMany = [];
@@ -258,8 +257,6 @@ describe('ChatService', function () {
       await assert.rejects(service.sendMessage(keyHash, chat.id, message('', 'Frage')), { status: 400, message: 'Ungültige Nachricht.' });
       await assert.rejects(service.sendMessage(hashBrowserKey(OTHER_KEY), chat.id, message('m1', 'Frage')), { status: 404 });
 
-      var goneChat = chatStore.createChat(keyHash, 'gone');
-      await assert.rejects(service.sendMessage(keyHash, goneChat.id, message('m1', 'Frage')), { status: 400, message: /Vault/ });
       assert.deepEqual(chatStore.readHistory(keyHash, chat.id), []);
       assert.equal(callsOf(bridge, 'ensureThread').length, 0);
 
@@ -273,10 +270,21 @@ describe('ChatService', function () {
       assert.equal(startInput.attachments[0].absPath, join(workspaceDir, 'bild.png'));
     });
 
+    it('keeps answering in chats from the time of the vault choice, whatever vault they name', async function () {
+      var { bridge, service } = startService({ holdTurns: true });
+      var chat = service.createChat(keyHash, 'request-1');
+      chatStore.updateChat(keyHash, chat.id, { vault: 'gone' });
+
+      await service.sendMessage(keyHash, chat.id, message('m1', 'Frage'));
+
+      await waitForCall(bridge, 'startTurn');
+      assert.equal(service.listChats(keyHash)[0].vault, undefined);
+    });
+
     it('rejects messages while the ai starts or restarts', async function () {
       var bridgeStatus = { state: 'restarting', message: 'Die KI wird neu gestartet. Bitte warte einen Moment.' };
       var { service } = startService({ status: bridgeStatus });
-      var chat = service.createChat(keyHash, 'otris', 'request-1');
+      var chat = service.createChat(keyHash, 'request-1');
 
       await assert.rejects(service.sendMessage(keyHash, chat.id, message('m1', 'Frage')), { status: 503, message: bridgeStatus.message });
       bridgeStatus.state = 'starting';
@@ -287,7 +295,7 @@ describe('ChatService', function () {
 
     it('leaves no turn behind when storing the message fails', async function (testContext) {
       var { bridge, service, watcher } = startService();
-      var chat = service.createChat(keyHash, 'otris', 'request-1');
+      var chat = service.createChat(keyHash, 'request-1');
       var appendMock = testContext.mock.method(chatStore, 'appendHistory', function () {
         throw new Error('ENOSPC: no space left on device');
       });
@@ -303,7 +311,7 @@ describe('ChatService', function () {
 
     it('ignores the end of another turn on the same thread while the new turn id is unknown', async function () {
       var { bridge, service, watcher } = startService({ holdTurns: true });
-      var chat = service.createChat(keyHash, 'otris', 'request-1');
+      var chat = service.createChat(keyHash, 'request-1');
       var turnStart = deferred();
       bridge.startTurn = function () {
         return turnStart.promise;
@@ -326,7 +334,7 @@ describe('ChatService', function () {
 
     it('lets the bridge check the login again when its status is error', async function () {
       var { bridge, service, watcher } = startService({ status: { state: 'error', message: LOGIN_MESSAGE } });
-      var chat = service.createChat(keyHash, 'otris', 'request-1');
+      var chat = service.createChat(keyHash, 'request-1');
       var ensureThread = bridge.ensureThread;
       var loginFixed = false;
       bridge.ensureThread = async function (threadChat) {
@@ -352,7 +360,7 @@ describe('ChatService', function () {
   describe('cancel', function () {
     it('interrupts a turn with a known turn id', async function () {
       var { bridge, service, watcher } = startService({ holdTurns: true });
-      var chat = service.createChat(keyHash, 'otris', 'request-1');
+      var chat = service.createChat(keyHash, 'request-1');
       await service.sendMessage(keyHash, chat.id, message('m1', 'Frage'));
       await waitForEvent(watcher, 'turn_started');
 
@@ -365,7 +373,7 @@ describe('ChatService', function () {
 
     it('remembers a cancel before the turn id is known', async function () {
       var { bridge, service, watcher } = startService({ holdTurns: true });
-      var chat = service.createChat(keyHash, 'otris', 'request-1');
+      var chat = service.createChat(keyHash, 'request-1');
       var threadStart = deferred();
       bridge.ensureThread = function () {
         return threadStart.promise;
@@ -383,7 +391,7 @@ describe('ChatService', function () {
 
     it('closes open items from the collected deltas when the turn is interrupted', async function () {
       var { bridge, service, watcher } = startService({ holdTurns: true });
-      var chat = service.createChat(keyHash, 'otris', 'request-1');
+      var chat = service.createChat(keyHash, 'request-1');
       await service.sendMessage(keyHash, chat.id, message('m1', 'Frage'));
       await waitForEvent(watcher, 'turn_started');
       emitOpenItems(bridge);
@@ -404,7 +412,7 @@ describe('ChatService', function () {
 
     it('closes open items and fails the turn after a crash of the app-server', async function () {
       var { bridge, service, watcher } = startService({ holdTurns: true });
-      var chat = service.createChat(keyHash, 'otris', 'request-1');
+      var chat = service.createChat(keyHash, 'request-1');
       await service.sendMessage(keyHash, chat.id, message('m1', 'Frage'));
       await waitForEvent(watcher, 'turn_started');
       emitOpenItems(bridge);
@@ -425,7 +433,7 @@ describe('ChatService', function () {
 
     it('fails every running turn when the app-server restarts, also one without turn/started', async function () {
       var { bridge, service, watcher } = startService({ holdTurns: true });
-      var chat = service.createChat(keyHash, 'otris', 'request-1');
+      var chat = service.createChat(keyHash, 'request-1');
       await service.sendMessage(keyHash, chat.id, message('m1', 'Frage'));
       await waitForEvent(watcher, 'turn_started');
 
@@ -439,7 +447,7 @@ describe('ChatService', function () {
 
     it('ends the turn locally when the interrupt fails and the bridge no longer runs it', async function () {
       var { bridge, service, watcher } = startService({ holdTurns: true });
-      var chat = service.createChat(keyHash, 'otris', 'request-1');
+      var chat = service.createChat(keyHash, 'request-1');
       await service.sendMessage(keyHash, chat.id, message('m1', 'Frage'));
       await waitForEvent(watcher, 'turn_started');
       bridge.interruptTurn = async function () {
@@ -457,7 +465,7 @@ describe('ChatService', function () {
 
     it('rejects the cancel with a status when the interrupt fails in a still running turn', async function () {
       var { bridge, service, watcher } = startService({ holdTurns: true });
-      var chat = service.createChat(keyHash, 'otris', 'request-1');
+      var chat = service.createChat(keyHash, 'request-1');
       await service.sendMessage(keyHash, chat.id, message('m1', 'Frage'));
       await waitForEvent(watcher, 'turn_started');
       bridge.interruptTurn = async function () {
@@ -471,7 +479,7 @@ describe('ChatService', function () {
 
     it('removes the turn even when storing its end fails', async function (testContext) {
       var { bridge, service, watcher } = startService({ holdTurns: true });
-      var chat = service.createChat(keyHash, 'otris', 'request-1');
+      var chat = service.createChat(keyHash, 'request-1');
       await service.sendMessage(keyHash, chat.id, message('m1', 'Frage'));
       await waitForEvent(watcher, 'turn_started');
       var appendMock = testContext.mock.method(chatStore, 'appendHistory', function () {
@@ -490,7 +498,7 @@ describe('ChatService', function () {
 
     it('rejects a cancel for a chat of another key', async function () {
       var { service } = startService();
-      var chat = service.createChat(keyHash, 'otris', 'request-1');
+      var chat = service.createChat(keyHash, 'request-1');
 
       await assert.rejects(service.cancel(hashBrowserKey(OTHER_KEY), chat.id), { status: 404 });
     });
@@ -499,7 +507,7 @@ describe('ChatService', function () {
   describe('items', function () {
     it('clips tool arguments and results to 2000 characters', async function () {
       var { bridge, service, watcher } = startService({ holdTurns: true });
-      var chat = service.createChat(keyHash, 'otris', 'request-1');
+      var chat = service.createChat(keyHash, 'request-1');
       await service.sendMessage(keyHash, chat.id, message('m1', 'Frage'));
       await waitForEvent(watcher, 'turn_started');
 
@@ -527,7 +535,7 @@ describe('ChatService', function () {
 
     it('stores several compactions in the middle of a turn and shows a running one in the snapshot', async function () {
       var { bridge, service, watcher } = startService({ holdTurns: true });
-      var chat = service.createChat(keyHash, 'otris', 'request-1');
+      var chat = service.createChat(keyHash, 'request-1');
       await service.sendMessage(keyHash, chat.id, message('m1', 'Frage'));
       await waitForEvent(watcher, 'turn_started');
       var base = { threadId: 'thread-1', turnId: 'turn-1' };
@@ -557,7 +565,7 @@ describe('ChatService', function () {
   describe('openChat', function () {
     it('returns the history and a live snapshot with collected deltas and reasoning parts', async function () {
       var { bridge, service, watcher } = startService({ holdTurns: true });
-      var chat = service.createChat(keyHash, 'otris', 'request-1');
+      var chat = service.createChat(keyHash, 'request-1');
       await service.sendMessage(keyHash, chat.id, message('m1', 'Frage', { mode: 'thorough' }));
       await waitForEvent(watcher, 'turn_started');
       emitOpenItems(bridge);
@@ -581,7 +589,7 @@ describe('ChatService', function () {
     });
 
     it('appends an interrupted turn end when the history stops without one', async function () {
-      var chat = chatStore.createChat(keyHash, 'otris');
+      var chat = chatStore.createChat(keyHash);
       chatStore.appendHistory(keyHash, chat.id, { kind: 'user', id: 'm1', text: 'Frage', attachments: [], steered: false, at: chat.createdAt });
       chatStore.appendHistory(keyHash, chat.id, { kind: 'agentText', id: 'a1', turnId: 'turn-9', phase: 'final_answer', text: 'Teil', at: chat.createdAt });
       var { service, watcher } = startService();
@@ -602,7 +610,7 @@ describe('ChatService', function () {
     });
 
     it('sends only the last 500 history entries', async function () {
-      var chat = chatStore.createChat(keyHash, 'otris');
+      var chat = chatStore.createChat(keyHash);
       for (var entryIndex = 0; entryIndex < 501; entryIndex++) {
         chatStore.appendHistory(keyHash, chat.id, { kind: 'notice', id: 'n' + entryIndex, text: 'Hinweis', at: chat.createdAt });
       }
@@ -616,7 +624,7 @@ describe('ChatService', function () {
     });
 
     it('updates lastActiveAt and rejects chats of another key', async function () {
-      var chat = chatStore.createChat(keyHash, 'otris');
+      var chat = chatStore.createChat(keyHash);
       chatStore.updateChat(keyHash, chat.id, { lastActiveAt: new Date(Date.now() - DAY_MS).toISOString() });
       var { service } = startService();
 
@@ -633,10 +641,7 @@ describe('ChatService', function () {
     it('creates, renames and deletes chats with events for the key', async function () {
       var { bridge, service, watcher } = startService();
 
-      var chat = service.createChat(keyHash, 'otris', 'request-1');
-      assert.throws(function () {
-        service.createChat(keyHash, 'gone', 'request-2');
-      }, { status: 400 });
+      var chat = service.createChat(keyHash, 'request-1');
       assert.throws(function () {
         service.renameChat(keyHash, chat.id, '   ');
       }, { status: 400 });
@@ -648,7 +653,7 @@ describe('ChatService', function () {
 
       var created = eventsOfType(watcher, 'chat_created')[0];
       assert.equal(created.requestId, 'request-1');
-      assert.deepEqual(Object.keys(created.chat).sort(), ['createdAt', 'id', 'lastActiveAt', 'running', 'title', 'vault']);
+      assert.deepEqual(Object.keys(created.chat).sort(), ['createdAt', 'id', 'lastActiveAt', 'running', 'title']);
       assert.equal(eventsOfType(watcher, 'chat_updated')[0].chat.title, 'Neuer Name');
       assert.equal(eventsOfType(watcher, 'chat_deleted')[0].chatId, chat.id);
       assert.equal(chatStore.getChat(keyHash, chat.id), null);
@@ -657,7 +662,7 @@ describe('ChatService', function () {
 
     it('interrupts a running chat before deleting it and deletes its thread', async function () {
       var { bridge, service, watcher } = startService({ holdTurns: true });
-      var chat = service.createChat(keyHash, 'otris', 'request-1');
+      var chat = service.createChat(keyHash, 'request-1');
       await service.sendMessage(keyHash, chat.id, message('m1', 'Frage'));
       await waitForEvent(watcher, 'turn_started');
       var chatExistedAtInterrupt = false;
@@ -678,7 +683,7 @@ describe('ChatService', function () {
 
     it('rejects messages and open_chat while a running chat is being deleted', async function () {
       var { bridge, service, watcher } = startService({ holdTurns: true });
-      var chat = service.createChat(keyHash, 'otris', 'request-1');
+      var chat = service.createChat(keyHash, 'request-1');
       await service.sendMessage(keyHash, chat.id, message('m1', 'Frage'));
       await waitForEvent(watcher, 'turn_started');
       var interrupt = deferred();
@@ -703,7 +708,7 @@ describe('ChatService', function () {
 
     it('rejects a steered message whose turn ended while the chat is being deleted', async function () {
       var { bridge, service, watcher } = startService({ holdTurns: true });
-      var chat = service.createChat(keyHash, 'otris', 'request-1');
+      var chat = service.createChat(keyHash, 'request-1');
       await service.sendMessage(keyHash, chat.id, message('m1', 'Frage'));
       await waitForEvent(watcher, 'turn_started');
       var steer = deferred();
@@ -729,7 +734,7 @@ describe('ChatService', function () {
 
     it('does not start a turn that ended while its thread was loading', async function () {
       var { bridge, service, watcher } = startService({ holdTurns: true });
-      var chat = service.createChat(keyHash, 'otris', 'request-1');
+      var chat = service.createChat(keyHash, 'request-1');
       var threadStart = deferred();
       bridge.ensureThread = function () {
         return threadStart.promise;
@@ -747,8 +752,8 @@ describe('ChatService', function () {
 
     it('lists only the chats of the key with their running state', async function () {
       var { service } = startService({ holdTurns: true });
-      var chat = service.createChat(keyHash, 'otris', 'request-1');
-      service.createChat(hashBrowserKey(OTHER_KEY), 'otris', 'request-2');
+      var chat = service.createChat(keyHash, 'request-1');
+      service.createChat(hashBrowserKey(OTHER_KEY), 'request-2');
       await service.sendMessage(keyHash, chat.id, message('m1', 'Frage'));
 
       var chats = service.listChats(keyHash);
@@ -761,7 +766,7 @@ describe('ChatService', function () {
   describe('file changes', function () {
     it('passes user changes to the next turn once and announces them', async function () {
       var { bridge, service, watcher } = startService();
-      var chat = service.createChat(keyHash, 'otris', 'request-1');
+      var chat = service.createChat(keyHash, 'request-1');
 
       service.notifyFileChange(keyHash, chat.id, { path: 'a.js', kind: 'updated', size: 4, diff: null }, 'user');
       service.notifyFileChange(keyHash, chat.id, { path: 'a.js', kind: 'updated', size: 5, diff: null }, 'user');
@@ -781,7 +786,7 @@ describe('ChatService', function () {
 
     it('passes at most 50 changed paths to the next turn', async function () {
       var { bridge, service, watcher } = startService();
-      var chat = service.createChat(keyHash, 'otris', 'request-1');
+      var chat = service.createChat(keyHash, 'request-1');
 
       for (var fileIndex = 0; fileIndex < 60; fileIndex++) {
         service.notifyFileChange(keyHash, chat.id, { path: 'datei' + fileIndex + '.js', kind: 'created', size: 1, diff: null }, 'user');
@@ -797,7 +802,7 @@ describe('ChatService', function () {
 
     it('passes user changes into a steer', async function () {
       var { bridge, service, watcher } = startService({ holdTurns: true });
-      var chat = service.createChat(keyHash, 'otris', 'request-1');
+      var chat = service.createChat(keyHash, 'request-1');
       await service.sendMessage(keyHash, chat.id, message('m1', 'Frage'));
       await waitForEvent(watcher, 'turn_started');
 
@@ -813,7 +818,7 @@ describe('ChatService', function () {
 
     it('stores agent changes during a turn in the history', async function () {
       var { service, watcher } = startService({ holdTurns: true });
-      var chat = service.createChat(keyHash, 'otris', 'request-1');
+      var chat = service.createChat(keyHash, 'request-1');
       await service.sendMessage(keyHash, chat.id, message('m1', 'Frage'));
       await waitForEvent(watcher, 'turn_started');
       var diff = { lines: [], additions: 3, deletions: 1, truncated: false };
@@ -867,9 +872,9 @@ describe('ChatService', function () {
 
   describe('housekeeping', function () {
     it('removes chats inactive for more than 30 days on start and deletes their threads', function () {
-      var oldChat = chatStore.createChat(keyHash, 'otris');
+      var oldChat = chatStore.createChat(keyHash);
       chatStore.updateChat(keyHash, oldChat.id, { threadId: 'thread-old', lastActiveAt: new Date(Date.now() - 31 * DAY_MS).toISOString() });
-      var freshChat = chatStore.createChat(keyHash, 'otris');
+      var freshChat = chatStore.createChat(keyHash);
 
       var { bridge } = startService();
 
@@ -881,8 +886,8 @@ describe('ChatService', function () {
     it('skips an inactive chat with a running turn and tells the sockets about removed chats', async function () {
       mock.timers.enable({ apis: ['setInterval', 'Date'], now: Date.now() });
       var { bridge, service, watcher } = startService({ holdTurns: true });
-      var runningChat = service.createChat(keyHash, 'otris', 'request-1');
-      var idleChat = service.createChat(keyHash, 'otris', 'request-2');
+      var runningChat = service.createChat(keyHash, 'request-1');
+      var idleChat = service.createChat(keyHash, 'request-2');
       await service.sendMessage(keyHash, runningChat.id, message('m1', 'Frage'));
       await waitForEvent(watcher, 'turn_started');
 
@@ -898,7 +903,7 @@ describe('ChatService', function () {
     it('retries a failed thread delete at the next cleanup', async function () {
       mock.timers.enable({ apis: ['setInterval', 'Date'], now: Date.now() });
       var { bridge } = startService();
-      var chat = chatStore.createChat(keyHash, 'otris');
+      var chat = chatStore.createChat(keyHash);
       chatStore.updateChat(keyHash, chat.id, { threadId: 'thread-old' });
       var deleteFails = true;
       bridge.deleteThread = async function (threadId) {
@@ -920,7 +925,7 @@ describe('ChatService', function () {
 
     it('ends a turn whose chat vanished without throwing', async function () {
       var { bridge, service, watcher } = startService({ holdTurns: true });
-      var chat = service.createChat(keyHash, 'otris', 'request-1');
+      var chat = service.createChat(keyHash, 'request-1');
       await service.sendMessage(keyHash, chat.id, message('m1', 'Frage'));
       await waitForEvent(watcher, 'turn_started');
       chatStore.deleteChat(keyHash, chat.id);
@@ -934,7 +939,7 @@ describe('ChatService', function () {
     it('repeats the cleanup every 6 hours', function () {
       mock.timers.enable({ apis: ['setInterval', 'Date'], now: Date.now() });
       var { bridge } = startService();
-      var chat = chatStore.createChat(keyHash, 'otris');
+      var chat = chatStore.createChat(keyHash);
       chatStore.updateChat(keyHash, chat.id, { threadId: 'thread-old' });
 
       mock.timers.tick(31 * DAY_MS);
@@ -946,8 +951,8 @@ describe('ChatService', function () {
     it('unloads threads after 30 idle minutes but not while a turn runs', async function () {
       mock.timers.enable({ apis: ['setInterval', 'Date'], now: Date.now() });
       var { bridge, service, watcher } = startService({ holdTurns: true });
-      var idleChat = service.createChat(keyHash, 'otris', 'request-1');
-      var busyChat = service.createChat(keyHash, 'otris', 'request-2');
+      var idleChat = service.createChat(keyHash, 'request-1');
+      var busyChat = service.createChat(keyHash, 'request-2');
       await service.sendMessage(keyHash, idleChat.id, message('m1', 'Frage'));
       await waitForEvent(watcher, 'turn_started');
       bridge.emit({ type: 'turnCompleted', threadId: 'thread-1', turnId: 'turn-1', status: 'completed', durationMs: 1, error: null });
@@ -968,7 +973,7 @@ describe('ChatService', function () {
 
     it('updates lastActiveAt when sending and at the end of a turn', async function () {
       var { bridge, service, watcher } = startService({ holdTurns: true });
-      var chat = service.createChat(keyHash, 'otris', 'request-1');
+      var chat = service.createChat(keyHash, 'request-1');
       chatStore.updateChat(keyHash, chat.id, { lastActiveAt: new Date(Date.now() - DAY_MS).toISOString() });
 
       await service.sendMessage(keyHash, chat.id, message('m1', 'Frage'));

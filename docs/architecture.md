@@ -86,7 +86,7 @@ Browser ──WS v2──> chatSocket ──> ChatService ──> CodexBridge �
 
 - **CodexBridge** startet beim Serverstart genau einen `codex app-server` und startet ihn nach einem Absturz neu.
 - **ChatService** bildet jeden Chat auf einen Codex Thread ab, startet Turns, reicht Nachrichten während einer laufenden Antwort per `turn/steer` weiter und bricht per `turn/interrupt` ab. Den Verlauf schreibt er über `ChatStore` nach `DATA_DIR`, die Events verteilt er an alle WebSockets desselben Browser Schlüssels.
-- **MCP pro Thread**: Codex erreicht docsvault über `http://127.0.0.1:<PORT>/mcp/chat/<mcpToken>`. Der Token bestimmt Chat, Vault und Arbeitsordner. Dort gibt es die Vault Tools des Chat Vaults, `workspace_*`, `docsvault_skill` und `docsvault_check`.
+- **MCP pro Thread**: Codex erreicht docsvault über `http://127.0.0.1:<PORT>/mcp/chat/<mcpToken>`. Der Token bestimmt Chat und Arbeitsordner. Dort gibt es die Vault Tools aller Vaults, `workspace_*`, `docsvault_skill` und `docsvault_check`. Welchen Bereich eine Frage braucht, entscheidet das Modell, die Suchindizes bleiben pro Vault getrennt.
 - **Transport**: Dateien laufen über REST, alles andere über den WebSocket.
 
 Externe MCP Clients gehen direkt auf `/mcp` oder auf `/sse` und `/messages` und sehen nur die Vault Tools und `docsvault_check`.
@@ -105,7 +105,7 @@ Als Seite zählt überall dasselbe: Dateien mit kleiner Endung `.md`, keine Syml
 
 **Handshake und Status:** `initialize` mit `clientInfo` docsvault und der Version aus `package.json`, dann `initialized`, `account/read` und `account/rateLimits/read`. Danach ist der Status `ready`. Fehlt der Login (`account: null` und `requiresOpenaiAuth`), stoppt die Bridge den Prozess und geht auf `error` mit "Die Anmeldung für den KI Chat fehlt oder ist abgelaufen. Bitte informiere einen Administrator." Das nächste `ensureThread` startet den Prozess neu und prüft den Login noch einmal, ein `codex login` wirkt also ohne Neustart des Servers. Scheitert nur das Lesen der Rate Limits, ist die Bridge trotzdem `ready` und `burnRate` bleibt `null`. Jeder Statuswechsel (`starting`, `ready`, `restarting`, `error`) kommt als Event `status`. Requests während des Handshakes warten auf sein Ende, sonst wirft jeder Aufruf mit der Statusmeldung.
 
-**Threads:** `ensureThread(chat)` gibt einen geladenen Thread sofort zurück, lädt einen bekannten per `thread/resume` mit `excludeTurns: true` und legt sonst einen per `thread/start` an. Fehlt der Rollout ("no rollout found", auch bei Threads ohne ersten Turn), startet sie einen neuen Thread und gibt dessen ID zurück. Beide Aufrufe bekommen dieselben Parameter: Modell aus `CODEX_MODEL` (Standard `gpt-6.2-sol`), `cwd` gleich dem leeren Ordner `codexCwd` unter `DATA_DIR` (ohne `DATA_DIR` `data/codexCwd`), den `server.js` beim Start anlegt, `approvalPolicy: 'on-request'`, `approvalsReviewer: 'user'`, `sandbox: 'read-only'`, den System Prompt für den Vault des Chats als `developerInstructions` und den MCP Server `docsvault_chat` (siehe [MCP Chat Endpunkt](#mcp-chat-endpunkt)). Ohne `approvalsReviewer` würde ein Thread `approvals_reviewer` aus der `config.toml` erben und ein Codex Subagent statt der Bridge über Freigaben entscheiden. `unloadThread` schickt `thread/unsubscribe`, `deleteThread` schickt `thread/delete`.
+**Threads:** `ensureThread(chat)` gibt einen geladenen Thread sofort zurück, lädt einen bekannten per `thread/resume` mit `excludeTurns: true` und legt sonst einen per `thread/start` an. Fehlt der Rollout ("no rollout found", auch bei Threads ohne ersten Turn), startet sie einen neuen Thread und gibt dessen ID zurück. Beide Aufrufe bekommen dieselben Parameter: Modell aus `CODEX_MODEL` (Standard `gpt-6.2-sol`), `cwd` gleich dem leeren Ordner `codexCwd` unter `DATA_DIR` (ohne `DATA_DIR` `data/codexCwd`), den `server.js` beim Start anlegt, `approvalPolicy: 'on-request'`, `approvalsReviewer: 'user'`, `sandbox: 'read-only'`, den System Prompt mit allen Vaults als `developerInstructions`, den die Bridge einmal im Konstruktor baut, und den MCP Server `docsvault_chat` (siehe [MCP Chat Endpunkt](#mcp-chat-endpunkt)). Ohne `approvalsReviewer` würde ein Thread `approvals_reviewer` aus der `config.toml` erben und ein Codex Subagent statt der Bridge über Freigaben entscheiden. `unloadThread` schickt `thread/unsubscribe`, `deleteThread` schickt `thread/delete`.
 
 **Turns:** `startTurn` schickt `turn/start` mit `clientUserMessageId`, Modell, `effort` (`low` bei `mode: 'fast'`, sonst `high`) und `summary: 'auto'`. Das Modell steht in jedem Turn, damit ein alter Thread nach einem Modellwechsel das aktuelle nimmt, und `effort` muss rein, weil der Thread sonst `model_reasoning_effort` aus der `config.toml` erbt. Der Text bekommt den Präfix `[SCHNELL]` oder `[GRÜNDLICH]`, dazu "Angehängt (im Arbeitsordner): a.js, bild.png (als Bild beigefügt)" und "Der Nutzer hat seit deiner letzten Antwort diese Dateien geändert: …". Jedes Bild geht zusätzlich als `localImage` mit absolutem Pfad mit. `steerTurn` schickt dieselben Teile ohne Präfix per `turn/steer` mit `expectedTurnId`. Scheitert der Steer, trägt der Fehler `stillActive`, und das ist nur `true`, wenn die Bridge den Turn noch als laufend kennt. `interruptTurn` schickt `turn/interrupt`, das Ende kommt als `turnCompleted` mit `interrupted`. Scheitert der Abbruch, wirft es "Die Antwort ließ sich nicht abbrechen. Bitte versuche es noch einmal." mit `stillActive` wie beim Steer. `attachments` (`{ path, absPath, isImage }`) und `changedFiles` (relative Pfade) sind immer Listen, notfalls leer.
 
@@ -185,7 +185,7 @@ DATA_DIR/chats/
 Wird atomar geschrieben, erst in eine tmp Datei, dann per `renameSync`.
 
 ```json
-{ "id": "uuid", "title": "Neuer Chat", "vault": "otris", "threadId": null,
+{ "id": "uuid", "title": "Neuer Chat", "threadId": null,
   "mcpToken": "64 hex", "createdAt": "ISO", "lastActiveAt": "ISO" }
 ```
 
@@ -242,7 +242,7 @@ Bis ein gültiges `hello` da ist, ignoriert der Server alles andere. Ein ungült
 
 ```js
 { type: 'hello', protocol: 2, key }
-{ type: 'create_chat', requestId, vault }
+{ type: 'create_chat', requestId }
 { type: 'open_chat', chatId }
 { type: 'rename_chat', chatId, title }                  // getrimmt, 1 bis 80 Zeichen
 { type: 'delete_chat', chatId }
@@ -273,7 +273,7 @@ Bis ein gültiges `hello` da ist, ignoriert der Server alles andere. Ein ungült
 { type: 'report_saved' }
 ```
 
-- `ChatSummary = { id, title, vault, createdAt, lastActiveAt, running }`, `chats` in `welcome` nach `lastActiveAt` sortiert, neuester zuerst
+- `ChatSummary = { id, title, createdAt, lastActiveAt, running }`, `chats` in `welcome` nach `lastActiveAt` sortiert, neuester zuerst
 - `LiveItem = { id, turnId, kind: 'agentText'|'reasoning'|'tool'|'compaction', phase, server, tool, arguments, text }`
 - `HistoryEntry` wie in `history.jsonl`, siehe [Datenablage](#datenablage).
 - `burnRate` ist `{ remaining, title }` oder `null`.
@@ -291,7 +291,7 @@ Ist `part` eines Reasoning Deltas größer als der letzte Teil, steht vor dem De
 
 ### Ablauf einer Nachricht
 
-1. Der Server prüft Text, Länge (`MAX_MESSAGE_LENGTH`, Standard 20000), ob die Anhänge im Arbeitsordner liegen, ob die KI `ready` ist und ob es den Vault noch gibt. Bei einem Fehler kommt `error` mit `clientMessageId`, gespeichert wird nichts.
+1. Der Server prüft Text, Länge (`MAX_MESSAGE_LENGTH`, Standard 20000), ob die Anhänge im Arbeitsordner liegen, und ob die KI `ready` ist. Bei einem Fehler kommt `error` mit `clientMessageId`, gespeichert wird nichts.
 2. Läuft schon eine Antwort mit bekannter `turnId`, geht die Nachricht per `turn/steer` hinein, danach wird `user` mit `steered: true` gespeichert und `user_message` gesendet. Ist die `turnId` noch unbekannt, kommt "Einen Moment, die Antwort startet gerade." Scheitert der Steer, weil die Antwort gerade endet, startet eine neue Antwort, sonst kommt `error`. Eine Warteschlange gibt es nicht.
 3. Ohne laufende Antwort:
    1. Erreichen die laufenden Antworten `MAX_SESSIONS`, kommt "Gerade sind sehr viele Anfragen unterwegs. Versuch es gleich noch einmal."
@@ -333,8 +333,7 @@ Content Types bei `GET .../files/*path`:
 `POST /mcp/chat/:mcpToken` bedient nur den `codex app-server`:
 1. Nur Loopback (`127.0.0.1`, `::1`, `::ffff:127.0.0.1`), sonst 403.
 2. Token per `chatStore.findChatByMcpToken` auflösen, sonst 404.
-3. Die Registry auf den Vault des Chats einschränken.
-4. Zustandslos wie `/mcp`. `GET` und `DELETE` liefern 405.
+3. Zustandslos wie `/mcp`. `GET` und `DELETE` liefern 405.
 
 `createMcpServer(vaultRegistry, chat)` registriert die Vault Tools pro Vault und immer `docsvault_check`. `chat` fehlt bei `/mcp` und `/sse`, sonst ist es `{ id, workspaceDir, notifyFileChange(change) }`, und dann kommen die `workspace_*` Tools und `docsvault_skill` dazu.
 
@@ -365,7 +364,7 @@ Direkt vor dem Schreiben prüft `writeWorkspaceFile`, ob der Chatordner über `f
 
 Den Diff einer Änderung baut `buildHunks` aus `src/vault/lineDiff.js` mit höchstens 400 Zeilen. Jede Diffzeile ist auf 500 Zeichen gekürzt, gekürzte enden auf ` …`. Passt ein Hunk nicht mehr ganz hinein, kommen seine ersten Zeilen und `truncated: true`, eine neue lange Datei zeigt also ihren Anfang.
 
-`handleChatMcpPost` nimmt eine Anfrage nur an, wenn Socket Adresse und `req.ip` beide Loopback sind. Mit `TRUST_PROXY` hinter einem Proxy auf demselben Host bleibt eine weitergeleitete Anfrage so draußen, obwohl ihr Socket auf `127.0.0.1` zeigt. Der Token führt über den Index des `ChatStore` zum Chat. Die Registry schrumpft auf den Vault, dessen `toolPrefix` in `meta.vault` steht. Schreiben und Löschen per MCP meldet der Endpunkt mit `source 'agent'`.
+`handleChatMcpPost` nimmt eine Anfrage nur an, wenn Socket Adresse und `req.ip` beide Loopback sind. Mit `TRUST_PROXY` hinter einem Proxy auf demselben Host bleibt eine weitergeleitete Anfrage so draußen, obwohl ihr Socket auf `127.0.0.1` zeigt. Der Token führt über den Index des `ChatStore` zum Chat, jeder Chat bekommt alle Vaults. Ältere Chats haben noch `vault` in der `meta.json`, das Feld liest niemand mehr. Schreiben und Löschen per MCP meldet der Endpunkt mit `source 'agent'`.
 
 Die `workspace_*` Tools und `docsvault_check` werfen bei einem Fehler. Das MCP SDK macht daraus eine Toolantwort mit `isError` und der deutschen Meldung. `workspace_read` liest PDFs über `readWorkspacePdf` aus `src/workspace/workspacePdf.js` in einem eigenen Kindprozess, damit ein präpariertes PDF den Server weder anhält noch seinen Speicher füllt. Der Kindprozess nutzt `extractPdfPages` aus `src/vault/pdfText.js`, dieselbe Funktion, die beim Start die PDFs der Vaults im Serverprozess liest. Er liest höchstens 500 Seiten, danach steht `--- Ab Seite 501 nicht gelesen, das PDF hat N Seiten ---` im Text, und hört nach der Seite auf, mit der `offset`, `limit` und die 60000 Zeichen der Antwort erfüllt sind. Nach 10 s beendet ihn der `timeout` von `fork`. Ein Worker im Kindprozess beendet ihn ab 512 MB RSS, denn pdf.js hält entpackte Streams außerhalb des V8 Heaps, wo `--max-old-space-size` nicht greift. Jeder Aufruf startet einen neuen Kindprozess, das kostet etwa 0,5 s. Scheitert das Lesen, antwortet das Tool „Das PDF ist nicht lesbar.“ und der Grund steht einmal als `[workspace] <chatId> <pfad> pdf not readable: …` im Log, so landet er auch im Bug Report des Chats. Ein PDF mit 30000 Seiten liest `workspace_read` mit `limit: 1` so in etwa 0,5 s statt in 96 s mit blockiertem Server, ein Stream, der auf 1 GB entpackt, endet nach etwa 1,3 s bei rund 460 MB statt 3,1 GB.
 
@@ -505,7 +504,7 @@ Vier Module in `public/chat/`, eingebunden über die Exporte aus `filePanel.js` 
 - **Tool Zugriff**: Codex Sandbox `read-only`. Websuche, Shell, Bildlesen, Subagenten, Goals, Bildgenerierung, Apps, Plugins, Browser und Computer Use sind aus. Modelle im Code Mode sehen nur `exec`, `wait` und `request_user_input`. `exec` führt JavaScript in einer V8 Isolate ohne Node, Dateisystem und Netz aus und erreicht dort die `docsvault_chat` Tools, `apply_patch`, die MCP Resource Tools und die Uhrzeit. `apply_patch` scheitert an der Freigabe, die die Bridge ablehnt ("patch rejected by user"), `request_user_input` gibt es nur im Plan Modus, die Anfrage dazu lehnt die Bridge mit einem Fehler ab. Skills von Codex sieht der Chat keine, weder private Skills des Hostnutzers noch die System Skills von Codex. Die eigenen Skills aus `codexSkills/` liest er nur über `docsvault_skill`. Der Agent liest und schreibt also nur über die docsvault Tools, geschrieben wird nur im Arbeitsordner des eigenen Chats. Freigaben bestätigt die Bridge nur für Tools von `docsvault_chat`.
 - **Chats**: Browser Schlüssel mit 32 Zufallsbytes, der Server speichert nur den Hash. Fremde Chats sind nicht von unbekannten zu unterscheiden, beide ergeben 404. Der eigene Header `X-Docsvault-Key` erzwingt bei REST einen CORS Preflight.
 - **Arbeitsordner**: Pfadprüfung ohne `..`, absolute Pfade, Gerätenamen und Symlinks, Limits pro Datei und pro Chat. Dateien gehen mit `nosniff` raus, SVG und HTML nur als Text.
-- **MCP Chat Endpunkt**: nur Loopback, ein eigener Token pro Chat, der nur den Vault und den Arbeitsordner dieses Chats freigibt.
+- **MCP Chat Endpunkt**: nur Loopback, ein eigener Token pro Chat, der alle Vaults und nur den Arbeitsordner dieses Chats freigibt.
 - **Rate Limiting**: pro IP für WebSocket, `/api` und mit eigenem Zähler (`MCP_RATE_LIMIT_PER_MIN`) für die externen MCP Endpunkte `/mcp`, `/sse` und `/messages`. Die IP aus `x-forwarded-for` zählt nur mit gesetztem `TRUST_PROXY` und nur so weit, wie Express den Proxies vertraut.
 - **WebSocket**: Origin Prüfung, erst nach gültigem `hello` nutzbar, 64 KB Payload Limit, Heartbeat alle 30 s. Ein Fehler bei einer Nachricht stoppt weder die Warteschlange noch den Prozess.
 - **XSS**: DOMPurify auf jeder Markdown Ausgabe, rohes HTML im Markdown wird escaped, `CSS.escape` in Selektoren. Die CSP erlaubt Scripts nur als Dateien vom Server (`script-src 'self'`), Inline Scripts und Inline Handler laufen nicht.

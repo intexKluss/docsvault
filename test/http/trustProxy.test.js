@@ -52,7 +52,7 @@ describe('TRUST_PROXY', function () {
     await waitForOpen(ws);
     ws.send(JSON.stringify({ type: 'hello', protocol: 2, key: KEY }));
     await waitForType(ws, ['welcome']);
-    ws.send(JSON.stringify({ type: 'create_chat', requestId: 'r1', vault: 'otris' }));
+    ws.send(JSON.stringify({ type: 'create_chat', requestId: 'r1' }));
     var answer = await waitForType(ws, ['chat_created', 'error']);
     if (answer.type === 'chat_created') {
       return null;

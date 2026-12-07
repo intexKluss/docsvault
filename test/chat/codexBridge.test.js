@@ -11,11 +11,11 @@ var PROJECT_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 var CODEX_CWD = join(PROJECT_ROOT, 'data', 'codexCwd');
 var PACKAGE_VERSION = JSON.parse(readFileSync(join(PROJECT_ROOT, 'package.json'), 'utf8')).version;
 var ENV_NAMES = ['CODEX_MODEL', 'CODEX_PATH', 'CODEX_AUTO_COMPACT_TOKENS', 'API_TOKEN', 'NO_PROXY', 'no_proxy'];
-var REGISTRY = new Map([
-  ['otris', { name: 'otris DOCUMENTS API', description: 'otris Doku.', toolPrefix: 'otris', path: '/x' }],
-  ['intex_regeln', { name: 'Intex Regeln', description: 'Firmenrichtlinien.', toolPrefix: 'intex_regeln', path: '/y' }],
-]);
-var CHAT = { id: 'chat-1', threadId: null, vault: 'otris', mcpToken: 'token1' };
+var REGISTRY = [
+  { name: 'otris DOCUMENTS API', description: 'otris Doku.', toolPrefix: 'otris', path: '/x' },
+  { name: 'Intex Regeln', description: 'Firmenrichtlinien.', toolPrefix: 'intex_regeln', path: '/y' },
+];
+var CHAT = { id: 'chat-1', threadId: null, mcpToken: 'token1' };
 var FAST_PREFIX = '[SCHNELL] Der Nutzer will eine zügige Antwort. Recherchiere gezielt und vermeide unnötige Toolaufrufe, aber kürze nie auf Kosten von Vollständigkeit oder fachlicher Präzision.\n\n';
 var THOROUGH_PREFIX = '[GRÜNDLICH] Recherchiere gründlich. Lies alle nach dem Rechercheprotokoll relevanten Dokumente vollständig. Prüfe Voraussetzungen, Versionshinweise und Konsistenz, bevor du antwortest.\n\n';
 var LOGIN_MESSAGE = 'Die Anmeldung für den KI Chat fehlt oder ist abgelaufen. Bitte informiere einen Administrator.';
@@ -217,7 +217,7 @@ describe('CodexBridge', function () {
   });
 
   describe('threads', function () {
-    it('starts a thread with model, sandbox, approvals, the chat mcp server and the system prompt', async function () {
+    it('starts a thread with model, sandbox, approvals, the chat mcp server and the system prompt of all vaults', async function () {
       await startBridge();
 
       assert.equal(await bridge.ensureThread(CHAT), 'thread-1');
@@ -230,7 +230,8 @@ describe('CodexBridge', function () {
       assert.equal(params.sandbox, 'read-only');
       assert.deepEqual(params.config, { mcp_servers: { docsvault_chat: { url: 'http://127.0.0.1:3123/mcp/chat/token1', required: true } } });
       assert.match(params.developerInstructions, /otris DOCUMENTS API/);
-      assert.doesNotMatch(params.developerInstructions, /Intex Regeln/);
+      assert.match(params.developerInstructions, /Intex Regeln/);
+      assert.match(params.developerInstructions, /intex_regeln_search/);
       assert.match(params.developerInstructions, /ARBEITSORDNER/);
       assert.match(params.developerInstructions, /CODEPRÜFUNG/);
     });

@@ -63,10 +63,9 @@ describe('ChatStore', function () {
   });
 
   it('creates a chat with meta, workspace folder and index entries', function () {
-    var meta = store.createChat(keyHash, 'otris');
+    var meta = store.createChat(keyHash);
     assert.match(meta.id, /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
     assert.equal(meta.title, 'Neuer Chat');
-    assert.equal(meta.vault, 'otris');
     assert.equal(meta.threadId, null);
     assert.match(meta.mcpToken, /^[0-9a-f]{64}$/);
     assert.equal(meta.createdAt, new Date(meta.createdAt).toISOString());
@@ -81,15 +80,15 @@ describe('ChatStore', function () {
   });
 
   it('gives every chat its own id and token', function () {
-    var first = store.createChat(keyHash, 'otris');
-    var second = store.createChat(keyHash, 'otris');
+    var first = store.createChat(keyHash);
+    var second = store.createChat(keyHash);
     assert.notEqual(first.id, second.id);
     assert.notEqual(first.mcpToken, second.mcpToken);
   });
 
   it('lists the most recently active chat first', function () {
-    var older = store.createChat(keyHash, 'otris');
-    var newer = store.createChat(keyHash, 'otris');
+    var older = store.createChat(keyHash);
+    var newer = store.createChat(keyHash);
     store.updateChat(keyHash, older.id, { lastActiveAt: '2026-01-01T00:00:00.000Z' });
     store.updateChat(keyHash, newer.id, { lastActiveAt: '2026-02-01T00:00:00.000Z' });
 
@@ -99,7 +98,7 @@ describe('ChatStore', function () {
   });
 
   it('hides a chat from a foreign key', function () {
-    var meta = store.createChat(keyHash, 'otris');
+    var meta = store.createChat(keyHash);
     store.appendHistory(keyHash, meta.id, { kind: 'notice', id: 'n1', text: 'hallo', at: meta.createdAt });
 
     assert.deepEqual(store.listChats(otherKeyHash), []);
@@ -125,8 +124,8 @@ describe('ChatStore', function () {
   });
 
   it('rebuilds the index after a restart', function () {
-    var meta = store.createChat(keyHash, 'otris');
-    var otherMeta = store.createChat(otherKeyHash, 'intex');
+    var meta = store.createChat(keyHash);
+    var otherMeta = store.createChat(otherKeyHash);
     store.updateChat(keyHash, meta.id, { title: 'Rechnungsworkflow', threadId: 'thread-1' });
     store.appendHistory(keyHash, meta.id, { kind: 'notice', id: 'n1', text: 'hallo', at: meta.createdAt });
 
@@ -143,9 +142,9 @@ describe('ChatStore', function () {
 
   it('skips chat folders with a missing or broken meta.json on load', function (testContext) {
     var warn = testContext.mock.method(console, 'warn', function () {});
-    var meta = store.createChat(keyHash, 'otris');
-    var brokenMeta = store.createChat(keyHash, 'otris');
-    var missingMeta = store.createChat(keyHash, 'otris');
+    var meta = store.createChat(keyHash);
+    var brokenMeta = store.createChat(keyHash);
+    var missingMeta = store.createChat(keyHash);
     writeFileSync(join(dataDir, 'chats', keyHash, brokenMeta.id, 'meta.json'), '{"id":');
     rmSync(join(dataDir, 'chats', keyHash, missingMeta.id, 'meta.json'));
 
@@ -158,7 +157,7 @@ describe('ChatStore', function () {
   });
 
   it('finds a chat by its mcp token', function () {
-    var meta = store.createChat(keyHash, 'otris');
+    var meta = store.createChat(keyHash);
     assert.deepEqual(store.findChatByMcpToken(meta.mcpToken), { keyHash, meta });
     assert.equal(store.findChatByMcpToken('0'.repeat(64)), null);
     assert.equal(store.findChatByMcpToken(undefined), null);
@@ -168,7 +167,7 @@ describe('ChatStore', function () {
   });
 
   it('writes meta atomically and leaves no temporary file behind', function () {
-    var meta = store.createChat(keyHash, 'otris');
+    var meta = store.createChat(keyHash);
     var updated = store.updateChat(keyHash, meta.id, { title: 'Neu', lastActiveAt: '2026-03-01T00:00:00.000Z' });
     var chatDir = join(dataDir, 'chats', keyHash, meta.id);
 
@@ -180,7 +179,7 @@ describe('ChatStore', function () {
   });
 
   it('keeps the last complete meta when a write stopped before the rename', function () {
-    var meta = store.createChat(keyHash, 'otris');
+    var meta = store.createChat(keyHash);
     writeFileSync(join(dataDir, 'chats', keyHash, meta.id, 'meta.json.tmp'), '{"id":"half');
 
     var restarted = new ChatStore(dataDir);
@@ -189,7 +188,7 @@ describe('ChatStore', function () {
   });
 
   it('reads the history in order and returns an empty list before the first entry', function () {
-    var meta = store.createChat(keyHash, 'otris');
+    var meta = store.createChat(keyHash);
     assert.deepEqual(store.readHistory(keyHash, meta.id), []);
 
     var userEntry = { kind: 'user', id: 'm1', text: 'Wie geht das?\nZweite Zeile', attachments: [], steered: false, at: meta.createdAt };
@@ -201,7 +200,7 @@ describe('ChatStore', function () {
 
   it('skips a half written last history line and starts the next entry on a new line', function (testContext) {
     var warn = testContext.mock.method(console, 'warn', function () {});
-    var meta = store.createChat(keyHash, 'otris');
+    var meta = store.createChat(keyHash);
     var historyPath = join(dataDir, 'chats', keyHash, meta.id, 'history.jsonl');
     var firstEntry = { kind: 'notice', id: 'n1', text: 'eins', at: meta.createdAt };
     store.appendHistory(keyHash, meta.id, firstEntry);
@@ -219,7 +218,7 @@ describe('ChatStore', function () {
 
   it('keeps only history lines that are objects with a string kind', function (testContext) {
     var warn = testContext.mock.method(console, 'warn', function () {});
-    var meta = store.createChat(keyHash, 'otris');
+    var meta = store.createChat(keyHash);
     var entry = { kind: 'notice', id: 'n1', text: 'eins', at: meta.createdAt };
     writeFileSync(join(dataDir, 'chats', keyHash, meta.id, 'history.jsonl'), 'null\n5\n[]\n"text"\n{"kind":5}\n' + JSON.stringify(entry) + '\n');
 
@@ -229,7 +228,7 @@ describe('ChatStore', function () {
 
   it('skips meta.json files that are no valid chat meta and keeps their folders', function (testContext) {
     var warn = testContext.mock.method(console, 'warn', function () {});
-    var good = store.createChat(keyHash, 'otris');
+    var good = store.createChat(keyHash);
     var brokenMetas = [
       'null',
       '123',
@@ -241,7 +240,7 @@ describe('ChatStore', function () {
     ];
     var brokenDirs = [];
     for (var metaIndex = 0; metaIndex < brokenMetas.length; metaIndex++) {
-      var broken = store.createChat(keyHash, 'otris');
+      var broken = store.createChat(keyHash);
       var brokenDir = join(dataDir, 'chats', keyHash, broken.id);
       writeFileSync(join(brokenDir, 'meta.json'), brokenMetas[metaIndex].replaceAll(good.id, broken.id));
       brokenDirs.push(brokenDir);
@@ -259,8 +258,8 @@ describe('ChatStore', function () {
   });
 
   it('deletes a chat with its files and removes the empty key folder', function () {
-    var first = store.createChat(keyHash, 'otris');
-    var second = store.createChat(keyHash, 'otris');
+    var first = store.createChat(keyHash);
+    var second = store.createChat(keyHash);
     writeFileSync(join(store.workspaceDir(keyHash, first.id), 'a.js'), 'var a = 1;');
 
     assert.deepEqual(store.deleteChat(keyHash, first.id), first);
@@ -276,23 +275,23 @@ describe('ChatStore', function () {
 
   it('refuses the 201st chat of a key', function () {
     for (var chatIndex = 0; chatIndex < 200; chatIndex++) {
-      store.createChat(keyHash, 'otris');
+      store.createChat(keyHash);
     }
 
     assert.throws(function () {
-      store.createChat(keyHash, 'otris');
+      store.createChat(keyHash);
     }, { status: 409, message: 'Du hast schon 200 Chats. Lösche alte Chats, um neue anzulegen.' });
     assert.equal(store.listChats(keyHash).length, 200);
-    assert.equal(store.createChat(otherKeyHash, 'otris').vault, 'otris');
+    assert.ok(store.createChat(otherKeyHash).id);
   });
 
   it('removes only chats inactive for longer than the maximum age', function () {
     var nowMs = Date.parse('2026-12-04T12:00:00.000Z');
     var maxAgeMs = 30 * DAY_MS;
-    var atLimit = store.createChat(keyHash, 'otris');
-    var pastLimit = store.createChat(keyHash, 'otris');
-    var foreignPastLimit = store.createChat(otherKeyHash, 'otris');
-    var recent = store.createChat(otherKeyHash, 'otris');
+    var atLimit = store.createChat(keyHash);
+    var pastLimit = store.createChat(keyHash);
+    var foreignPastLimit = store.createChat(otherKeyHash);
+    var recent = store.createChat(otherKeyHash);
     store.updateChat(keyHash, atLimit.id, { lastActiveAt: new Date(nowMs - maxAgeMs).toISOString() });
     var expiredMeta = store.updateChat(keyHash, pastLimit.id, { lastActiveAt: new Date(nowMs - maxAgeMs - 1).toISOString() });
     var foreignExpiredMeta = store.updateChat(otherKeyHash, foreignPastLimit.id, { lastActiveAt: new Date(nowMs - 45 * DAY_MS).toISOString() });
@@ -310,7 +309,7 @@ describe('ChatStore', function () {
 
   it('keeps inactive chats that are running', function () {
     var nowMs = Date.parse('2026-12-04T12:00:00.000Z');
-    var running = store.createChat(keyHash, 'otris');
+    var running = store.createChat(keyHash);
     store.updateChat(keyHash, running.id, { lastActiveAt: new Date(nowMs - 45 * DAY_MS).toISOString() });
 
     assert.deepEqual(store.removeInactiveChats(nowMs, 30 * DAY_MS, new Set([running.id])), []);
@@ -319,9 +318,9 @@ describe('ChatStore', function () {
 
   it('removes chat folders without meta.json at the next cleanup and keeps folders with a broken one', function (testContext) {
     testContext.mock.method(console, 'warn', function () {});
-    var chat = store.createChat(keyHash, 'otris');
-    var orphan = store.createChat(keyHash, 'otris');
-    var broken = store.createChat(otherKeyHash, 'otris');
+    var chat = store.createChat(keyHash);
+    var orphan = store.createChat(keyHash);
+    var broken = store.createChat(otherKeyHash);
     var orphanDir = join(dataDir, 'chats', keyHash, orphan.id);
     var brokenDir = join(dataDir, 'chats', otherKeyHash, broken.id);
     rmSync(join(orphanDir, 'meta.json'));
@@ -341,8 +340,8 @@ describe('ChatStore', function () {
   it('keeps removing other inactive chats when one cannot be deleted', function (testContext) {
     var warn = testContext.mock.method(console, 'warn', function () {});
     var nowMs = Date.parse('2026-12-04T12:00:00.000Z');
-    var locked = store.createChat(keyHash, 'otris');
-    var expired = store.createChat(keyHash, 'otris');
+    var locked = store.createChat(keyHash);
+    var expired = store.createChat(keyHash);
     store.updateChat(keyHash, locked.id, { lastActiveAt: new Date(nowMs - 31 * DAY_MS).toISOString() });
     var expiredMeta = store.updateChat(keyHash, expired.id, { lastActiveAt: new Date(nowMs - 31 * DAY_MS).toISOString() });
     var realDeleteChat = store.deleteChat;
@@ -362,7 +361,7 @@ describe('ChatStore', function () {
 
   it('removes the key folder when its last chat expires', function () {
     var nowMs = Date.parse('2026-12-04T12:00:00.000Z');
-    var meta = store.createChat(keyHash, 'otris');
+    var meta = store.createChat(keyHash);
     store.updateChat(keyHash, meta.id, { lastActiveAt: new Date(nowMs - 31 * DAY_MS).toISOString() });
 
     store.removeInactiveChats(nowMs, 30 * DAY_MS, new Set());
