@@ -336,10 +336,10 @@ export function completeItem(entry) {
       updateToolGroup(group);
     }
 
-    if (entry.tool === 'docsvault_check' && entry.status === 'completed' && entry.result) {
-      card.dataset.check = 'errors';
-      if (entry.result.startsWith('Keine Fehler')) {
-        card.dataset.check = 'clean';
+    if (entry.tool === 'docsvault_check' && entry.structuredContent) {
+      card.dataset.check = 'clean';
+      if (entry.structuredContent.errorCount > 0) {
+        card.dataset.check = 'errors';
       }
     }
 
