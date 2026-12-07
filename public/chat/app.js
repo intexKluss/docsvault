@@ -167,7 +167,10 @@ chatSendButtonEl.addEventListener('click', function () {
   var chatIndex = findChatIndex(activeChatId);
   var isTurnRunning = Boolean(runningTurnId) || (chatIndex > -1 && chats[chatIndex].running);
   if (isTurnRunning && !chatInputEl.value.trim()) {
-    cancelTurn();
+    cancelRequested = true;
+    sendJson({ type: 'cancel', chatId: activeChatId });
+    logClient('abbrechen');
+    updateSendButtons();
     return;
   }
 
@@ -575,8 +578,12 @@ function handleWelcome(msg) {
   updateSendButtons();
 
   var chatId = activeChatId;
-  if (!chatId) {
-    chatId = chatIdFromHash();
+  var hashMatch = location.hash.match(/^#chat\/(.+)$/);
+  if (!chatId && hashMatch) {
+    try {
+      chatId = decodeURIComponent(hashMatch[1]);
+    } catch {
+    }
   }
   if (chatId && findChatIndex(chatId) > -1) {
     activeChatId = chatId;
@@ -771,12 +778,21 @@ function handleChatOpened(msg) {
       continue;
     }
 
-    if (!historyHasEntry(msg.history, pending.clientMessageId)) {
-      messageLost = true;
-      showChatView();
-      restoreMessage(pending);
-      appendNotice('msg-error', 'Deine Nachricht kam wegen der unterbrochenen Verbindung nicht an. Sende sie bitte noch einmal.');
+    var delivered = false;
+    for (var historyIndex = 0; historyIndex < msg.history.length; historyIndex++) {
+      if (msg.history[historyIndex].kind === 'user' && msg.history[historyIndex].id === pending.clientMessageId) {
+        delivered = true;
+        break;
+      }
     }
+    if (delivered) {
+      continue;
+    }
+
+    messageLost = true;
+    showChatView();
+    restoreMessage(pending);
+    appendNotice('msg-error', 'Deine Nachricht kam wegen der unterbrochenen Verbindung nicht an. Sende sie bitte noch einmal.');
   }
 
   showChatFiles(chat.id);
@@ -789,15 +805,6 @@ function handleChatOpened(msg) {
   }
   renderChats();
   updateSendButtons();
-}
-
-function historyHasEntry(history, entryId) {
-  for (var entryIndex = 0; entryIndex < history.length; entryIndex++) {
-    if (history[entryIndex].kind === 'user' && history[entryIndex].id === entryId) {
-      return true;
-    }
-  }
-  return false;
 }
 
 function restoreMessage(pending) {
@@ -927,19 +934,6 @@ function handleError(msg) {
   appendNotice('msg-error', msg.message);
 }
 
-function chatIdFromHash() {
-  var hashMatch = location.hash.match(/^#chat\/(.+)$/);
-  if (!hashMatch) {
-    return null;
-  }
-
-  try {
-    return decodeURIComponent(hashMatch[1]);
-  } catch {
-    return null;
-  }
-}
-
 function sendJson(payload) {
   if (!ws || ws.readyState !== WebSocket.OPEN) {
     return false;
@@ -1029,13 +1023,6 @@ function showLengthHint(inputEl, length) {
     inputBox.appendChild(hint);
   }
   hint.textContent = 'Nachricht zu lang: ' + length + ' / ' + MAX_MESSAGE_LENGTH + ' Zeichen';
-}
-
-function cancelTurn() {
-  cancelRequested = true;
-  sendJson({ type: 'cancel', chatId: activeChatId });
-  logClient('abbrechen');
-  updateSendButtons();
 }
 
 function toggleSpeed(event) {
