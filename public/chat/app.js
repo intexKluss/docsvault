@@ -459,6 +459,11 @@ function handleVaultsList(vaultSummaries) {
 
   if (!activeVault()) {
     activeVaultPrefix = vaults[0].toolPrefix;
+    for (var vaultIndex = 0; vaultIndex < vaults.length; vaultIndex++) {
+      if (vaults[vaultIndex].toolPrefix === 'otris') {
+        activeVaultPrefix = 'otris';
+      }
+    }
   }
 
   if (vaults.length >= 2) {
