@@ -1,7 +1,7 @@
 import { basename, extname } from 'node:path';
 import express, { Router } from 'express';
 import { hashBrowserKey } from '../chat/chatStore.js';
-import { IMAGE_CONTENT_TYPES, MAX_FILE_BYTES, MAX_WORKSPACE_BYTES, deleteWorkspaceFile, fileType, listWorkspace, readWorkspaceFile, uniqueWorkspaceName, writeWorkspaceFile } from '../workspace/workspace.js';
+import { FILE_TOO_LARGE_MESSAGE, IMAGE_CONTENT_TYPES, MAX_FILE_BYTES, MAX_WORKSPACE_BYTES, deleteWorkspaceFile, fileType, listWorkspace, readWorkspaceFile, uniqueWorkspaceName, writeWorkspaceFile } from '../workspace/workspace.js';
 
 export function createWorkspaceRouter(chatStore, chatService) {
   var router = Router();
@@ -80,7 +80,7 @@ export function createWorkspaceRouter(chatStore, chatService) {
 
   router.use('/api/chats', function (err, req, res, next) {
     if (err.type === 'entity.too.large') {
-      return res.status(413).json({ error: 'Datei zu groß (max. 10 MB)' });
+      return res.status(413).json({ error: FILE_TOO_LARGE_MESSAGE });
     }
     if (err.type === 'encoding.unsupported') {
       return res.status(415).json({ error: 'Diese Kodierung des Uploads wird nicht unterstützt.' });

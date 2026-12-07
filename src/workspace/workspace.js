@@ -5,6 +5,7 @@ import { buildHunks, diffLines } from '../vault/lineDiff.js';
 
 export var MAX_FILE_BYTES = 10 * 1024 * 1024;
 export var MAX_WORKSPACE_BYTES = 50 * 1024 * 1024;
+export var FILE_TOO_LARGE_MESSAGE = `Datei zu groß (max. ${MAX_FILE_BYTES / 1024 / 1024} MB)`;
 var MAX_FILES = 500;
 var MAX_PATH_LENGTH = 300;
 var MAX_SEGMENTS = 5;
@@ -97,7 +98,7 @@ export function readWorkspaceFile(workspaceDir, relativePath) {
 export function writeWorkspaceFile(workspaceDir, relativePath, buffer) {
   var { absolutePath, workspacePath, stats } = resolveWorkspacePath(workspaceDir, relativePath);
   if (buffer.length > MAX_FILE_BYTES) {
-    throw workspaceError(413, 'Datei zu groß (max. 10 MB)');
+    throw workspaceError(413, FILE_TOO_LARGE_MESSAGE);
   }
   if (stats && !stats.isFile()) {
     throw workspaceError(400, `${workspacePath} ist keine Datei.`);
@@ -111,10 +112,10 @@ export function writeWorkspaceFile(workspaceDir, relativePath, buffer) {
     oldBuffer = readFileSync(absolutePath);
   }
   if (workspace.usedBytes - oldBuffer.length + buffer.length > MAX_WORKSPACE_BYTES) {
-    throw workspaceError(413, 'Arbeitsordner voll (max. 50 MB pro Chat)');
+    throw workspaceError(413, `Arbeitsordner voll (max. ${MAX_WORKSPACE_BYTES / 1024 / 1024} MB pro Chat)`);
   }
   if (!stats && workspace.files.length >= MAX_FILES) {
-    throw workspaceError(413, 'Arbeitsordner voll (max. 500 Dateien pro Chat)');
+    throw workspaceError(413, `Arbeitsordner voll (max. ${MAX_FILES} Dateien pro Chat)`);
   }
 
   if (isTextBuffer(oldBuffer) && isTextBuffer(buffer)) {
