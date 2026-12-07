@@ -187,7 +187,7 @@
   box-shadow: -4px 0 16px var(--shadow);
 }
 
-body:has(.file-viewer:not(.hidden)) #chat {
+body:has(.file-viewer:not(.hidden)) .main-column {
   margin-right: var(--file-viewer-width);
 }
 
@@ -532,7 +532,7 @@ body:has(.file-viewer:not(.hidden)) #chat {
     width: 100%;
   }
 
-  body:has(.file-viewer:not(.hidden)) #chat {
+  body:has(.file-viewer:not(.hidden)) .main-column {
     margin-right: 0;
   }
 }

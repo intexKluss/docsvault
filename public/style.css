@@ -112,6 +112,14 @@ body.chat {
   overflow: hidden;
 }
 
+.main-column {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  height: 100%;
+}
+
 #landing {
   position: relative;
   flex: 1;
@@ -311,7 +319,7 @@ body.chat:not(.sidebar-hidden) #btn-new-chat {
 }
 
 .key-notice {
-  position: fixed;
+  position: absolute;
   left: 50%;
   bottom: 20px;
   z-index: 90;
