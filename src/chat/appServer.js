@@ -14,9 +14,9 @@ export class AppServer {
   #exited = false;
   #nextId = 0;
   #pending = new Map();
-  #notificationListeners = [];
+  #notificationListener = function () {};
   #serverRequestListener = null;
-  #exitListeners = [];
+  #exitListener = function () {};
 
   constructor({ command, args, env, spawnProcess }) {
     this.#command = command;
@@ -71,7 +71,7 @@ export class AppServer {
   }
 
   onNotification(listener) {
-    this.#notificationListeners.push(listener);
+    this.#notificationListener = listener;
   }
 
   onServerRequest(listener) {
@@ -79,7 +79,7 @@ export class AppServer {
   }
 
   onExit(listener) {
-    this.#exitListeners.push(listener);
+    this.#exitListener = listener;
   }
 
   stop() {
@@ -132,9 +132,7 @@ export class AppServer {
         return;
       }
 
-      for (var listenerIndex = 0; listenerIndex < this.#notificationListeners.length; listenerIndex++) {
-        this.#notificationListeners[listenerIndex](message.method, message.params);
-      }
+      this.#notificationListener(message.method, message.params);
     } catch (err) {
       console.error(`[codex] handling ${message.method || 'response ' + message.id} failed: ${err.stack}`);
     }
@@ -185,8 +183,6 @@ export class AppServer {
     }
     this.#pending.clear();
 
-    for (var listenerIndex = 0; listenerIndex < this.#exitListeners.length; listenerIndex++) {
-      this.#exitListeners[listenerIndex](code, signal);
-    }
+    this.#exitListener(code, signal);
   }
 }

@@ -390,9 +390,8 @@ describe('CodexBridge', function () {
     it('steers with the expected turn id and without the mode prefix', async function () {
       await startBridge();
 
-      var turnId = await bridge.steerTurn('thread-1', 'turn-7', { clientMessageId: 'm2', text: 'Noch was', attachments: [], changedFiles: ['a.js'] });
+      await bridge.steerTurn('thread-1', 'turn-7', { clientMessageId: 'm2', text: 'Noch was', attachments: [], changedFiles: ['a.js'] });
 
-      assert.equal(turnId, 'turn-7');
       assert.deepEqual(fake.requestsFor('turn/steer')[0], {
         threadId: 'thread-1',
         expectedTurnId: 'turn-7',

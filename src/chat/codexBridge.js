@@ -57,7 +57,7 @@ export class CodexBridge {
   #state = { state: 'starting', message: STARTING_MESSAGE };
   #rateLimits = null;
   #burnRate = null;
-  #listeners = [];
+  #listener = function () {};
   #loadedThreads = new Set();
   #activeTurns = new Map();
   #turnErrors = new Map();
@@ -120,7 +120,7 @@ export class CodexBridge {
   }
 
   onEvent(listener) {
-    this.#listeners.push(listener);
+    this.#listener = listener;
   }
 
   async ensureThread(chat) {
@@ -153,6 +153,7 @@ export class CodexBridge {
         loaded = await this.#request('thread/resume', { threadId: chat.threadId, excludeTurns: true, ...threadParams }, THREAD_TIMEOUT_MS);
       } catch (err) {
         if (!err.message.includes('no rollout found')) {
+          console.error(`[codex] ${err.message}`);
           throw describeThreadError(err);
         }
         console.warn(`[codex] thread ${chat.threadId} has no rollout, starting a new thread`);
@@ -162,6 +163,7 @@ export class CodexBridge {
       try {
         loaded = await this.#request('thread/start', threadParams, THREAD_TIMEOUT_MS);
       } catch (err) {
+        console.error(`[codex] ${err.message}`);
         throw describeThreadError(err);
       }
     }
@@ -208,14 +210,13 @@ export class CodexBridge {
       input: buildInput(text, attachments, changedFiles),
     };
     try {
-      var steered = await this.#request('turn/steer', steerParams, REQUEST_TIMEOUT_MS);
+      await this.#request('turn/steer', steerParams, REQUEST_TIMEOUT_MS);
     } catch (err) {
       console.warn(`[codex] thread ${threadId} turn/steer failed: ${err.message}`);
       var steerError = new Error(STEER_FAILED_MESSAGE, { cause: err });
       steerError.stillActive = this.#activeTurns.get(threadId) === turnId;
       throw steerError;
     }
-    return steered.turnId;
   }
 
   async interruptTurn(threadId, turnId) {
@@ -269,7 +270,10 @@ export class CodexBridge {
 
   async #handshake(server) {
     try {
-      await server.request('initialize', { clientInfo: { name: 'docsvault', title: 'docsvault', version: PACKAGE_VERSION }, capabilities: { experimentalApi: false, requestAttestation: false } }, REQUEST_TIMEOUT_MS);
+      await server.request('initialize', {
+        clientInfo: { name: 'docsvault', title: 'docsvault', version: PACKAGE_VERSION },
+        capabilities: { experimentalApi: false, requestAttestation: false },
+      }, REQUEST_TIMEOUT_MS);
       server.notify('initialized');
       var accountInfo = await server.request('account/read', { refreshToken: false }, REQUEST_TIMEOUT_MS);
     } catch (err) {
@@ -410,12 +414,14 @@ export class CodexBridge {
     this.#mcpFailedThreads.delete(threadId);
 
     var error = null;
-    if (turn.status === 'failed' && mcpFailed) {
-      error = { message: DOCS_UNREACHABLE_MESSAGE };
-    } else if (turn.status === 'failed' && turnError) {
-      error = describeTurnError(turnError, this.#rateLimits);
-    } else if (turn.status === 'failed') {
-      error = { message: GENERIC_MESSAGE };
+    if (turn.status === 'failed') {
+      if (mcpFailed) {
+        error = { message: DOCS_UNREACHABLE_MESSAGE };
+      } else if (turnError) {
+        error = describeTurnError(turnError, this.#rateLimits);
+      } else {
+        error = { message: GENERIC_MESSAGE };
+      }
     }
 
     console.log(`[codex] thread ${threadId} turn ${turn.id} ${turn.status} in ${turn.durationMs} ms`);
@@ -523,14 +529,11 @@ export class CodexBridge {
   }
 
   #emit(event) {
-    for (var listenerIndex = 0; listenerIndex < this.#listeners.length; listenerIndex++) {
-      this.#listeners[listenerIndex](event);
-    }
+    this.#listener(event);
   }
 }
 
 function describeThreadError(err) {
-  console.error(`[codex] ${err.message}`);
   if (err.message.includes('required MCP servers failed to initialize')) {
     return new Error(DOCS_UNREACHABLE_MESSAGE, { cause: err });
   }
@@ -587,27 +590,36 @@ function normalizeItem(item) {
 
   if (item.type === 'mcpToolCall') {
     var resultText = null;
-    var resultContent = [];
     if (item.result) {
       resultText = '';
-      resultContent = item.result.content;
-    }
-    for (var contentIndex = 0; contentIndex < resultContent.length; contentIndex++) {
-      if (resultContent[contentIndex].type !== 'text') {
-        continue;
-      }
+      var resultContent = item.result.content;
+      for (var contentIndex = 0; contentIndex < resultContent.length; contentIndex++) {
+        if (resultContent[contentIndex].type !== 'text') {
+          continue;
+        }
 
-      if (resultText) {
-        resultText += '\n';
+        if (resultText) {
+          resultText += '\n';
+        }
+        resultText += resultContent[contentIndex].text;
       }
-      resultText += resultContent[contentIndex].text;
     }
 
     var errorMessage = null;
     if (item.error) {
       errorMessage = item.error.message;
     }
-    return { id: item.id, kind: 'tool', server: item.server, tool: item.tool, arguments: item.arguments, status: item.status, result: resultText, error: errorMessage, durationMs: item.durationMs };
+    return {
+      id: item.id,
+      kind: 'tool',
+      server: item.server,
+      tool: item.tool,
+      arguments: item.arguments,
+      status: item.status,
+      result: resultText,
+      error: errorMessage,
+      durationMs: item.durationMs,
+    };
   }
 
   if (item.type === 'contextCompaction') {

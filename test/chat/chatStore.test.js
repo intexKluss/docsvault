@@ -106,7 +106,7 @@ describe('ChatStore', function () {
     assert.equal(store.getChat(otherKeyHash, meta.id), null);
     assert.equal(store.readHistory(otherKeyHash, meta.id), null);
     assert.equal(store.workspaceDir(otherKeyHash, meta.id), null);
-    assert.equal(store.appendHistory(otherKeyHash, meta.id, { kind: 'notice' }), false);
+    store.appendHistory(otherKeyHash, meta.id, { kind: 'notice' });
     assert.equal(store.updateChat(otherKeyHash, meta.id, { title: 'fremd' }), null);
     assert.equal(store.deleteChat(otherKeyHash, meta.id), null);
 
@@ -119,7 +119,7 @@ describe('ChatStore', function () {
     assert.equal(store.getChat(keyHash, '../../etc'), null);
     assert.equal(store.workspaceDir(keyHash, '..'), null);
     assert.equal(store.readHistory(keyHash, 'unknown'), null);
-    assert.equal(store.appendHistory(keyHash, 'unknown', { kind: 'notice' }), false);
+    store.appendHistory(keyHash, 'unknown', { kind: 'notice' });
     assert.equal(store.getChat(keyHash, { id: 'x' }), null);
     assert.equal(existsSync(join(dataDir, 'chats')), false);
   });
@@ -194,8 +194,8 @@ describe('ChatStore', function () {
 
     var userEntry = { kind: 'user', id: 'm1', text: 'Wie geht das?\nZweite Zeile', attachments: [], steered: false, at: meta.createdAt };
     var answerEntry = { kind: 'agentText', id: 'i1', turnId: 't1', phase: 'final_answer', text: 'So.', at: meta.createdAt };
-    assert.equal(store.appendHistory(keyHash, meta.id, userEntry), true);
-    assert.equal(store.appendHistory(keyHash, meta.id, answerEntry), true);
+    store.appendHistory(keyHash, meta.id, userEntry);
+    store.appendHistory(keyHash, meta.id, answerEntry);
     assert.deepEqual(store.readHistory(keyHash, meta.id), [userEntry, answerEntry]);
   });
 

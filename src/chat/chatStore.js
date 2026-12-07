@@ -147,7 +147,7 @@ export class ChatStore {
 
   appendHistory(keyHash, chatId, entry) {
     if (!this.getChat(keyHash, chatId)) {
-      return false;
+      return;
     }
 
     var historyPath = join(this.#chatsDir, keyHash, chatId, 'history.jsonl');
@@ -163,7 +163,6 @@ export class ChatStore {
       }
     }
     appendFileSync(historyPath, line);
-    return true;
   }
 
   readHistory(keyHash, chatId) {

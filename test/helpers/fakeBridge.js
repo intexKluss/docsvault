@@ -65,8 +65,6 @@ export function fakeBridge(options = {}) {
         steerError.stillActive = options.steerFails === 'active';
         throw steerError;
       }
-
-      return turnId;
     },
 
     async interruptTurn(threadId, turnId) {
