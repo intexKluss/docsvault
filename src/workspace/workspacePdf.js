@@ -16,14 +16,14 @@ if (process.argv[1] === MODULE_PATH) {
     var lineCount = 1;
     var windowStart = -1;
     try {
-      await extractPdfPages(request.data, function (pageText, pageNumber, pageCount) {
+      await extractPdfPages(request.pdfBuffer, function (pageText, pageNumber, pageCount) {
         var chunk = `--- Seite ${pageNumber} ---\n${pageText}`;
         if (pageNumber > 1) {
           chunk = '\n\n' + chunk;
         }
         reply.text += chunk;
         lineCount += chunk.split('\n').length - 1;
-        if (windowStart === -1 && lineCount > request.startLine) {
+        if (windowStart === -1 && lineCount > request.startIndex) {
           windowStart = reply.text.length;
         }
 
@@ -50,7 +50,7 @@ if (process.argv[1] === MODULE_PATH) {
   });
 }
 
-export function readWorkspacePdf(data, startLine, endLine, maxChars) {
+export function readWorkspacePdf(pdfBuffer, startIndex, endLine, maxChars) {
   return new Promise(function (resolve, reject) {
     var reader = fork(MODULE_PATH, {
       execArgv: [],
@@ -70,6 +70,6 @@ export function readWorkspacePdf(data, startLine, endLine, maxChars) {
       reject(new Error(`pdf reader stopped with ${signal || code}`));
     });
     reader.on('error', reject);
-    reader.send({ data, startLine, endLine, maxChars });
+    reader.send({ pdfBuffer, startIndex, endLine, maxChars });
   });
 }

@@ -61,9 +61,9 @@ export async function loadPdfTexts(vaultPath, dataDir) {
   return { pdfCount: pdfPaths.length, extracted };
 }
 
-export async function extractPdfPages(data, onPage) {
+export async function extractPdfPages(pdfBuffer, onPage) {
   var pages = [];
-  var loadingTask = getDocument({ data: new Uint8Array(data), verbosity: 0, isEvalSupported: false });
+  var loadingTask = getDocument({ data: new Uint8Array(pdfBuffer), verbosity: 0, isEvalSupported: false });
   try {
     var pdf = await loadingTask.promise;
     for (var pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
