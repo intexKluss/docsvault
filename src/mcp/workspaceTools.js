@@ -43,6 +43,9 @@ export function registerWorkspaceTools(server, chat) {
       if (file.type === 'image') {
         throw new Error('Bilder sehe ich nur, wenn der Nutzer sie an eine Nachricht anhängt.');
       }
+      if (file.type !== 'pdf' && !file.isText) {
+        throw new Error('Binärdatei, nicht lesbar.');
+      }
 
       var startIndex = (params.offset || 1) - 1;
       var text = '';
@@ -61,10 +64,8 @@ export function registerWorkspaceTools(server, chat) {
 
         text = pdf.text;
         complete = pdf.complete;
-      } else if (file.isText) {
-        text = file.buffer.toString('utf8');
       } else {
-        throw new Error('Binärdatei, nicht lesbar.');
+        text = file.buffer.toString('utf8');
       }
 
       var lines = text.split('\n');
