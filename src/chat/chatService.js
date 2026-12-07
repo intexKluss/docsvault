@@ -21,6 +21,7 @@ export class ChatService {
   #vaultPrefixes = new Set();
   #turns = new Map();
   #deletingChats = new Set();
+  #threadsToDelete = new Set();
   #threadLastUsed = new Map();
   #changedFiles = new Map();
   #cleanupTimer = null;
@@ -195,12 +196,7 @@ export class ChatService {
       return;
     }
 
-    this.#threadLastUsed.delete(meta.threadId);
-    try {
-      await this.bridge.deleteThread(meta.threadId);
-    } catch (err) {
-      console.warn(`[chat] ${chatId} thread delete failed: ${err.message}`);
-    }
+    await this.#deleteThread(meta.threadId);
   }
 
   async sendMessage(keyHash, chatId, { clientMessageId, text, mode, attachments }) {
@@ -430,22 +426,33 @@ export class ChatService {
   }
 
   #removeInactiveChats() {
-    var removedChats = this.chatStore.removeInactiveChats(Date.now(), INACTIVE_CHAT_MS);
-    for (var removedIndex = 0; removedIndex < removedChats.length; removedIndex++) {
-      var meta = removedChats[removedIndex];
-      this.#changedFiles.delete(meta.id);
-      if (!meta.threadId) {
-        continue;
-      }
+    for (var threadId of this.#threadsToDelete) {
+      this.#deleteThread(threadId);
+    }
 
-      this.#threadLastUsed.delete(meta.threadId);
-      this.bridge.deleteThread(meta.threadId).catch(function (err) {
-        console.warn(`[chat] thread delete for an inactive chat failed: ${err.message}`);
-      });
+    var removedChats = this.chatStore.removeInactiveChats(Date.now(), INACTIVE_CHAT_MS, this.#turns);
+    for (var removedIndex = 0; removedIndex < removedChats.length; removedIndex++) {
+      var meta = removedChats[removedIndex].meta;
+      this.#changedFiles.delete(meta.id);
+      this.#emit(removedChats[removedIndex].keyHash, { type: 'chat_deleted', chatId: meta.id });
+      if (meta.threadId) {
+        this.#deleteThread(meta.threadId);
+      }
     }
     if (removedChats.length > 0) {
       console.log(`[chat] removed ${removedChats.length} inactive chats`);
     }
+  }
+
+  #deleteThread(threadId) {
+    this.#threadLastUsed.delete(threadId);
+    var threadsToDelete = this.#threadsToDelete;
+    return this.bridge.deleteThread(threadId).then(function () {
+      threadsToDelete.delete(threadId);
+    }, function (err) {
+      threadsToDelete.add(threadId);
+      console.warn(`[chat] thread ${threadId} delete failed, retrying at the next cleanup: ${err.message}`);
+    });
   }
 
   #unloadIdleThreads() {
@@ -581,6 +588,10 @@ export class ChatService {
     this.#emit(turn.keyHash, { type: 'turn_completed', chatId: turn.chatId, entry });
 
     var meta = this.chatStore.updateChat(turn.keyHash, turn.chatId, { lastActiveAt: entry.at });
+    if (!meta) {
+      return;
+    }
+
     this.#emit(turn.keyHash, { type: 'chat_updated', chat: this.#summarize(meta) });
   }
 }

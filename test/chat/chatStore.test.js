@@ -256,16 +256,44 @@ describe('ChatStore', function () {
     var foreignExpiredMeta = store.updateChat(otherKeyHash, foreignPastLimit.id, { lastActiveAt: new Date(nowMs - 45 * DAY_MS).toISOString() });
     store.updateChat(otherKeyHash, recent.id, { lastActiveAt: new Date(nowMs - DAY_MS).toISOString() });
 
-    var removed = store.removeInactiveChats(nowMs, maxAgeMs);
-    assert.equal(removed.length, 2);
-    assert.deepEqual(removed[0], expiredMeta);
-    assert.deepEqual(removed[1], foreignExpiredMeta);
+    var removed = store.removeInactiveChats(nowMs, maxAgeMs, new Set());
+    assert.deepEqual(removed, [{ keyHash, meta: expiredMeta }, { keyHash: otherKeyHash, meta: foreignExpiredMeta }]);
     assert.equal(store.getChat(keyHash, pastLimit.id), null);
     assert.equal(existsSync(join(dataDir, 'chats', keyHash, pastLimit.id)), false);
     assert.equal(store.findChatByMcpToken(pastLimit.mcpToken), null);
     assert.notEqual(store.getChat(keyHash, atLimit.id), null);
     assert.notEqual(store.getChat(otherKeyHash, recent.id), null);
-    assert.deepEqual(store.removeInactiveChats(nowMs, maxAgeMs), []);
+    assert.deepEqual(store.removeInactiveChats(nowMs, maxAgeMs, new Set()), []);
+  });
+
+  it('keeps inactive chats that are running', function () {
+    var nowMs = Date.parse('2026-12-04T12:00:00.000Z');
+    var running = store.createChat(keyHash, 'otris');
+    store.updateChat(keyHash, running.id, { lastActiveAt: new Date(nowMs - 45 * DAY_MS).toISOString() });
+
+    assert.deepEqual(store.removeInactiveChats(nowMs, 30 * DAY_MS, new Set([running.id])), []);
+    assert.notEqual(store.getChat(keyHash, running.id), null);
+  });
+
+  it('removes chat folders without meta.json at the next cleanup and keeps folders with a broken one', function (testContext) {
+    testContext.mock.method(console, 'warn', function () {});
+    var chat = store.createChat(keyHash, 'otris');
+    var orphan = store.createChat(keyHash, 'otris');
+    var broken = store.createChat(otherKeyHash, 'otris');
+    var orphanDir = join(dataDir, 'chats', keyHash, orphan.id);
+    var brokenDir = join(dataDir, 'chats', otherKeyHash, broken.id);
+    rmSync(join(orphanDir, 'meta.json'));
+    writeFileSync(join(orphanDir, 'meta.json.tmp'), '{"id":');
+    writeFileSync(join(brokenDir, 'meta.json'), '{"id":');
+
+    var restarted = new ChatStore(dataDir);
+    restarted.loadIndex();
+    assert.equal(existsSync(orphanDir), true);
+    restarted.removeInactiveChats(Date.now(), 30 * DAY_MS, new Set());
+
+    assert.equal(existsSync(orphanDir), false);
+    assert.equal(existsSync(brokenDir), true);
+    assert.notEqual(restarted.getChat(keyHash, chat.id), null);
   });
 
   it('keeps removing other inactive chats when one cannot be deleted', function (testContext) {
@@ -284,7 +312,7 @@ describe('ChatStore', function () {
       return realDeleteChat.call(store, chatKeyHash, chatId);
     });
 
-    assert.deepEqual(store.removeInactiveChats(nowMs, 30 * DAY_MS), [expiredMeta]);
+    assert.deepEqual(store.removeInactiveChats(nowMs, 30 * DAY_MS, new Set()), [{ keyHash, meta: expiredMeta }]);
     assert.notEqual(store.getChat(keyHash, locked.id), null);
     assert.equal(store.getChat(keyHash, expired.id), null);
     assert.equal(warn.mock.callCount(), 1);
@@ -295,7 +323,7 @@ describe('ChatStore', function () {
     var meta = store.createChat(keyHash, 'otris');
     store.updateChat(keyHash, meta.id, { lastActiveAt: new Date(nowMs - 31 * DAY_MS).toISOString() });
 
-    store.removeInactiveChats(nowMs, 30 * DAY_MS);
+    store.removeInactiveChats(nowMs, 30 * DAY_MS, new Set());
     assert.equal(existsSync(join(dataDir, 'chats', keyHash)), false);
     assert.deepEqual(readdirSync(join(dataDir, 'chats')), []);
   });

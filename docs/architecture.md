@@ -151,7 +151,7 @@ Den vorhandenen `auth.json` zu kopieren ist keine Lösung: Der ChatGPT Login rot
 - **Kontext verloren:** Liefert `ensureThread` für einen Chat mit Thread eine neue ID, kommt die `notice` "Der bisherige Gesprächskontext ist verloren gegangen.", live als `item_completed`.
 - **Dateien:** `notifyFileChange(..., 'agent')` speichert im laufenden Turn einen `fileChange`, `'user'` merkt den Pfad für `changedFiles` des nächsten Turns oder Nachschiebens. Beide senden `file_changed`.
 - **Löschen:** erst `interruptTurn`, dann den Chat, dann `deleteThread`. Solange der Abbruch läuft, gilt der Chat als gelöscht, `sendMessage`, `openChat` und ein zweites `deleteChat` antworten mit 404, auch ein Nachschieben, dessen Steer gerade scheitert. Danach entfernt `ChatService` nur den eigenen Turn. Ein Turn, der schon endete, während sein Thread lud, ruft `startTurn` nicht mehr auf.
-- **Aufräumen:** `start()` löscht Chats, deren `lastActiveAt` älter als 30 Tage ist, und wiederholt das alle 6 h. Alle 5 min entlädt es Threads ohne Turn, die 30 min ungenutzt waren. `lastActiveAt` setzen `open_chat`, jede angenommene Nachricht und jedes Turnende.
+- **Aufräumen:** `start()` löscht Chats ohne laufenden Turn, deren `lastActiveAt` älter als 30 Tage ist, schickt dafür `chat_deleted` und wiederholt das alle 6 h. Ein gescheitertes `deleteThread` steht mit Thread ID im Log und wird beim nächsten Lauf wiederholt, bis zum Neustart des Servers. Alle 5 min entlädt es Threads ohne Turn, die 30 min ungenutzt waren. `lastActiveAt` setzen `open_chat`, jede angenommene Nachricht und jedes Turnende.
 - **Bug Report:** braucht `hello`, übernimmt `chatId` nur für einen Chat des Schlüssels und filtert die Serverlogs auf Chat und Thread ID plus `[server]` Zeilen.
 
 ## Datenablage
@@ -204,7 +204,7 @@ turnEnd     { kind, turnId, status: 'completed'|'interrupted'|'failed', duration
 
 `ChatStore` baut beim Start aus allen `meta.json` einen Index von `chatId` auf `{ keyHash, meta }` und von `mcpToken` auf `chatId`. Nutzereingaben werden nie zu Pfaden, Pfade entstehen nur aus Indexeinträgen.
 
-Beim Start und alle 6 h löscht der Server jeden Chat ohne laufende Antwort, dessen `lastActiveAt` älter als 30 Tage ist, samt Codex Thread (`thread/delete`, Fehler nur im Log) und leerer `keyHash` Ordner. `lastActiveAt` setzen `open_chat`, jede gesendete Nachricht und jedes Turnende.
+Beim Start und alle 6 h löscht der Server jeden Chat ohne laufende Antwort, dessen `lastActiveAt` älter als 30 Tage ist, samt Codex Thread (`thread/delete`, bei einem Fehler erneut im nächsten Lauf) und leerer `keyHash` Ordner. Chatordner ganz ohne `meta.json`, etwa von einem abgebrochenen Anlegen, merkt sich `loadIndex` mit Warnung, der erste Lauf nach dem Start löscht sie. `lastActiveAt` setzen `open_chat`, jede gesendete Nachricht und jedes Turnende.
 
 | Limit | Wert |
 |---|---|

@@ -9,6 +9,7 @@ export class ChatStore {
   #chatsDir;
   #chats = new Map();
   #chatIdsByToken = new Map();
+  #orphanDirs = [];
 
   constructor(dataDir) {
     this.#chatsDir = join(dataDir, 'chats');
@@ -34,6 +35,12 @@ export class ChatStore {
 
         var chatId = chatDirs[chatIndex].name;
         var metaPath = join(this.#chatsDir, keyHash, chatId, 'meta.json');
+        if (!existsSync(metaPath)) {
+          console.warn(`[chats] ${join(keyHash, chatId)} has no meta.json, the next cleanup removes it`);
+          this.#orphanDirs.push({ keyHash, chatId });
+          continue;
+        }
+
         try {
           var meta = JSON.parse(readFileSync(metaPath, 'utf8'));
         } catch (err) {
@@ -173,17 +180,33 @@ export class ChatStore {
     return join(this.#chatsDir, keyHash, chatId, 'files');
   }
 
-  removeInactiveChats(nowMs, maxAgeMs) {
+  removeInactiveChats(nowMs, maxAgeMs, runningChatIds) {
     var removed = [];
     for (var [chatId, entry] of this.#chats) {
-      if (nowMs - Date.parse(entry.meta.lastActiveAt) <= maxAgeMs) {
+      if (runningChatIds.has(chatId) || nowMs - Date.parse(entry.meta.lastActiveAt) <= maxAgeMs) {
         continue;
       }
 
       try {
-        removed.push(this.deleteChat(entry.keyHash, chatId));
+        this.deleteChat(entry.keyHash, chatId);
+        removed.push(entry);
       } catch (err) {
         console.warn(`[chats] could not remove inactive chat ${chatId}: ${err.message}`);
+      }
+    }
+
+    var orphanDirs = this.#orphanDirs;
+    this.#orphanDirs = [];
+    for (var orphanIndex = 0; orphanIndex < orphanDirs.length; orphanIndex++) {
+      var orphan = orphanDirs[orphanIndex];
+      var keyDir = join(this.#chatsDir, orphan.keyHash);
+      try {
+        rmSync(join(keyDir, orphan.chatId), { recursive: true, force: true });
+        if (readdirSync(keyDir).length === 0) {
+          rmdirSync(keyDir);
+        }
+      } catch (err) {
+        console.warn(`[chats] could not remove orphan folder ${orphan.chatId}: ${err.message}`);
       }
     }
 

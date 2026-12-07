@@ -848,6 +848,59 @@ describe('ChatService', function () {
       assert.deepEqual(callsOf(bridge, 'deleteThread')[0].args, ['thread-old']);
     });
 
+    it('skips an inactive chat with a running turn and tells the sockets about removed chats', async function () {
+      mock.timers.enable({ apis: ['setInterval', 'Date'], now: Date.now() });
+      var { bridge, service, watcher } = startService({ holdTurns: true });
+      var runningChat = service.createChat(keyHash, 'otris', 'request-1');
+      var idleChat = service.createChat(keyHash, 'otris', 'request-2');
+      await service.sendMessage(keyHash, runningChat.id, message('m1', 'Frage'));
+      await waitForEvent(watcher, 'turn_started');
+
+      mock.timers.tick(31 * DAY_MS);
+
+      assert.notEqual(chatStore.getChat(keyHash, runningChat.id), null);
+      assert.equal(chatStore.getChat(keyHash, idleChat.id), null);
+      assert.deepEqual(eventsOfType(watcher, 'chat_deleted'), [{ type: 'chat_deleted', chatId: idleChat.id }]);
+      bridge.emit({ type: 'turnCompleted', threadId: 'thread-1', turnId: 'turn-1', status: 'completed', durationMs: 1, error: null });
+      assert.equal(service.listChats(keyHash)[0].running, false);
+    });
+
+    it('retries a failed thread delete at the next cleanup', async function () {
+      mock.timers.enable({ apis: ['setInterval', 'Date'], now: Date.now() });
+      var { bridge } = startService();
+      var chat = chatStore.createChat(keyHash, 'otris');
+      chatStore.updateChat(keyHash, chat.id, { threadId: 'thread-old' });
+      var deleteFails = true;
+      bridge.deleteThread = async function (threadId) {
+        bridge.calls.push({ method: 'deleteThread', args: [threadId] });
+        if (deleteFails) {
+          throw new Error('Die KI ist gerade nicht bereit.');
+        }
+      };
+
+      mock.timers.tick(31 * DAY_MS);
+      await waitForEventLoop();
+      deleteFails = false;
+      mock.timers.tick(6 * 60 * MINUTE_MS);
+      await waitForEventLoop();
+      mock.timers.tick(6 * 60 * MINUTE_MS);
+
+      assert.deepEqual(callsOf(bridge, 'deleteThread'), [{ method: 'deleteThread', args: ['thread-old'] }, { method: 'deleteThread', args: ['thread-old'] }]);
+    });
+
+    it('ends a turn whose chat vanished without throwing', async function () {
+      var { bridge, service, watcher } = startService({ holdTurns: true });
+      var chat = service.createChat(keyHash, 'otris', 'request-1');
+      await service.sendMessage(keyHash, chat.id, message('m1', 'Frage'));
+      await waitForEvent(watcher, 'turn_started');
+      chatStore.deleteChat(keyHash, chat.id);
+
+      bridge.emit({ type: 'turnCompleted', threadId: 'thread-1', turnId: 'turn-1', status: 'completed', durationMs: 1, error: null });
+
+      assert.equal(eventsOfType(watcher, 'turn_completed').length, 1);
+      assert.equal(service.listChats(keyHash).length, 0);
+    });
+
     it('repeats the cleanup every 6 hours', function () {
       mock.timers.enable({ apis: ['setInterval', 'Date'], now: Date.now() });
       var { bridge } = startService();
