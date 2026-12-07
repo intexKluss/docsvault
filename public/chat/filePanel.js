@@ -217,7 +217,17 @@ function createEntry(file) {
   deleteButton.setAttribute('aria-label', file.path + ' löschen');
   deleteButton.innerHTML = SVG_TRASH;
   deleteButton.addEventListener('click', function () {
-    deleteFile(file.path);
+    if (!confirm(file.path + ' aus dem Arbeitsordner löschen?')) {
+      return;
+    }
+
+    apiFetch(fileUrl(currentChatId, file.path), { method: 'DELETE' }).then(function (response) {
+      if (!response.ok) {
+        return readErrorMessage(response).then(showPanelError);
+      }
+    }).catch(function () {
+      showPanelError(DELETE_FAILED_MESSAGE);
+    });
   });
 
   entryEl.append(openButton, deleteButton);
@@ -230,19 +240,4 @@ function createEntry(file) {
     }, highlightMs);
   }
   return entryEl;
-}
-
-function deleteFile(path) {
-  if (!confirm(path + ' aus dem Arbeitsordner löschen?')) {
-    return;
-  }
-
-  var chatId = currentChatId;
-  apiFetch(fileUrl(chatId, path), { method: 'DELETE' }).then(function (response) {
-    if (!response.ok) {
-      return readErrorMessage(response).then(showPanelError);
-    }
-  }).catch(function () {
-    showPanelError(DELETE_FAILED_MESSAGE);
-  });
 }
