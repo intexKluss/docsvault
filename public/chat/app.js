@@ -62,6 +62,7 @@ var MAX_MESSAGE_LENGTH = 20000;
 var CONTEXT_WARN_PERCENT = 70;
 var CONTEXT_FULL_PERCENT = 90;
 var KEY_NOTICE_STORAGE_KEY = 'docsvaultKeyNotice';
+var VAULT_PREFIX_PATTERN = /^In [^:\n]+: /;
 
 var STATUS_ICONS = {
   loading: SVG_SPINNER,
@@ -98,6 +99,7 @@ var burnRateEl = document.getElementById('burn-rate');
 var contextUsageEl = document.getElementById('context-usage');
 var chatThemeButtonEl = document.getElementById('btn-theme');
 var landingThemeButtonEl = document.getElementById('landing-theme');
+var vaultCardsEl = document.getElementById('vault-cards');
 var mobileQuery = matchMedia('(max-width: 800px)');
 var chatListHandlers = { onOpen: openChat, onRename: renameChat, onDelete: deleteChat };
 
@@ -526,6 +528,7 @@ function handleWelcome(msg) {
   if (msg.burnRate) {
     updateBurnRate(msg.burnRate);
   }
+  renderVaultCards(msg.vaults);
   if (msg.vaults.length === 0) {
     landingInputEl.placeholder = 'Keine Dokumentation verfügbar';
     setStatus('error', 'Keine Dokumentation verfügbar. Bitte den Administrator kontaktieren.');
@@ -555,6 +558,34 @@ function handleWelcome(msg) {
     return;
   }
   landingInputEl.focus();
+}
+
+function renderVaultCards(vaults) {
+  vaultCardsEl.textContent = '';
+  for (var vaultIndex = 0; vaultIndex < vaults.length; vaultIndex++) {
+    var vault = vaults[vaultIndex];
+    var card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'vault-card';
+    card.title = vault.description;
+    card.dataset.name = vault.name;
+    card.innerHTML = '<span class="vault-card-head"><span class="vault-card-name"></span><span class="vault-card-date"></span></span><span class="vault-card-description"></span>';
+    card.querySelector('.vault-card-name').textContent = vault.name;
+    card.querySelector('.vault-card-description').textContent = vault.description;
+    if (vault.crawledAt) {
+      card.querySelector('.vault-card-date').textContent = 'Stand ' + new Date(vault.crawledAt).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    }
+    card.addEventListener('click', askInVault);
+    vaultCardsEl.appendChild(card);
+  }
+}
+
+function askInVault(event) {
+  landingInputEl.value = 'In ' + event.currentTarget.dataset.name + ': ' + landingInputEl.value.replace(VAULT_PREFIX_PATTERN, '');
+  landingInputEl.focus();
+  landingInputEl.setSelectionRange(landingInputEl.value.length, landingInputEl.value.length);
+  autoResize(landingInputEl);
+  updateSendButtons();
 }
 
 function showAiStatus() {
