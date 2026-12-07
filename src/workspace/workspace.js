@@ -15,7 +15,7 @@ var TEXT_SNIFF_BYTES = 8000;
 var SEGMENT_PATTERN = /^[\p{L}\p{N} ._()\[\]+@,'&=!#$%~-]{1,100}$/u;
 var DISALLOWED_NAME_CHARACTERS = /[^\p{L}\p{N} ._()\[\]+@,'&=!#$%~-]/gu;
 var RESERVED_NAME_PATTERN = /^(con|prn|aux|nul|conin\$|conout\$|com[0-9¹²³]|lpt[0-9¹²³]) *(\.|$)/i;
-var IMAGE_EXTENSIONS = ['.png', '.jpg', '.jpeg', '.gif', '.webp'];
+export var IMAGE_CONTENT_TYPES = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp' };
 var INVALID_PATH_MESSAGE = 'Ungültiger Pfad. Erwartet wird ein relativer Pfad wie ordner/datei.js.';
 
 export function resolveWorkspacePath(workspaceDir, relativePath) {
@@ -60,7 +60,7 @@ export function resolveWorkspacePath(workspaceDir, relativePath) {
 
 export function fileType(relativePath) {
   var extension = extname(relativePath).toLowerCase();
-  if (IMAGE_EXTENSIONS.includes(extension)) {
+  if (Object.hasOwn(IMAGE_CONTENT_TYPES, extension)) {
     return 'image';
   }
   if (extension === '.pdf') {

@@ -1,9 +1,7 @@
 import { basename, extname } from 'node:path';
 import express, { Router } from 'express';
 import { hashBrowserKey } from '../chat/chatStore.js';
-import { MAX_FILE_BYTES, MAX_WORKSPACE_BYTES, deleteWorkspaceFile, fileType, listWorkspace, readWorkspaceFile, uniqueWorkspaceName, writeWorkspaceFile } from '../workspace/workspace.js';
-
-var IMAGE_CONTENT_TYPES = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp' };
+import { IMAGE_CONTENT_TYPES, MAX_FILE_BYTES, MAX_WORKSPACE_BYTES, deleteWorkspaceFile, fileType, listWorkspace, readWorkspaceFile, uniqueWorkspaceName, writeWorkspaceFile } from '../workspace/workspace.js';
 
 export function createWorkspaceRouter(chatStore, chatService) {
   var router = Router();
