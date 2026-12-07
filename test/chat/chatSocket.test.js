@@ -115,7 +115,7 @@ describe('chat socket', { timeout: 10000 }, function () {
     var welcome = findMessages(secondTab, 'welcome')[0];
 
     assert.equal(welcome.protocol, 2);
-    assert.deepEqual(welcome.vaults, [{ toolPrefix: 'otris', name: 'otris', description: 'Test' }]);
+    assert.deepEqual(welcome.vaults, [{ toolPrefix: 'otris', name: 'otris', description: 'Test', crawledAt: null }]);
     assert.deepEqual(welcome.chats, [chat]);
     assert.equal(welcome.chats[0].running, false);
     assert.deepEqual(welcome.aiStatus, { state: 'ready', message: '' });

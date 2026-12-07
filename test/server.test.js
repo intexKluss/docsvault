@@ -14,6 +14,7 @@ var SEARCH_VAULTS = {
     meta: { name: 'otris', description: 'Test otris vault', toolPrefix: 'otris' },
     files: {
       'portalscript-api/DocFile.md': '# DocFile\n\nEine Klasse für Dateien.',
+      'manifest.json': '{"crawledAt":"2026-12-03T13:46:35.993Z"}',
       'portalscript-api/FileType.md': '# FileType\n\nDateityp Klasse.',
       'portalscript-api/Duplicate.md': '# Duplicate\n\n## First\n\n### Details\n\nFirst section body.\n\n## Second\n\n### Details\n\nNestedLocatorNeedle belongs to the second section.',
       'portalscript-api/Guide.md': '# Guide\n\nGeneric intro.\n\n## UniqueHeading\n\nGeneric body.',
@@ -99,14 +100,7 @@ describe('Server', function () {
       var vaultListing = await response.json();
       assert.ok(Array.isArray(vaultListing.vaults));
 
-      var listsOtris = false;
-      for (var vaultIndex = 0; vaultIndex < vaultListing.vaults.length; vaultIndex++) {
-        if (vaultListing.vaults[vaultIndex].toolPrefix === 'otris') {
-          listsOtris = true;
-          break;
-        }
-      }
-      assert.ok(listsOtris);
+      assert.deepEqual(vaultListing.vaults, [{ toolPrefix: 'otris', name: 'otris', description: 'Test otris vault', crawledAt: '2026-12-03T13:46:35.993Z' }]);
     });
   });
 

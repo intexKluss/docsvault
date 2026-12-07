@@ -254,7 +254,7 @@ Bis ein gültiges `hello` da ist, ignoriert der Server alles andere. Ein ungült
 ### Server an Client
 
 ```js
-{ type: 'welcome', protocol: 2, vaults: [{ toolPrefix, name, description }], chats: [ChatSummary], aiStatus: { state, message }, burnRate }
+{ type: 'welcome', protocol: 2, vaults: [{ toolPrefix, name, description, crawledAt }], chats: [ChatSummary], aiStatus: { state, message }, burnRate }
 { type: 'ai_status', state: 'starting'|'ready'|'restarting'|'error', message }
 { type: 'burn_rate', remaining, title }
 { type: 'chat_created', requestId, chat }

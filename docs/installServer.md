@@ -111,7 +111,7 @@ Zahlen müssen ganze Zahlen ab 1 sein, `1e3` gilt als 1000. Bei ungültigen Wert
 | `/help/` | Web UI | Hilfe zum Verbinden der Coding Agents |
 | `/changes.html` | Web UI | Änderungsverlauf der Vaults |
 | `/api/health` | REST | Status und Anzahl der Vaults |
-| `/api/vaults` | REST | Alle Vaults mit Präfix, Name und Beschreibung |
+| `/api/vaults` | REST | Alle Vaults mit Präfix, Name, Beschreibung und Stand (`crawledAt` aus der `manifest.json`, sonst `null`) |
 | `/api/<prefix>/changes` | REST | Änderungsverlauf eines Vaults |
 | `/api/<prefix>/changes/:id` | REST | Eine Änderung mit Diffs |
 | `/api/chats/:chatId/files` | REST | Arbeitsordner eines Chats: Liste, Dateien lesen, schreiben, löschen, `/api/chats/:chatId/uploads` zum Hochladen |

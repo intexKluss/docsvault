@@ -83,7 +83,7 @@ export async function createServer(options = {}) {
   var vaultSummaries = [];
   for (var registryIndex = 0; registryIndex < vaultRegistry.length; registryIndex++) {
     var vault = vaultRegistry[registryIndex];
-    vaultSummaries.push({ toolPrefix: vault.toolPrefix, name: vault.name, description: vault.description });
+    vaultSummaries.push({ toolPrefix: vault.toolPrefix, name: vault.name, description: vault.description, crawledAt: vault.crawledAt });
     try {
       var pdfs = await loadPdfTexts(vault.path, dataDir);
       console.log(`[server] ${vault.toolPrefix}: ${pdfs.pdfCount} pdfs, ${pdfs.extracted} read anew`);

@@ -36,13 +36,14 @@ export function loadVaultRegistry(vaultsRoot) {
   for (var folderIndex = 0; folderIndex < folderNames.length; folderIndex++) {
     var folderName = folderNames[folderIndex];
     var vaultDir = join(absoluteRoot, folderName);
-    var meta = readMeta(vaultDir);
+    var meta = readJsonObject(join(vaultDir, '_meta.json'));
     var name = readMetaText(meta, 'name', folderName);
     var vault = {
       name,
       description: readMetaText(meta, 'description', `Documentation vault '${name}'.`),
       toolPrefix: readMetaText(meta, 'toolPrefix', slugify(folderName)),
       searchHint: readMetaText(meta, 'searchHint', ''),
+      crawledAt: readMetaText(readJsonObject(join(vaultDir, 'manifest.json')), 'crawledAt', null),
       path: vaultDir,
     };
 
@@ -128,25 +129,24 @@ export function walkMarkdownTree(rootDir) {
   return tree;
 }
 
-function readMeta(vaultDir) {
-  var metaPath = join(vaultDir, '_meta.json');
-  if (!existsSync(metaPath)) {
+function readJsonObject(filePath) {
+  if (!existsSync(filePath)) {
     return null;
   }
 
   try {
-    var meta = JSON.parse(readFileSync(metaPath, 'utf8'));
+    var content = JSON.parse(readFileSync(filePath, 'utf8'));
   } catch (err) {
-    console.warn(`[vault-registry] ${metaPath}: invalid JSON (${err.message}), ignoring`);
+    console.warn(`[vault-registry] ${filePath}: invalid JSON (${err.message}), ignoring`);
     return null;
   }
 
-  if (!meta || typeof meta !== 'object' || Array.isArray(meta)) {
-    console.warn(`[vault-registry] ${metaPath}: _meta.json must be an object, ignoring`);
+  if (!content || typeof content !== 'object' || Array.isArray(content)) {
+    console.warn(`[vault-registry] ${filePath}: must be an object, ignoring`);
     return null;
   }
 
-  return meta;
+  return content;
 }
 
 function readMetaText(meta, key, fallback) {

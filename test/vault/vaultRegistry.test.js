@@ -113,6 +113,18 @@ describe('loadVaultRegistry: basic scan', function () {
 
     assert.equal(loadVaultRegistry(root)[0].searchHint, '');
   });
+
+  it('reads crawledAt from manifest.json, null without a manifest', function () {
+    var { root, cleanup } = createTempVaultsRoot({
+      otris: { meta: { toolPrefix: 'otris' }, files: { 'a.md': '#', 'manifest.json': '{"crawledAt":"2026-12-03T13:46:35.993Z","pages":1}' } },
+      squeeze: { meta: { toolPrefix: 'squeeze' }, files: { 'a.md': '#' } },
+    });
+    after(cleanup);
+
+    var registry = loadVaultRegistry(root);
+    assert.equal(registry[0].crawledAt, '2026-12-03T13:46:35.993Z');
+    assert.equal(registry[1].crawledAt, null);
+  });
 });
 
 describe('loadVaultRegistry: validation', function () {

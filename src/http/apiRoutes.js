@@ -25,7 +25,7 @@ export function createApiRouter(vaultRegistry, dataDir, fileListRateLimit) {
   var vaultSummaries = [];
   for (var vaultIndex = 0; vaultIndex < vaultRegistry.length; vaultIndex++) {
     var vault = vaultRegistry[vaultIndex];
-    vaultSummaries.push({ toolPrefix: vault.toolPrefix, name: vault.name, description: vault.description });
+    vaultSummaries.push({ toolPrefix: vault.toolPrefix, name: vault.name, description: vault.description, crawledAt: vault.crawledAt });
     registerVaultRoutes(router, vault, dataDir);
   }
 
