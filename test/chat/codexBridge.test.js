@@ -8,6 +8,7 @@ import { formatResetTime } from '../../src/chat/codexUsage.js';
 import { fakeAppServer, hangingHandler, rpcError } from '../helpers/fakeAppServer.js';
 
 var PROJECT_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+var CODEX_CWD = join(PROJECT_ROOT, 'data', 'codexCwd');
 var PACKAGE_VERSION = JSON.parse(readFileSync(join(PROJECT_ROOT, 'package.json'), 'utf8')).version;
 var ENV_NAMES = ['CODEX_MODEL', 'CODEX_PATH', 'CODEX_AUTO_COMPACT_TOKENS', 'API_TOKEN', 'NO_PROXY', 'no_proxy'];
 var REGISTRY = [
@@ -66,7 +67,7 @@ describe('CodexBridge', function () {
   });
 
   async function startBridge() {
-    bridge = new CodexBridge(REGISTRY, { spawnProcess: fake.spawnProcess, restartDelaysMs: [5, 20] });
+    bridge = new CodexBridge(REGISTRY, { cwd: CODEX_CWD, spawnProcess: fake.spawnProcess, restartDelaysMs: [5, 20] });
     bridge.onEvent(function (event) {
       events.push(event);
     });
@@ -95,6 +96,7 @@ describe('CodexBridge', function () {
         'app-server', '--listen', 'stdio://', '-c', 'web_search="disabled"', '-c', 'model_auto_compact_token_limit=400000',
         '--disable', 'shell_tool', '--disable', 'unified_exec', '--disable', 'view_image', '--disable', 'multi_agent', '--disable', 'goals',
         '--disable', 'image_generation', '--disable', 'apps', '--disable', 'plugins', '--disable', 'browser_use', '--disable', 'computer_use', '--disable', 'tool_suggest',
+        '--disable', 'skill_search', '--disable', 'skill_mcp_dependency_install', '--disable', 'sleep_tool', '--disable', 'hooks',
       ]);
     });
 
@@ -222,7 +224,7 @@ describe('CodexBridge', function () {
 
       var params = fake.requestsFor('thread/start')[0];
       assert.equal(params.model, 'gpt-6.2-sol');
-      assert.equal(params.cwd, PROJECT_ROOT);
+      assert.equal(params.cwd, CODEX_CWD);
       assert.equal(params.approvalPolicy, 'on-request');
       assert.equal(params.approvalsReviewer, 'user');
       assert.equal(params.sandbox, 'read-only');

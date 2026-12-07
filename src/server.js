@@ -1,3 +1,4 @@
+import { mkdirSync } from 'node:fs';
 import { createServer as createHttpServer } from 'node:http';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -95,7 +96,9 @@ export async function createServer(options = {}) {
 
   var chatStore = new ChatStore(chatDataDir);
   chatStore.loadIndex();
-  var bridge = options.bridge ?? new CodexBridge(vaultRegistry);
+  var codexCwd = join(chatDataDir, 'codexCwd');
+  mkdirSync(codexCwd, { recursive: true });
+  var bridge = options.bridge ?? new CodexBridge(vaultRegistry, { cwd: codexCwd });
   var rateLimiter = new RateLimiter(config);
   var chatService = new ChatService({ bridge, chatStore, vaultRegistry, maxActiveTurns: config.maxSessions });
 

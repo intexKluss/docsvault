@@ -1,6 +1,4 @@
 import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { readIntEnv } from '../http/env.js';
 import { AppServer } from './appServer.js';
 import { formatBurnRate, formatResetTime } from './codexUsage.js';
@@ -8,14 +6,16 @@ import { buildSystemPrompt } from './systemPrompt.js';
 
 var require = createRequire(import.meta.url);
 var PACKAGE_VERSION = require('../../package.json').version;
-var PROJECT_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 var CODEX_DEBUG = process.env.CODEX_DEBUG === '1' || process.env.CODEX_DEBUG === 'true';
 var DEFAULT_MODEL = 'gpt-6.2-sol';
 var MCP_SERVER_NAME = 'docsvault_chat';
 var REQUEST_TIMEOUT_MS = 30000;
 var THREAD_TIMEOUT_MS = 60000;
 var RESTART_DELAYS_MS = [1000, 2000, 5000, 10000, 30000];
-var DISABLED_FEATURES = ['shell_tool', 'unified_exec', 'view_image', 'multi_agent', 'goals', 'image_generation', 'apps', 'plugins', 'browser_use', 'computer_use', 'tool_suggest'];
+var DISABLED_FEATURES = [
+  'shell_tool', 'unified_exec', 'view_image', 'multi_agent', 'goals', 'image_generation', 'apps', 'plugins', 'browser_use', 'computer_use', 'tool_suggest',
+  'skill_search', 'skill_mcp_dependency_install', 'sleep_tool', 'hooks',
+];
 var FAST_MODE_PREFIX = '[SCHNELL] Der Nutzer will eine zügige Antwort. Recherchiere gezielt und vermeide unnötige Toolaufrufe, aber kürze nie auf Kosten von Vollständigkeit oder fachlicher Präzision.\n\n';
 var THOROUGH_MODE_PREFIX = '[GRÜNDLICH] Recherchiere gründlich. Lies alle nach dem Rechercheprotokoll relevanten Dokumente vollständig. Prüfe Voraussetzungen, Versionshinweise und Konsistenz, bevor du antwortest.\n\n';
 var STARTING_MESSAGE = 'Die KI startet gerade.';
@@ -41,6 +41,7 @@ var TURN_ERROR_MESSAGES = {
 
 export class CodexBridge {
   #vaultRegistry;
+  #cwd;
   #spawnProcess;
   #restartDelaysMs;
   #model;
@@ -65,6 +66,7 @@ export class CodexBridge {
 
   constructor(vaultRegistry, options = {}) {
     this.#vaultRegistry = vaultRegistry;
+    this.#cwd = options.cwd;
     this.#spawnProcess = options.spawnProcess;
     this.#restartDelaysMs = options.restartDelaysMs || RESTART_DELAYS_MS;
     this.#model = process.env.CODEX_MODEL || DEFAULT_MODEL;
@@ -143,7 +145,7 @@ export class CodexBridge {
     }
     var threadParams = {
       model: this.#model,
-      cwd: PROJECT_ROOT,
+      cwd: this.#cwd,
       approvalPolicy: 'on-request',
       approvalsReviewer: 'user',
       sandbox: 'read-only',

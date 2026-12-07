@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
@@ -78,6 +78,10 @@ describe('Server', function () {
       }
     }
     assert.ok(sawIndex);
+  });
+
+  it('gives codex an empty working folder under DATA_DIR', function () {
+    assert.deepEqual(readdirSync(join(testServer.dataDir, 'codexCwd')), []);
   });
 
   describe('REST API', function () {
