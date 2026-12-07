@@ -422,9 +422,6 @@ export function toolLabel(item) {
   if (labelKey === 'docsvault_check' && item.result) {
     return label + ': ' + item.result.split('\n')[0];
   }
-  if (labelKey === 'docsvault_check' && toolArguments.path) {
-    return label + ': ' + toolArguments.path;
-  }
   if (labelKey !== 'list' && labelKey !== 'overview' && toolArguments.path) {
     return label + ': ' + toolArguments.path;
   }
@@ -600,9 +597,7 @@ function createToolCard(item) {
   card.querySelector('summary').title = label;
   var argumentsCode = card.querySelector('code');
   argumentsCode.textContent = JSON.stringify(item.arguments || {}, null, 2);
-  if (window.hljs) {
-    hljs.highlightElement(argumentsCode);
-  }
+  hljs.highlightElement(argumentsCode);
   return card;
 }
 
@@ -699,9 +694,7 @@ function renderFinalMarkdown(element, text) {
   var preBlocks = element.querySelectorAll('pre');
   for (var blockIndex = 0; blockIndex < preBlocks.length; blockIndex++) {
     var pre = preBlocks[blockIndex];
-    if (window.hljs) {
-      hljs.highlightElement(pre.querySelector('code'));
-    }
+    hljs.highlightElement(pre.querySelector('code'));
 
     var copyButton = document.createElement('button');
     copyButton.className = 'code-copy-btn';
