@@ -424,7 +424,7 @@ Mit `DATA_DIR` vergleicht `src/vault/changeTracker.js` bei jedem Start die Markd
 ### Ablauf im Browser
 
 1. Fehlt `localStorage.docsvaultKeyNotice`, erscheint unten der Schlüsselhinweis. "Verstanden" setzt das Flag.
-2. Nach dem Verbinden schickt der Browser `hello`. `welcome` liefert Vaults, Chats, KI Status und Kontingent. Steht `#chat/<id>` im Hash und gibt es den Chat, folgt `open_chat`, sonst die Startansicht.
+2. Nach dem Verbinden schickt der Browser `hello`. `welcome` liefert Vaults, Chats, KI Status und Kontingent. Steht `#chat/<id>` im Hash und gibt es den Chat, folgt `open_chat`, sonst die Startansicht. Ein kaputt kodierter Hash zählt wie keiner.
 3. Bricht die Verbindung ab, verbindet der Browser ohne Grenze neu, Abstand min(Versuch, 10) s. Nur `close(4001)` beendet das. Nach dem neuen `welcome` öffnet er den angezeigten Chat noch einmal und rendert ihn aus `chat_opened` neu.
 4. Ein neuer Chat beginnt auf der Startansicht mit Vaultwahl. Vorgewählt ist der zuletzt in diesem Browser gewählte Vault (`localStorage.docsvaultVault`), sonst `otris`, sonst der erste. Die erste Nachricht oder der erste Upload ruft `ensureChat()`: `create_chat` mit `requestId`, nach `chat_created` sofort `open_chat`. Parallele Aufrufe teilen sich dasselbe Promise. Ein `error` mit derselben `requestId` oder ein Chatwechsel vor `chat_created` lehnt es ab, der Text geht dann zurück ins Eingabefeld.
 5. `chat_opened` rendert Verlauf und `live`, lädt das Dateipanel und setzt den Hash. Ein Chat ohne Verlauf, etwa nach einem Upload, bleibt auf der Startansicht.

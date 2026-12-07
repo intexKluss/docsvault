@@ -867,7 +867,11 @@ function chatIdFromHash() {
     return null;
   }
 
-  return decodeURIComponent(hashMatch[1]);
+  try {
+    return decodeURIComponent(hashMatch[1]);
+  } catch {
+    return null;
+  }
 }
 
 function sendJson(payload) {
