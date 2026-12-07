@@ -155,25 +155,28 @@ export class CodexBridge {
       config: { mcp_servers: { [MCP_SERVER_NAME]: mcpServer } },
     };
 
-    var loaded = null;
-    if (chat.threadId) {
-      try {
-        loaded = await this.#request('thread/resume', { threadId: chat.threadId, excludeTurns: true, ...threadParams }, THREAD_TIMEOUT_MS);
-      } catch (err) {
-        if (!err.message.includes('no rollout found')) {
-          console.error(`[codex] ${err.message}`);
-          throw describeThreadError(err);
-        }
-        console.warn(`[codex] thread ${chat.threadId} has no rollout, starting a new thread`);
+    try {
+      var loaded = null;
+      if (chat.threadId) {
+        loaded = await this.#request('thread/resume', { threadId: chat.threadId, excludeTurns: true, ...threadParams }, THREAD_TIMEOUT_MS).catch(function (err) {
+          if (!err.message.includes('no rollout found')) {
+            throw err;
+          }
+
+          console.warn(`[codex] thread ${chat.threadId} has no rollout, starting a new thread`);
+          return null;
+        });
       }
-    }
-    if (!loaded) {
-      try {
+      if (!loaded) {
         loaded = await this.#request('thread/start', threadParams, THREAD_TIMEOUT_MS);
-      } catch (err) {
-        console.error(`[codex] ${err.message}`);
-        throw describeThreadError(err);
       }
+    } catch (err) {
+      console.error(`[codex] ${err.message}`);
+      if (err.message.includes('required MCP servers failed to initialize')) {
+        throw new Error(DOCS_UNREACHABLE_MESSAGE, { cause: err });
+      }
+
+      throw new Error(GENERIC_MESSAGE, { cause: err });
     }
 
     var threadId = loaded.thread.id;
@@ -529,14 +532,6 @@ export class CodexBridge {
     this.#foreignConfigLogged = true;
     console.warn(`[codex] chat threads load ${source} from the codex config, give docsvault its own CODEX_HOME (docs/architecture.md, Chat Backend)`);
   }
-}
-
-function describeThreadError(err) {
-  if (err.message.includes('required MCP servers failed to initialize')) {
-    return new Error(DOCS_UNREACHABLE_MESSAGE, { cause: err });
-  }
-
-  return new Error(GENERIC_MESSAGE, { cause: err });
 }
 
 function buildInput(text, attachments, changedFiles) {
