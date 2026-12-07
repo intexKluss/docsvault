@@ -332,7 +332,9 @@ export class CodexBridge {
       case 'item/started':
         var startedItem = normalizeItem(params.item);
         if (!startedItem) {
-          logIgnored(method, params);
+          if (CODEX_DEBUG) {
+            console.log(`[codex] ${method} ${JSON.stringify(params).slice(0, 500)}`);
+          }
           return;
         }
 
@@ -411,7 +413,9 @@ export class CodexBridge {
         return;
 
       default:
-        logIgnored(method, params);
+        if (CODEX_DEBUG) {
+          console.log(`[codex] ${method} ${JSON.stringify(params).slice(0, 500)}`);
+        }
     }
   }
 
@@ -620,14 +624,6 @@ function normalizeItem(item) {
   }
 
   return null;
-}
-
-function logIgnored(method, params) {
-  if (!CODEX_DEBUG) {
-    return;
-  }
-
-  console.log(`[codex] ${method} ${JSON.stringify(params).slice(0, 500)}`);
 }
 
 function describeTurnError(turnError, mcpFailed, rateLimits) {
