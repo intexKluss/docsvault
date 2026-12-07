@@ -14,7 +14,7 @@ var THREAD_TIMEOUT_MS = 60000;
 var RESTART_DELAYS_MS = [1000, 2000, 5000, 10000, 30000];
 var DISABLED_FEATURES = [
   'shell_tool', 'unified_exec', 'view_image', 'multi_agent', 'goals', 'image_generation', 'apps', 'plugins', 'browser_use', 'computer_use', 'tool_suggest',
-  'skill_search', 'skill_mcp_dependency_install', 'sleep_tool', 'hooks',
+  'skill_search', 'skill_mcp_dependency_install', 'sleep_tool', 'hooks', 'memories',
 ];
 var FAST_MODE_PREFIX = '[SCHNELL] Der Nutzer will eine zügige Antwort. Recherchiere gezielt und vermeide unnötige Toolaufrufe, aber kürze nie auf Kosten von Vollständigkeit oder fachlicher Präzision.\n\n';
 var THOROUGH_MODE_PREFIX = '[GRÜNDLICH] Recherchiere gründlich. Lies alle nach dem Rechercheprotokoll relevanten Dokumente vollständig. Prüfe Voraussetzungen, Versionshinweise und Konsistenz, bevor du antwortest.\n\n';
