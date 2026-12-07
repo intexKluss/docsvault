@@ -447,7 +447,7 @@ Mit `DATA_DIR` vergleicht `src/vault/changeTracker.js` bei jedem Start die Markd
 
 ### Layout
 
-- Die Seitenleiste ist auf breiten Fenstern eine Spalte und lässt sich zuklappen. Unter 800 px ist sie eine Schublade mit Abdunklung, ein Klick auf einen Chat schließt sie.
+- Die Seitenleiste ist auf breiten Fenstern eine Spalte und lässt sich zuklappen, sie gleitet dabei per `margin-left` heraus und der Chat wächst mit. Unter 800 px ist sie eine Schublade mit Abdunklung, die per `transform` hereinfährt, ein Klick auf einen Chat schließt sie. Animiert wird erst ab dem ersten Klick (`sidebar-animate`), damit der Startzustand nicht ins Bild fährt, und mit `prefers-reduced-motion` gar nicht.
 - `#btn-new-chat` im Chat Header bleibt, erscheint aber nur bei zugeklappter Seitenleiste. Sonst reicht `#sidebar-new-chat`.
 - Startansicht, Chat und Schlüsselhinweis liegen in `.main-column`. Der Hinweis steht dort unten mittig, also mittig zur Chatspalte und nicht zur ganzen Seite.
 - `.hidden` blendet in `style.css` jedes Element mit `display: none !important` aus. Ausblenden mit Übergang läuft über `.faded`, etwa beim Status der Startansicht und beim Scrollbutton.

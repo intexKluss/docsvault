@@ -144,7 +144,12 @@ body.chat {
 }
 
 body.sidebar-hidden .sidebar {
-  display: none;
+  margin-left: calc(-1 * var(--sidebar-width));
+  visibility: hidden;
+}
+
+body.sidebar-animate .sidebar {
+  transition: margin-left var(--dur) var(--ease-out), visibility var(--dur);
 }
 
 .sidebar-top {
@@ -1573,12 +1578,29 @@ body.landing #chat {
     display: flex;
   }
 
-  body:not(.sidebar-hidden) .sidebar-backdrop {
+  body.sidebar-hidden .sidebar {
+    margin-left: 0;
+    transform: translateX(-100%);
+  }
+
+  body.sidebar-animate .sidebar {
+    transition: transform var(--dur) var(--ease-out), visibility var(--dur);
+  }
+
+  .sidebar-backdrop {
     display: block;
     position: fixed;
     inset: 0;
     z-index: 55;
     background: var(--overlay-bg);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--dur) var(--ease-out);
+  }
+
+  body:not(.sidebar-hidden) .sidebar-backdrop {
+    opacity: 1;
+    pointer-events: auto;
   }
 }
 

@@ -1025,10 +1025,11 @@ function toggleSpeed(event) {
 }
 
 function closeSidebar() {
-  document.body.classList.add('sidebar-hidden');
+  document.body.classList.add('sidebar-animate', 'sidebar-hidden');
 }
 
 function openSidebar() {
+  document.body.classList.add('sidebar-animate');
   document.body.classList.remove('sidebar-hidden');
 }
 
