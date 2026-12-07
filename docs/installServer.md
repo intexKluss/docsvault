@@ -98,7 +98,7 @@ docker inspect --format='{{.State.Health.Status}}' docsvault
 | `API_RATE_LIMIT_PER_MIN` | `60` | Requests auf `/api`, `/mcp`, `/sse` und `/messages` pro Minute und IP, zusammen gezählt. Der Chat Endpunkt `/mcp/chat` zählt nicht |
 | `ALLOWED_ORIGINS` | kein | Weitere erlaubte WebSocket Origins, mit Komma getrennt. Same origin ist immer erlaubt |
 | `ALLOW_NO_ORIGIN` | kein | Jeder Wert erlaubt WebSocket Verbindungen ohne Origin Header, also Clients außerhalb des Browsers |
-| `TRUST_PROXY` | kein | Express `trust proxy` hinter einem Reverse Proxy, zum Beispiel `loopback` oder die Anzahl der Proxies. `true` wird zu `loopback` |
+| `TRUST_PROXY` | kein | Express `trust proxy` hinter einem Reverse Proxy, zum Beispiel `loopback` oder die Anzahl der Proxies. `true` wird zu `loopback`, eine reine Zahl geht als Zahl an Express. REST, MCP und WebSocket bestimmen die Client IP damit gleich |
 
 Zahlen müssen ganze Zahlen ab 1 sein, `1e3` gilt als 1000. Bei ungültigen Werten wie `abc`, `50abc`, `1.5` oder `0` nimmt der Server den Default und schreibt eine Warnung ins Log.
 

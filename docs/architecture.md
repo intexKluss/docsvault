@@ -278,7 +278,7 @@ Ist `part` eines Reasoning Deltas größer als der letzte Teil, steht vor dem De
 - Die Turn Events von `turn_started` bis `turn_completed` und `file_changed` gehen nur an Sockets dieses Schlüssels, die den Chat offen haben.
 - Die direkte Antwort auf eine Anfrage, also `chat_opened`, `error` und `report_saved`, geht nur an den anfragenden Socket.
 
-`RATE_LIMIT_PER_MIN` zählt `message`, `create_chat`, `rename_chat`, `delete_chat` und `report`.
+`RATE_LIMIT_PER_MIN` zählt `message`, `create_chat`, `rename_chat`, `delete_chat` und `report` pro `req.ip`. Der Server setzt dafür den Prototyp des Upgrade Requests auf `app.request`, wie Express es bei jedem HTTP Request macht. Mit `TRUST_PROXY` gilt so dieselbe Regel wie für REST, ein gefälschtes `X-Forwarded-For` vor dem vertrauten Proxy zählt nicht.
 
 ### Ablauf einer Nachricht
 
@@ -484,7 +484,7 @@ Vier Module in `public/chat/`, eingebunden über die Exporte aus `filePanel.js` 
 - **Chats**: Browser Schlüssel mit 32 Zufallsbytes, der Server speichert nur den Hash. Fremde Chats sind nicht von unbekannten zu unterscheiden, beide ergeben 404. Der eigene Header `X-Docsvault-Key` erzwingt bei REST einen CORS Preflight.
 - **Arbeitsordner**: Pfadprüfung ohne `..`, absolute Pfade, Gerätenamen und Symlinks, Limits pro Datei und pro Chat. Dateien gehen mit `nosniff` raus, SVG und HTML nur als Text.
 - **MCP Chat Endpunkt**: nur Loopback, ein eigener Token pro Chat, der nur den Vault und den Arbeitsordner dieses Chats freigibt.
-- **Rate Limiting**: pro IP für WebSocket, `/api` und die externen MCP Endpunkte `/mcp`, `/sse` und `/messages`. Die IP aus `x-forwarded-for` zählt nur mit gesetztem `TRUST_PROXY`.
+- **Rate Limiting**: pro IP für WebSocket, `/api` und die externen MCP Endpunkte `/mcp`, `/sse` und `/messages`. Die IP aus `x-forwarded-for` zählt nur mit gesetztem `TRUST_PROXY` und nur so weit, wie Express den Proxies vertraut.
 - **WebSocket**: Origin Prüfung, erst nach gültigem `hello` nutzbar, 64 KB Payload Limit, Heartbeat alle 30 s. Ein Fehler bei einer Nachricht stoppt weder die Warteschlange noch den Prozess.
 - **XSS**: DOMPurify auf jeder Markdown Ausgabe, rohes HTML im Markdown wird escaped, `CSS.escape` in Selektoren
 - **Fehler**: generische Meldungen an den Client, Details nur im Log

@@ -104,6 +104,9 @@ export async function createServer(options = {}) {
   if (trustProxy === 'true') {
     trustProxy = 'loopback';
   }
+  if (/^\d+$/.test(trustProxy)) {
+    trustProxy = Number(trustProxy);
+  }
   if (trustProxy) {
     app.set('trust proxy', trustProxy);
   }
@@ -176,6 +179,7 @@ export async function createServer(options = {}) {
   });
 
   wss.on('connection', function (ws, req) {
+    Object.setPrototypeOf(req, app.request);
     ws.isAlive = true;
     ws.on('pong', function () {
       ws.isAlive = true;

@@ -103,7 +103,7 @@ async function handleMessage(ws, req, rawMessage, services) {
 
   if (msg.type === 'report') {
     try {
-      services.rateLimiter.checkRateLimit(getClientIp(req));
+      services.rateLimiter.checkRateLimit(req.ip);
     } catch (err) {
       sendReportError(ws, err.message);
       return;
@@ -115,7 +115,7 @@ async function handleMessage(ws, req, rawMessage, services) {
 
   try {
     if (RATE_LIMITED_TYPES.includes(msg.type)) {
-      services.rateLimiter.checkRateLimit(getClientIp(req));
+      services.rateLimiter.checkRateLimit(req.ip);
     }
     if (msg.type === 'message') {
       services.rateLimiter.validateMessage(msg.text);
@@ -205,32 +205,6 @@ function deliverEvent(ws, keyHash, event) {
     ws.openChatId = null;
   }
   sendJson(ws, event);
-}
-
-function getClientIp(req) {
-  var peerAddress = req.socket.remoteAddress || 'unknown';
-  if (!process.env.TRUST_PROXY || !req.headers['x-forwarded-for']) {
-    return peerAddress;
-  }
-
-  var forwardedChain = [];
-  var forwardedParts = req.headers['x-forwarded-for'].split(',');
-  for (var partIndex = 0; partIndex < forwardedParts.length; partIndex++) {
-    var address = forwardedParts[partIndex].trim();
-    if (address) {
-      forwardedChain.push(address);
-    }
-  }
-  if (forwardedChain.length === 0) {
-    return peerAddress;
-  }
-
-  var trustedHops = parseInt(process.env.TRUST_PROXY, 10);
-  if (trustedHops > 0) {
-    return forwardedChain[Math.max(forwardedChain.length - 1 - trustedHops, 0)];
-  }
-
-  return forwardedChain[0];
 }
 
 function sendReportError(ws, message) {
