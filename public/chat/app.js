@@ -688,7 +688,7 @@ function handleChatOpened(msg) {
   renderChat(msg.history, msg.live);
 
   var sentMessages = pendingMessages;
-  var lostMessages = 0;
+  var messageLost = false;
   pendingMessages = [];
   for (var pendingIndex = 0; pendingIndex < sentMessages.length; pendingIndex++) {
     var pending = sentMessages[pendingIndex];
@@ -699,7 +699,7 @@ function handleChatOpened(msg) {
     }
 
     if (!historyHasEntry(msg.history, pending.clientMessageId)) {
-      lostMessages++;
+      messageLost = true;
       showChatView();
       restoreMessage(pending);
       appendNotice('msg-error', 'Deine Nachricht kam wegen der unterbrochenen Verbindung nicht an. Sende sie bitte noch einmal.');
@@ -711,7 +711,7 @@ function handleChatOpened(msg) {
   renderVaultSelector();
   updateVaultBadge();
   showAiStatus();
-  if (msg.history.length > 0 || msg.live || pendingMessages.length > 0 || lostMessages > 0) {
+  if (msg.history.length > 0 || msg.live || pendingMessages.length > 0 || messageLost) {
     showChatView();
   } else {
     showLanding();

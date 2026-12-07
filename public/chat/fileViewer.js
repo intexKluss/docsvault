@@ -156,7 +156,7 @@ function loadFile() {
     });
   }).catch(function () {
     return { error: LOAD_FAILED_MESSAGE };
-  }).then(function (content) {
+  }).then(function (loadResult) {
     if (requestId !== loadRequestId) {
       return;
     }
@@ -167,24 +167,24 @@ function loadFile() {
     }
 
     showStatus('', '');
-    if (content.error) {
-      showMessage(content.error, 'error');
+    if (loadResult.error) {
+      showMessage(loadResult.error, 'error');
       return;
     }
-    if (content.imageUrl) {
-      showImage(content.imageUrl);
+    if (loadResult.imageUrl) {
+      showImage(loadResult.imageUrl);
       return;
     }
-    if (content.binary) {
+    if (loadResult.binary) {
       showMessage(BINARY_HINT, '');
       return;
     }
 
     lineBreak = '\n';
-    if (content.text.includes('\r\n')) {
+    if (loadResult.text.includes('\r\n')) {
       lineBreak = '\r\n';
     }
-    loadedText = content.text.replace(/\r\n?/g, '\n');
+    loadedText = loadResult.text.replace(/\r\n?/g, '\n');
     if (editing) {
       editorEl.value = loadedText;
       return;
