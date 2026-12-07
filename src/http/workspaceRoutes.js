@@ -84,6 +84,12 @@ export function createWorkspaceRouter(chatStore, chatService) {
     if (err.type === 'entity.too.large') {
       return res.status(413).json({ error: 'Datei zu groß (max. 10 MB)' });
     }
+    if (err.type === 'encoding.unsupported') {
+      return res.status(415).json({ error: 'Diese Kodierung des Uploads wird nicht unterstützt.' });
+    }
+    if (err instanceof URIError) {
+      return res.status(400).json({ error: 'Ungültige Zeichen in der Adresse.' });
+    }
     if (!err.status || err.status >= 500) {
       console.error(`[workspace] error: ${err.message}`);
       return res.status(500).json({ error: 'Interner Fehler.' });

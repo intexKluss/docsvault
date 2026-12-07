@@ -303,7 +303,7 @@ Ist `part` eines Reasoning Deltas größer als der letzte Teil, steht vor dem De
 | `DELETE /api/chats/:chatId/files/*path` | | `200 { change }`, danach `notifyFileChange` |
 
 - Ungültiger Schlüssel: `401 { error: 'Kein gültiger Schlüssel.' }`. Fremder oder unbekannter Chat: `404`.
-- Fehler kommen als `{ error }` mit der deutschen Meldung aus `workspace.js`.
+- Fehler kommen als `{ error }` mit der deutschen Meldung aus `workspace.js`. Die englischen Meldungen von Express bildet die Route ab: ein unbekanntes `Content-Encoding` gibt 415 „Diese Kodierung des Uploads wird nicht unterstützt.“, ein nicht dekodierbares `%` in der Adresse 400 „Ungültige Zeichen in der Adresse.“
 - Body Parser ist `express.raw({ type: function () { return true; }, limit: MAX_FILE_BYTES })`. Zu große Dateien ergeben 413 "Datei zu groß (max. 10 MB)", ein voller Chat 413 "Arbeitsordner voll (max. 50 MB pro Chat)" oder "Arbeitsordner voll (max. 500 Dateien pro Chat)".
 - `?name=` beim Upload muss ein String sein, ein doppelter Parameter kommt von Express als Array.
 - Express 5 liefert `*path` als Array, die Route verbindet es mit `/`.

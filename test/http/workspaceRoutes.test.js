@@ -283,6 +283,16 @@ describe('workspace routes', function () {
       assert.equal(notified.length, 1);
       assert.equal(notified[0].source, 'user');
     });
+
+    it('answers an unknown encoding and a broken address in German', async function () {
+      var encoded = await fetch(`${baseUrl}/api/chats/${chat.id}/files/a.txt`, { method: 'PUT', headers: { 'X-Docsvault-Key': BROWSER_KEY, 'Content-Encoding': 'evil' }, body: 'x' });
+      var broken = await request('GET', `/api/chats/${chat.id}/files/%E0%A4%A`);
+
+      assert.equal(encoded.status, 415);
+      assert.deepEqual(await encoded.json(), { error: 'Diese Kodierung des Uploads wird nicht unterstützt.' });
+      assert.equal(broken.status, 400);
+      assert.deepEqual(await broken.json(), { error: 'Ungültige Zeichen in der Adresse.' });
+    });
   });
 
   function request(method, path, options = {}) {
