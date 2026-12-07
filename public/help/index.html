@@ -2,19 +2,13 @@
 <html lang="de">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; font-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; font-src 'self' data:; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>docsvault Installation</title>
   <link rel="icon" type="image/png" href="/logo.png">
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="help.css">
-  <script>
-    document.documentElement.setAttribute('data-theme', 'dark');
-    try {
-      document.documentElement.setAttribute('data-theme', localStorage.getItem('theme') || 'dark');
-    } catch {
-    }
-  </script>
+  <script src="/theme.js"></script>
 </head>
 <body>
   <a href="#main" class="help-skip-link">Zum Inhalt springen</a>
