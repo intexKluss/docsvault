@@ -216,21 +216,23 @@ describe('chat socket', { timeout: 10000 }, function () {
     }
   });
 
-  it('counts chat requests against the rate limit but not open_chat', async function () {
-    limitedServer = await startTestServer(VAULTS, fakeBridge(), { RATE_LIMIT_PER_MIN: '2' });
+  it('counts chat requests and open_chat against the rate limit', async function () {
+    limitedServer = await startTestServer(VAULTS, fakeBridge(), { RATE_LIMIT_PER_MIN: '3' });
     var client = await connect(newKey(), limitedServer.port);
     var chat = await createChat(client);
 
-    for (var openIndex = 0; openIndex < 3; openIndex++) {
-      send(client, { type: 'open_chat', chatId: chat.id });
-    }
-    await waitForMessage(client, 'chat_opened', null, 3);
+    send(client, { type: 'open_chat', chatId: chat.id });
+    await waitForMessage(client, 'chat_opened');
     send(client, { type: 'rename_chat', chatId: chat.id, title: 'Eins' });
+    send(client, { type: 'open_chat', chatId: chat.id });
     send(client, { type: 'create_chat', requestId: 'zu-viel', vault: 'otris' });
-    var limitError = await waitForMessage(client, 'error');
+    var openError = await waitForMessage(client, 'error');
+    var createError = await waitForMessage(client, 'error', null, 2);
 
-    assert.match(limitError.message, /zu schnell/);
-    assert.equal(limitError.requestId, 'zu-viel');
+    assert.match(openError.message, /zu schnell/);
+    assert.equal(openError.chatId, chat.id);
+    assert.equal(createError.requestId, 'zu-viel');
+    assert.equal(findMessages(client, 'chat_opened').length, 1);
     assert.equal(findMessages(client, 'chat_created').length, 1);
   });
 });

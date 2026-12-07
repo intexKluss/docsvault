@@ -9,6 +9,8 @@ var AUTO_TITLE_LENGTH = 60;
 var MAX_ATTACHMENTS = 10;
 var MAX_CLIENT_MESSAGE_ID_LENGTH = 100;
 var MAX_TOOL_TEXT_LENGTH = 2000;
+var MAX_OPENED_HISTORY_ENTRIES = 500;
+var MAX_CHANGED_FILES = 50;
 var INACTIVE_CHAT_MS = 30 * 24 * 60 * 60 * 1000;
 var CLEANUP_INTERVAL_MS = 6 * 60 * 60 * 1000;
 var IDLE_THREAD_MS = 30 * 60 * 1000;
@@ -135,7 +137,7 @@ export class ChatService {
     if (turn) {
       live = { turnId: turn.turnId, mode: turn.mode, startedAt: turn.startedAt, items: turn.items };
     }
-    return { chat, history, live };
+    return { chat, history: history.slice(-MAX_OPENED_HISTORY_ENTRIES), live };
   }
 
   renameChat(keyHash, chatId, title) {
@@ -328,7 +330,7 @@ export class ChatService {
 
     if (source === 'user') {
       var changedFiles = this.#changedFiles.get(chatId) || [];
-      if (!changedFiles.includes(change.path)) {
+      if (changedFiles.length < MAX_CHANGED_FILES && !changedFiles.includes(change.path)) {
         changedFiles.push(change.path);
       }
       this.#changedFiles.set(chatId, changedFiles);

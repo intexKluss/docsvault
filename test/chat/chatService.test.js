@@ -601,6 +601,20 @@ describe('ChatService', function () {
       assert.deepEqual(historyKinds(chatStore.readHistory(keyHash, chat.id)), ['user', 'agentText', 'turnEnd']);
     });
 
+    it('sends only the last 500 history entries', async function () {
+      var chat = chatStore.createChat(keyHash, 'otris');
+      for (var entryIndex = 0; entryIndex < 501; entryIndex++) {
+        chatStore.appendHistory(keyHash, chat.id, { kind: 'notice', id: 'n' + entryIndex, text: 'Hinweis', at: chat.createdAt });
+      }
+      var { service } = startService();
+
+      var history = service.openChat(keyHash, chat.id).history;
+
+      assert.equal(history.length, 500);
+      assert.equal(history[0].id, 'n1');
+      assert.equal(history[499].id, 'n500');
+    });
+
     it('updates lastActiveAt and rejects chats of another key', async function () {
       var chat = chatStore.createChat(keyHash, 'otris');
       chatStore.updateChat(keyHash, chat.id, { lastActiveAt: new Date(Date.now() - DAY_MS).toISOString() });
@@ -763,6 +777,22 @@ describe('ChatService', function () {
       var fileEvent = eventsOfType(watcher, 'file_changed')[2];
       assert.deepEqual(fileEvent, { type: 'file_changed', chatId: chat.id, source: 'user', path: 'b.js', change: 'deleted', size: 0, diff: null });
       assert.deepEqual(historyKinds(chatStore.readHistory(keyHash, chat.id)), ['user', 'agentText', 'turnEnd', 'user', 'agentText', 'turnEnd']);
+    });
+
+    it('passes at most 50 changed paths to the next turn', async function () {
+      var { bridge, service, watcher } = startService();
+      var chat = service.createChat(keyHash, 'otris', 'request-1');
+
+      for (var fileIndex = 0; fileIndex < 60; fileIndex++) {
+        service.notifyFileChange(keyHash, chat.id, { path: 'datei' + fileIndex + '.js', kind: 'created', size: 1, diff: null }, 'user');
+      }
+      await service.sendMessage(keyHash, chat.id, message('m1', 'Frage'));
+      await waitForEvent(watcher, 'turn_completed');
+
+      var changedFiles = callsOf(bridge, 'startTurn')[0].args[1].changedFiles;
+      assert.equal(changedFiles.length, 50);
+      assert.equal(changedFiles[49], 'datei49.js');
+      assert.equal(eventsOfType(watcher, 'file_changed').length, 60);
     });
 
     it('passes user changes into a steer', async function () {

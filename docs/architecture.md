@@ -149,7 +149,7 @@ Den vorhandenen `auth.json` zu kopieren ist keine Lösung: Der ChatGPT Login rot
 - **Neustart der KI:** Bei `status` `restarting` enden alle laufenden Turns mit `failed` und "Die KI wurde neu gestartet, die laufende Antwort ist verloren. Bitte frag noch einmal.", auch solche, deren `turn/started` die Bridge nie gesehen hat.
 - **Items:** `item_started` legt ein LiveItem an, Deltas hängen Text an. Ein neuer Reasoning Teil beginnt mit einer Leerzeile, der letzte Teil steht als `part` im LiveItem. `item_completed` schreibt den Eintrag und nimmt das Item aus dem Snapshot. Am Turnende schließt `ChatService` offene Items selbst ab, Text aus den Deltas, offene Tools als `failed`. `arguments` und `result` von Tools sind schon im LiveItem auf 2000 Zeichen gekürzt.
 - **Kontext verloren:** Liefert `ensureThread` für einen Chat mit Thread eine neue ID, kommt die `notice` "Der bisherige Gesprächskontext ist verloren gegangen.", live als `item_completed`.
-- **Dateien:** `notifyFileChange(..., 'agent')` speichert im laufenden Turn einen `fileChange`, `'user'` merkt den Pfad für `changedFiles` des nächsten Turns oder Nachschiebens. Beide senden `file_changed`.
+- **Dateien:** `notifyFileChange(..., 'agent')` speichert im laufenden Turn einen `fileChange`, `'user'` merkt den Pfad für `changedFiles` des nächsten Turns oder Nachschiebens, höchstens 50 Pfade. Beide senden `file_changed`.
 - **Löschen:** erst `interruptTurn`, dann den Chat, dann `deleteThread`. Solange der Abbruch läuft, gilt der Chat als gelöscht, `sendMessage`, `openChat` und ein zweites `deleteChat` antworten mit 404, auch ein Nachschieben, dessen Steer gerade scheitert. Danach entfernt `ChatService` nur den eigenen Turn. Ein Turn, der schon endete, während sein Thread lud, ruft `startTurn` nicht mehr auf.
 - **Aufräumen:** `start()` löscht Chats ohne laufenden Turn, deren `lastActiveAt` älter als 30 Tage ist, schickt dafür `chat_deleted` und wiederholt das alle 6 h. Ein gescheitertes `deleteThread` steht mit Thread ID im Log und wird beim nächsten Lauf wiederholt, bis zum Neustart des Servers. Alle 5 min entlädt es Threads ohne Turn, die 30 min ungenutzt waren. `lastActiveAt` setzen `open_chat`, jede angenommene Nachricht und jedes Turnende.
 - **Bug Report:** braucht `hello`, übernimmt `chatId` nur für einen Chat des Schlüssels und filtert die Serverlogs auf Chat und Thread ID plus `[server]` Zeilen.
@@ -251,7 +251,7 @@ Bis ein gültiges `hello` da ist, ignoriert der Server alles andere. Ein ungült
 { type: 'chat_created', requestId, chat }
 { type: 'chat_updated', chat }                          // Titel, lastActiveAt, running
 { type: 'chat_deleted', chatId }
-{ type: 'chat_opened', chat, history: [HistoryEntry], live: { turnId, mode, startedAt, items: [LiveItem] } | null }
+{ type: 'chat_opened', chat, history: [HistoryEntry], live: { turnId, mode, startedAt, items: [LiveItem] } | null }   // history: die letzten 500 Einträge
 { type: 'turn_started', chatId, turnId, mode, startedAt }
 { type: 'user_message', chatId, entry }                 // user Eintrag, bestätigt auch die clientMessageId
 { type: 'item_started', chatId, item: LiveItem }
@@ -278,7 +278,7 @@ Ist `part` eines Reasoning Deltas größer als der letzte Teil, steht vor dem De
 - Die Turn Events von `turn_started` bis `turn_completed` und `file_changed` gehen nur an Sockets dieses Schlüssels, die den Chat offen haben.
 - Die direkte Antwort auf eine Anfrage, also `chat_opened`, `error` und `report_saved`, geht nur an den anfragenden Socket.
 
-`RATE_LIMIT_PER_MIN` zählt `message`, `create_chat`, `rename_chat`, `delete_chat` und `report` pro `req.ip`. Der Server setzt dafür den Prototyp des Upgrade Requests auf `app.request`, wie Express es bei jedem HTTP Request macht. Mit `TRUST_PROXY` gilt so dieselbe Regel wie für REST, ein gefälschtes `X-Forwarded-For` vor dem vertrauten Proxy zählt nicht.
+`RATE_LIMIT_PER_MIN` zählt `message`, `create_chat`, `open_chat`, `rename_chat`, `delete_chat` und `report` pro `req.ip`. Der Server setzt dafür den Prototyp des Upgrade Requests auf `app.request`, wie Express es bei jedem HTTP Request macht. Mit `TRUST_PROXY` gilt so dieselbe Regel wie für REST, ein gefälschtes `X-Forwarded-For` vor dem vertrauten Proxy zählt nicht.
 
 ### Ablauf einer Nachricht
 
