@@ -1,3 +1,4 @@
+import { createRequire } from 'node:module';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { SSEServerTransport } from '@modelcontextprotocol/sdk/server/sse.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
@@ -12,6 +13,8 @@ import { READONLY_TOOL, textContent } from './toolShared.js';
 import { registerWorkspaceTools } from './workspaceTools.js';
 import { DEFAULT_READ_LENGTH, DEFAULT_MAX_RESULTS, MAX_READ_LENGTH, MAX_RESULTS } from '../vault/vault.js';
 
+var require = createRequire(import.meta.url);
+var PACKAGE_VERSION = require('../../package.json').version;
 var MAX_SSE_SESSIONS = readIntEnv('MAX_SSE_SESSIONS', 100);
 var LOOPBACK_ADDRESSES = ['127.0.0.1', '::1', '::ffff:127.0.0.1'];
 var BASE_INSTRUCTIONS = `Read-only documentation. Every vault has its own tool prefix.
@@ -27,7 +30,7 @@ Rules:
 var sseSessions = new Map();
 
 export function createMcpServer(vaultRegistry, chat) {
-  var server = new McpServer({ name: 'docsvault', version: '0.3.0' }, { instructions: buildInstructions(vaultRegistry) });
+  var server = new McpServer({ name: 'docsvault', version: PACKAGE_VERSION }, { instructions: buildInstructions(vaultRegistry) });
   for (var vaultIndex = 0; vaultIndex < vaultRegistry.length; vaultIndex++) {
     registerVaultTools(server, vaultRegistry[vaultIndex]);
   }
