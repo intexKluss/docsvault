@@ -86,7 +86,7 @@ Browser ──WS v2──> chatSocket ──> ChatService ──> CodexBridge �
 
 - **CodexBridge** startet beim Serverstart genau einen `codex app-server` und startet ihn nach einem Absturz neu.
 - **ChatService** bildet jeden Chat auf einen Codex Thread ab, startet Turns, reicht Nachrichten während einer laufenden Antwort per `turn/steer` weiter und bricht per `turn/interrupt` ab. Den Verlauf schreibt er über `ChatStore` nach `DATA_DIR`, die Events verteilt er an alle WebSockets desselben Browser Schlüssels.
-- **MCP pro Thread**: Codex erreicht docsvault über `http://127.0.0.1:<PORT>/mcp/chat/<mcpToken>`. Der Token bestimmt Chat und Arbeitsordner. Dort gibt es die Vault Tools aller Vaults, `workspace_*`, `docsvault_skill` und `docsvault_check`. Welchen Bereich eine Frage braucht, entscheidet das Modell, die Suchindizes bleiben pro Vault getrennt.
+- **MCP pro Thread**: Codex erreicht docsvault über `http://127.0.0.1:<PORT>/mcp/chat/<mcpToken>`. Der Token bestimmt Chat und Arbeitsordner. Dort gibt es die Vault Tools aller Vaults, `workspace_*`, `docsvault_skill` und `docsvault_check`. Welchen Bereich eine Frage braucht, entscheidet das Modell, die Suchindizes bleiben pro Vault getrennt. Der System Prompt listet dafür jeden Vault mit Name, Beschreibung und Toolnamen, das Modell nimmt pro Frage den passenden Bereich, bei Fragen über mehrere Produkte mehrere, und fragt nur bei echter Unklarheit nach.
 - **Transport**: Dateien laufen über REST, alles andere über den WebSocket.
 
 Externe MCP Clients gehen direkt auf `/mcp` oder auf `/sse` und `/messages` und sehen nur die Vault Tools und `docsvault_check`.

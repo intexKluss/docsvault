@@ -31,6 +31,16 @@ describe('buildSystemPrompt', function () {
     assert.ok(prompt.includes('intex_regeln_search'));
   });
 
+  it('lets the model choose the matching vault per question, several for questions across products', function () {
+    var prompt = buildSystemPrompt(REGISTRY);
+
+    assert.match(prompt, /- \*\*otris DOCUMENTS API\*\*: otris Doku\.\n  Tools: otris_overview, otris_search, otris_read, otris_list/);
+    assert.match(prompt, /- \*\*Intex Regeln\*\*: Firmenrichtlinien\.\n  Tools: intex_regeln_overview, intex_regeln_search, intex_regeln_read, intex_regeln_list/);
+    assert.match(prompt, /Die Tools jedes Wissensbereichs tragen dessen Präfix, siehe die Liste oben\. Wähle für jede Frage den passenden Bereich und nutze dessen Tools\./);
+    assert.match(prompt, /Betrifft eine Frage mehrere Bereiche, etwa zwei Produkte, nutze die Tools aller passenden Bereiche\./);
+    assert.match(prompt, /Frag nur bei echter Unklarheit nach, welcher Bereich gemeint ist\./);
+  });
+
   it('handles empty registry gracefully (no tools mentioned)', function () {
     var prompt = buildSystemPrompt([]);
 
