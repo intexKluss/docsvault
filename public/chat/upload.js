@@ -113,7 +113,7 @@ function addFiles(fileList) {
   var uploads = [];
   for (var fileIndex = 0; fileIndex < fileList.length; fileIndex++) {
     var file = fileList[fileIndex];
-    var attachment = { path: null, name: file.name, isImage: IMAGE_NAME_PATTERN.test(file.name), size: file.size, state: 'uploading', error: '', previewUrl: '' };
+    var attachment = { path: null, name: file.name, size: file.size, state: 'uploading', error: '', previewUrl: '' };
     attachments.push(attachment);
     if (file.size > MAX_FILE_BYTES) {
       failAttachment(attachment, TOO_LARGE_MESSAGE);
@@ -125,7 +125,7 @@ function addFiles(fileList) {
     }
 
     activeCount++;
-    if (attachment.isImage) {
+    if (IMAGE_NAME_PATTERN.test(file.name)) {
       readPreview(attachment, file);
     }
     uploads.push({ attachment, file });
@@ -227,7 +227,6 @@ function uploadFile(chatId, attachment, file) {
       attachment.state = 'done';
       attachment.path = result.file.path;
       attachment.name = result.file.path;
-      attachment.isImage = result.file.type === 'image';
     });
   }).catch(function () {
     failAttachment(attachment, UPLOAD_FAILED_MESSAGE);
