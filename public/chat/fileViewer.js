@@ -172,7 +172,14 @@ function loadFile() {
       return;
     }
     if (loadResult.imageUrl) {
-      showImage(loadResult.imageUrl);
+      var frameEl = document.createElement('div');
+      frameEl.className = 'file-image';
+      var imageEl = document.createElement('img');
+      imageEl.src = loadResult.imageUrl;
+      imageEl.alt = viewedFile.path;
+      frameEl.appendChild(imageEl);
+      bodyEl.replaceChildren(frameEl);
+      showButtons('none');
       return;
     }
     if (loadResult.binary) {
@@ -227,18 +234,6 @@ function showConflict(change) {
   reloadButton.textContent = 'Neu laden';
   reloadButton.addEventListener('click', discardEdits);
   statusEl.appendChild(reloadButton);
-}
-
-function showImage(imageUrl) {
-  editing = false;
-  var frameEl = document.createElement('div');
-  frameEl.className = 'file-image';
-  var imageEl = document.createElement('img');
-  imageEl.src = imageUrl;
-  imageEl.alt = viewedFile.path;
-  frameEl.appendChild(imageEl);
-  bodyEl.replaceChildren(frameEl);
-  showButtons('none');
 }
 
 function startEditing() {
