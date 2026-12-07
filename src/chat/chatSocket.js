@@ -26,9 +26,6 @@ export function handleChatSocket(ws, req, services) {
   ws.clientId = randomUUID();
   ws.messageQueue = [];
   ws.processing = false;
-  ws.keyHash = null;
-  ws.openChatId = null;
-  ws.unsubscribe = null;
 
   ws.on('message', function (rawMessage) {
     if (ws.messageQueue.length >= MAX_QUEUED_MESSAGES) {
