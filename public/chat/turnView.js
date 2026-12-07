@@ -389,17 +389,39 @@ export function showFileChange(change, turnId) {
   card.innerHTML = '<summary>' + SVG_FILE + '<span class="file-change-path"></span><span class="file-change-kind"></span></summary>';
   card.querySelector('.file-change-path').textContent = change.path;
   card.querySelector('.file-change-kind').textContent = FILE_CHANGE_LABELS[change.change];
-
-  if (change.diff) {
-    var summary = card.querySelector('summary');
-    summary.insertAdjacentHTML('beforeend', '<span class="stat plus"></span><span class="stat minus"></span>' + SVG_CHEVRON);
-    summary.querySelector('.plus').textContent = '+' + change.diff.additions;
-    summary.querySelector('.minus').textContent = '-' + change.diff.deletions;
-    card.appendChild(createDiffBody(change.diff));
-    card.open = change.diff.lines.length <= OPEN_DIFF_MAX_LINES;
+  block.appendChild(card);
+  if (!change.diff) {
+    return;
   }
 
-  block.appendChild(card);
+  var summary = card.querySelector('summary');
+  summary.insertAdjacentHTML('beforeend', '<span class="stat plus"></span><span class="stat minus"></span>' + SVG_CHEVRON);
+  summary.querySelector('.plus').textContent = '+' + change.diff.additions;
+  summary.querySelector('.minus').textContent = '-' + change.diff.deletions;
+
+  var diffEl = document.createElement('div');
+  diffEl.className = 'diff';
+  for (var lineIndex = 0; lineIndex < change.diff.lines.length; lineIndex++) {
+    var line = change.diff.lines[lineIndex];
+    var lineEl = document.createElement('div');
+    lineEl.textContent = line;
+    if (line.startsWith('@@')) {
+      lineEl.className = 'line-hunk';
+    } else if (line.startsWith('+')) {
+      lineEl.className = 'line-add';
+    } else if (line.startsWith('-')) {
+      lineEl.className = 'line-del';
+    }
+    diffEl.appendChild(lineEl);
+  }
+  if (change.diff.truncated) {
+    var noteEl = document.createElement('div');
+    noteEl.className = 'line-note';
+    noteEl.textContent = 'Diff gekürzt, weitere Änderungen werden nicht angezeigt.';
+    diffEl.appendChild(noteEl);
+  }
+  card.appendChild(diffEl);
+  card.open = change.diff.lines.length <= OPEN_DIFF_MAX_LINES;
 }
 
 export function finishTurn(entry) {
@@ -806,32 +828,6 @@ function renderFinalMarkdown(element, text) {
     copyButton.innerHTML = COPY_BUTTON_HTML;
     pre.insertAdjacentElement('afterend', copyButton);
   }
-}
-
-function createDiffBody(diff) {
-  var diffEl = document.createElement('div');
-  diffEl.className = 'diff';
-  for (var lineIndex = 0; lineIndex < diff.lines.length; lineIndex++) {
-    var line = diff.lines[lineIndex];
-    var lineEl = document.createElement('div');
-    lineEl.textContent = line;
-    if (line.startsWith('@@')) {
-      lineEl.className = 'line-hunk';
-    } else if (line.startsWith('+')) {
-      lineEl.className = 'line-add';
-    } else if (line.startsWith('-')) {
-      lineEl.className = 'line-del';
-    }
-    diffEl.appendChild(lineEl);
-  }
-
-  if (diff.truncated) {
-    var noteEl = document.createElement('div');
-    noteEl.className = 'line-note';
-    noteEl.textContent = 'Diff gekürzt, weitere Änderungen werden nicht angezeigt.';
-    diffEl.appendChild(noteEl);
-  }
-  return diffEl;
 }
 
 function finishWorkSteps(block, durationMs) {
