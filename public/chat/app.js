@@ -62,6 +62,7 @@ var INPUT_MAX_HEIGHT_PX = 200;
 var MAX_MESSAGE_LENGTH = 20000;
 var CONTEXT_WARN_PERCENT = 70;
 var CONTEXT_FULL_PERCENT = 90;
+var MAX_TITLE_LENGTH = 80;
 var KEY_NOTICE_STORAGE_KEY = 'docsvaultKeyNotice';
 var VAULT_PREFIX_PATTERN = /^In [^:\n]+: /;
 
@@ -102,7 +103,6 @@ var chatThemeButtonEl = document.getElementById('btn-theme');
 var landingThemeButtonEl = document.getElementById('landing-theme');
 var vaultCardsEl = document.getElementById('vault-cards');
 var mobileQuery = matchMedia('(max-width: 800px)');
-var chatListHandlers = { onOpen: openChat, onRename: renameChat, onDelete: deleteChat };
 
 var ws = null;
 var connected = false;
@@ -182,6 +182,7 @@ sidebarCloseButtonEl.addEventListener('click', closeSidebar);
 sidebarBackdropEl.addEventListener('click', closeSidebar);
 landingSidebarOpenButtonEl.addEventListener('click', openSidebar);
 chatSidebarOpenButtonEl.addEventListener('click', openSidebar);
+chatListEl.addEventListener('click', handleChatListClick);
 chatThemeButtonEl.addEventListener('click', toggleTheme);
 landingThemeButtonEl.addEventListener('click', toggleTheme);
 
@@ -213,6 +214,42 @@ function isTurnRunning() {
   return Boolean(runningTurnId) || (chatIndex > -1 && chats[chatIndex].running);
 }
 
+function handleChatListClick(event) {
+  var button = event.target.closest('button[data-action]');
+  if (!button) {
+    return;
+  }
+
+  var item = button.closest('.chat-item');
+  var chatId = item.dataset.chatId;
+  var title = item.querySelector('.chat-item-title').textContent;
+  if (button.dataset.action === 'open') {
+    openChat(chatId);
+    return;
+  }
+
+  if (button.dataset.action === 'rename') {
+    var enteredTitle = prompt('Neuer Name für den Chat:', title);
+    if (enteredTitle === null) {
+      return;
+    }
+
+    var newTitle = enteredTitle.trim().slice(0, MAX_TITLE_LENGTH);
+    if (!newTitle || newTitle === title) {
+      return;
+    }
+
+    sendJson({ type: 'rename_chat', chatId, title: newTitle });
+    return;
+  }
+
+  if (!confirm('Chat „' + title + '“ löschen? Verlauf und Dateien im Arbeitsordner gehen dabei verloren.')) {
+    return;
+  }
+
+  sendJson({ type: 'delete_chat', chatId });
+}
+
 function openChat(chatId) {
   closeSidebarOnMobile();
   if (chatId === activeChatId) {
@@ -230,14 +267,6 @@ function openChat(chatId) {
   sendJson({ type: 'open_chat', chatId });
   renderChats();
   updateSendButtons();
-}
-
-function renameChat(chatId, title) {
-  sendJson({ type: 'rename_chat', chatId, title });
-}
-
-function deleteChat(chatId) {
-  sendJson({ type: 'delete_chat', chatId });
 }
 
 function ensureChat() {
@@ -686,7 +715,7 @@ function renderChats() {
   chats.sort(function (left, right) {
     return Date.parse(right.lastActiveAt) - Date.parse(left.lastActiveAt);
   });
-  renderChatList(chatListEl, chats, activeChatId, chatListHandlers);
+  renderChatList(chatListEl, chats, activeChatId);
 }
 
 function startNewChat() {
