@@ -120,56 +120,46 @@ function loadFiles() {
       showPanelError(listing.error);
       return;
     }
-    renderFiles(listing);
+
+    var root = { folders: [], files: [] };
+    var foldersByPath = {};
+    for (var fileIndex = 0; fileIndex < listing.files.length; fileIndex++) {
+      var file = listing.files[fileIndex];
+      var parts = file.path.split('/');
+      var folder = root;
+      var folderPath = '';
+      for (var partIndex = 0; partIndex < parts.length - 1; partIndex++) {
+        folderPath += parts[partIndex] + '/';
+        if (!foldersByPath[folderPath]) {
+          foldersByPath[folderPath] = { name: parts[partIndex], path: folderPath, folders: [], files: [] };
+          folder.folders.push(foldersByPath[folderPath]);
+        }
+        folder = foldersByPath[folderPath];
+      }
+      folder.files.push(file);
+    }
+
+    fileListEl.replaceChildren();
+    renderFolderContent(root, fileListEl);
+    if (listing.files.length === 0) {
+      var emptyEl = document.createElement('li');
+      emptyEl.className = 'file-list-empty';
+      emptyEl.textContent = EMPTY_LIST_TEXT;
+      fileListEl.appendChild(emptyEl);
+    }
+
+    showCount('');
+    if (listing.files.length > 0) {
+      showCount(String(listing.files.length));
+    }
+    usageEl.textContent = formatSize(listing.usedBytes) + ' von ' + formatSize(listing.maxBytes) + ' belegt';
+    usageEl.dataset.kind = '';
   });
 }
 
 function showPanelError(message) {
   usageEl.textContent = message;
   usageEl.dataset.kind = 'error';
-}
-
-function renderFiles(listing) {
-  var root = { folders: [], files: [] };
-  for (var fileIndex = 0; fileIndex < listing.files.length; fileIndex++) {
-    var file = listing.files[fileIndex];
-    var parts = file.path.split('/');
-    var folder = root;
-    var folderPath = '';
-    for (var partIndex = 0; partIndex < parts.length - 1; partIndex++) {
-      folderPath += parts[partIndex] + '/';
-      folder = childFolder(folder, parts[partIndex], folderPath);
-    }
-    folder.files.push(file);
-  }
-
-  fileListEl.replaceChildren();
-  renderFolderContent(root, fileListEl);
-  if (listing.files.length === 0) {
-    var emptyEl = document.createElement('li');
-    emptyEl.className = 'file-list-empty';
-    emptyEl.textContent = EMPTY_LIST_TEXT;
-    fileListEl.appendChild(emptyEl);
-  }
-
-  showCount('');
-  if (listing.files.length > 0) {
-    showCount(String(listing.files.length));
-  }
-  usageEl.textContent = formatSize(listing.usedBytes) + ' von ' + formatSize(listing.maxBytes) + ' belegt';
-  usageEl.dataset.kind = '';
-}
-
-function childFolder(parent, name, path) {
-  for (var folderIndex = 0; folderIndex < parent.folders.length; folderIndex++) {
-    if (parent.folders[folderIndex].name === name) {
-      return parent.folders[folderIndex];
-    }
-  }
-
-  var folder = { name, path, folders: [], files: [] };
-  parent.folders.push(folder);
-  return folder;
 }
 
 function renderFolderContent(folder, listEl) {
