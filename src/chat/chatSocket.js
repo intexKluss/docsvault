@@ -39,6 +39,11 @@ export function handleChatSocket(ws, req, services) {
     processQueue(ws, req, services);
   });
 
+  ws.on('error', function (err) {
+    console.warn(`[ws] client ${ws.clientId} dropped: ${err.message}`);
+    ws.terminate();
+  });
+
   ws.on('close', function () {
     if (ws.unsubscribe) {
       ws.unsubscribe();

@@ -222,7 +222,7 @@ Fehler tragen eine deutsche Meldung und `status`: 400 für ungültige Pfade, auc
 
 ## WebSocket Protokoll v2
 
-Bis ein gültiges `hello` da ist, ignoriert der Server alles andere. Ein ungültiger Schlüssel bekommt `error` und wird mit `close(4001)` getrennt. Bei `protocol !== 2` kommt "Bitte lade die Seite neu, der Server wurde aktualisiert." Nachrichten, die kein Objekt mit String `type` sind, bekommen `Ungültiges JSON` zurück. Das Payload Limit liegt bei 64 KB, pro Verbindung warten höchstens 20 Nachrichten, der Heartbeat läuft alle 30 s.
+Bis ein gültiges `hello` da ist, ignoriert der Server alles andere. Ein ungültiger Schlüssel bekommt `error` und wird mit `close(4001)` getrennt. Bei `protocol !== 2` kommt "Bitte lade die Seite neu, der Server wurde aktualisiert." Nachrichten, die kein Objekt mit String `type` sind, bekommen `Ungültiges JSON` zurück. Das Payload Limit liegt bei 64 KB, pro Verbindung warten höchstens 20 Nachrichten, der Heartbeat läuft alle 30 s. Ein kaputter Frame, etwa über 64 KB, unmaskiert oder mit ungültigem UTF-8, trennt nur diesen Client per `terminate()`, der Prozess läuft weiter.
 
 ### Client an Server
 
