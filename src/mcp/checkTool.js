@@ -1,11 +1,18 @@
+import { once } from 'node:events';
+import { SHARE_ENV, Worker } from 'node:worker_threads';
 import { z } from 'zod';
 import { readWorkspaceFile } from '../workspace/workspace.js';
-import { checkScript } from './scriptCheck.js';
 
-var MAX_CODE_LENGTH = 500000;
+var MAX_CODE_LENGTH = 200000;
 var MAX_LISTED_DIAGNOSTICS = 50;
+var CHECK_TIMEOUT_MS = 5000;
+var CHECK_WORKER_HEAP_MB = 512;
+var CHECK_WORKER_URL = new URL('./checkWorker.js', import.meta.url);
 var CODE_FILE_NAME = 'code.js';
 var READONLY_TOOL = { readOnlyHint: true, openWorldHint: false };
+
+var checkWorker = null;
+var checkQueue = Promise.resolve();
 
 export function registerCheckTool(server, chat) {
   var schema = {
@@ -47,8 +54,14 @@ export function registerCheckTool(server, chat) {
   );
 }
 
-function describeCheck(code, fileName) {
-  var diagnostics = checkScript(code, fileName).diagnostics;
+async function describeCheck(code, fileName) {
+  var startedAt = Date.now();
+  var queuedCheck = checkQueue.then(function () {
+    return checkInWorker(code);
+  });
+  checkQueue = queuedCheck.catch(function () {});
+  var diagnostics = await queuedCheck;
+  console.log(`[check] ${fileName} ${diagnostics.length} Fehler in ${Date.now() - startedAt}ms`);
   if (diagnostics.length === 0) {
     return { content: [{ type: 'text', text: `Keine Fehler in ${fileName}.` }] };
   }
@@ -62,4 +75,34 @@ function describeCheck(code, fileName) {
     text += `\n… und ${diagnostics.length - MAX_LISTED_DIAGNOSTICS} weitere`;
   }
   return { content: [{ type: 'text', text }] };
+}
+
+async function checkInWorker(code) {
+  if (!checkWorker) {
+    checkWorker = new Worker(CHECK_WORKER_URL, { env: SHARE_ENV, resourceLimits: { maxOldGenerationSizeMb: CHECK_WORKER_HEAP_MB } });
+  }
+
+  var worker = checkWorker;
+  var timeout = new AbortController();
+  var timer = setTimeout(function () {
+    timeout.abort();
+  }, CHECK_TIMEOUT_MS);
+  worker.ref();
+  worker.postMessage(code);
+  try {
+    var [reply] = await once(worker, 'message', { signal: timeout.signal });
+  } catch (err) {
+    checkWorker = null;
+    worker.terminate();
+    console.warn(`[check] worker stopped: ${err.message}`);
+    throw new Error('Die Prüfung brauchte zu lange oder zu viel Speicher und wurde abgebrochen.');
+  } finally {
+    clearTimeout(timer);
+    worker.unref();
+  }
+
+  if (reply.error) {
+    throw new Error(reply.error);
+  }
+  return reply.diagnostics;
 }

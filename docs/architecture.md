@@ -32,7 +32,8 @@ src/
     read.js                 <prefix>_read
     list.js                 <prefix>_list
     workspaceTools.js       workspace_list, workspace_read, workspace_write, workspace_delete
-    checkTool.js            docsvault_check
+    checkTool.js            docsvault_check, reicht die Prüfung an den Worker weiter
+    checkWorker.js          Worker Thread für die Prüfung
     scriptCheck.js          TypeScript Prüfung gegen die Typings aus TYPINGS_DIR
   vault/
     vaultRegistry.js        Vaults finden, _meta.json, toolPrefix, walkMarkdownTree()
@@ -339,7 +340,7 @@ Warum über HTTP im selben Prozess:
 | `workspace_read` | `path` bis 300 Zeichen, `offset` als Zeile ab 1, `limit` 1 bis 5000 Zeilen | Text roh, höchstens 60000 Zeichen, sonst `[Gekürzt bei Zeile N von M, mit offset weiterlesen]`. PDFs als Seitentexte mit `--- Seite n ---`, höchstens 500 Seiten. Hört das Lesen eines PDFs vorher auf, fehlt `von M`. Bilder: "Bilder sehe ich nur, wenn der Nutzer sie an eine Nachricht anhängt." Binär: "Binärdatei, nicht lesbar." |
 | `workspace_write` | `path`, `content` bis 1000000 Zeichen | "Gespeichert: a.js (neu, 1234 Bytes)" oder "Gespeichert: a.js (+3 −1 Zeilen)", meldet die Änderung per `notifyFileChange` |
 | `workspace_delete` | `path` | "Gelöscht: a.js", meldet die Änderung per `notifyFileChange` |
-| `docsvault_check` | extern `code` bis 500000 Zeichen, im Chat genau eins von `code` und `path` | `2 Fehler in rechnung.js` plus höchstens 50 Zeilen wie `Zeile 12, Spalte 9: <TS Meldung> (TS2551)`, danach `… und N weitere`. Sonst "Keine Fehler in rechnung.js." Ohne Typings: "Keine DOCUMENTS Typings eingebunden (TYPINGS_DIR fehlt)." |
+| `docsvault_check` | extern `code` bis 200000 Zeichen, im Chat genau eins von `code` und `path` | `2 Fehler in rechnung.js` plus höchstens 50 Zeilen wie `Zeile 12, Spalte 9: <TS Meldung> (TS2551)`, danach `… und N weitere`. Sonst "Keine Fehler in rechnung.js." Ohne Typings: "Keine DOCUMENTS Typings eingebunden (TYPINGS_DIR fehlt)." |
 
 Die Beschreibungen sind englisch und kurz, die Ausgaben deutscher Klartext. `workspace_list`, `workspace_read` und `docsvault_check` tragen `readOnlyHint: true` und `openWorldHint: false`. `workspace_write` und `workspace_delete` tragen ehrlich `readOnlyHint: false`, `destructiveHint: true` und `openWorldHint: false`, Codex verlangt dafür eine Freigabe. Die Threads laufen deshalb mit `approvalPolicy: 'on-request'` und `approvalsReviewer: 'user'`, auch bei `thread/resume`. Die Freigabe kommt als Server Request `mcpServer/elicitation/request`. Die Bridge antwortet `{ action: 'accept', content: null, _meta: null }` nur bei `serverName === 'docsvault_chat'` und `_meta.codex_approval_kind === 'mcp_tool_call'`, alles andere lehnt sie ab.
 
@@ -359,7 +360,9 @@ Die Optionen entsprechen `jsconfig.json`, dazu kommen ausdrücklich `strict: fal
 
 Fehlende Namen aus `//#import` Scripts und Scriptparametern sowie Mappenfelder, die `fileTypes.d.ts` nicht kennt, meldet die Prüfung weiter. Dahinter kann ein echter Tippfehler stecken. Browsercode meldet fehlende DOM Globals wie `document`, weil das Profil wie `jsconfig.json` ohne DOM Lib prüft.
 
-Mit den echten Typings (49 Dateien, 2,3 MB) braucht die erste Prüfung etwa 300 ms, jede weitere 10 bis 20 ms. 60 echte Scripts brauchten im Schnitt 13 ms und höchstens 93 ms, 500000 Zeichen etwa 560 ms. Die Prüfung läuft deshalb synchron im Hauptprozess. Ein Worker lohnt sich erst, wenn Folgeprüfungen über 1 s brauchen.
+Die Prüfung läuft in einem Worker Thread aus `src/mcp/checkWorker.js`, den `checkTool.js` beim ersten Aufruf startet und danach behält, samt geladenen Typings. Prüfungen laufen nacheinander, `env: SHARE_ENV` lässt den Worker das aktuelle `TYPINGS_DIR` sehen. Braucht eine Prüfung länger als 5 s oder mehr als 512 MB Heap, beendet `checkTool.js` den Worker und meldet „Die Prüfung brauchte zu lange oder zu viel Speicher und wurde abgebrochen.“ Die nächste Prüfung startet einen neuen Worker. Code ist auf 200000 Zeichen begrenzt, weil die Dauer mit der Zahl gleicher Deklarationen quadratisch wächst: 4700 Zeilen `var a0 = context.file.getFieldValue("x");` (200000 Zeichen) brauchen mit den echten Typings etwa 2,5 s, 488000 Zeichen brauchten 16 s und hielten vorher den ganzen Server an.
+
+Mit den echten Typings (49 Dateien, 2,3 MB) braucht die erste Prüfung samt Start des Workers etwa 530 ms, jede weitere 10 bis 20 ms. 60 echte Scripts brauchten im Schnitt 13 ms und höchstens 93 ms.
 
 ## MCP
 

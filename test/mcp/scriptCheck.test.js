@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { setImmediate as nextTurn } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { after, before, describe, it } from 'node:test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
@@ -11,6 +12,7 @@ import { createMcpServer } from '../../src/mcp/mcpHandler.js';
 import { COMPILER_OPTIONS, checkScript } from '../../src/mcp/scriptCheck.js';
 
 var FIXTURE_TYPINGS = fileURLToPath(new URL('../fixtures/typings', import.meta.url));
+var SLOW_CODE = 'var total = context.file.getFieldValue(\'x\');\n'.repeat(3000);
 
 describe('checkScript', function () {
   var previousTypingsDir;
@@ -229,6 +231,44 @@ describe('docsvault_check', function () {
     assert.equal(missing.content[0].text, 'Datei nicht gefunden: fehlt.js');
     assert.equal(outside.isError, true);
     assert.match(outside.content[0].text, /^Ungültiger Pfad/);
+  });
+
+  it('keeps the server responsive during a long check', async function () {
+    var longestPause = 0;
+    var lastTick = Date.now();
+    var ticker = setInterval(function () {
+      longestPause = Math.max(longestPause, Date.now() - lastTick);
+      lastTick = Date.now();
+    }, 10);
+
+    var result = await externalClient.callTool({ name: 'docsvault_check', arguments: { code: SLOW_CODE } });
+    longestPause = Math.max(longestPause, Date.now() - lastTick);
+    clearInterval(ticker);
+
+    assert.equal(result.content[0].text, 'Keine Fehler in code.js.');
+    assert.ok(longestPause < 200, `event loop paused for ${longestPause}ms`);
+  });
+
+  it('stops a check after 5 s and checks again afterwards', async function (testContext) {
+    testContext.mock.timers.enable({ apis: ['setTimeout'] });
+    var stoppedCall = externalClient.callTool({ name: 'docsvault_check', arguments: { code: SLOW_CODE } });
+    for (var turn = 0; turn < 20; turn++) {
+      await nextTurn();
+    }
+    testContext.mock.timers.tick(5000);
+    var stopped = await stoppedCall;
+    var next = await externalClient.callTool({ name: 'docsvault_check', arguments: { code: 'var a = 1;' } });
+
+    assert.equal(stopped.isError, true);
+    assert.equal(stopped.content[0].text, 'Die Prüfung brauchte zu lange oder zu viel Speicher und wurde abgebrochen.');
+    assert.equal(next.content[0].text, 'Keine Fehler in code.js.');
+  });
+
+  it('takes at most 200000 characters of code', async function () {
+    var result = await externalClient.callTool({ name: 'docsvault_check', arguments: { code: 'x'.repeat(200001) } });
+
+    assert.equal(result.isError, true);
+    assert.match(result.content[0].text, /200000/);
   });
 
   it('reports missing typings as a tool error', async function () {
