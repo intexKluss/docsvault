@@ -8,11 +8,11 @@ import { handleList, DEFAULT_LIST_LIMIT, MAX_LIST_LIMIT } from './list.js';
 import { handleOverview } from './overview.js';
 import { handleRead } from './read.js';
 import { handleSearch } from './search.js';
+import { READONLY_TOOL, textContent } from './toolShared.js';
 import { registerWorkspaceTools } from './workspaceTools.js';
 import { DEFAULT_READ_LENGTH, DEFAULT_MAX_RESULTS, MAX_READ_LENGTH, MAX_RESULTS } from '../vault/vault.js';
 
 var MAX_SSE_SESSIONS = readIntEnv('MAX_SSE_SESSIONS', 100);
-var READONLY_TOOL = { readOnlyHint: true, openWorldHint: false };
 var LOOPBACK_ADDRESSES = ['127.0.0.1', '::1', '::ffff:127.0.0.1'];
 var BASE_INSTRUCTIONS = `Read-only documentation. Every vault has its own tool prefix.
 <prefix>_overview lists the sections, <prefix>_search finds sections, <prefix>_read opens one.
@@ -229,8 +229,4 @@ function registerVaultTools(server, vault) {
 
 function errorContent(text) {
   return { content: [{ type: 'text', text }], isError: true };
-}
-
-function textContent(text) {
-  return { content: [{ type: 'text', text }] };
 }

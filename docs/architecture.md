@@ -35,6 +35,7 @@ src/
     checkTool.js            docsvault_check, reicht die Prüfung an den Worker weiter
     checkWorker.js          Worker Thread für die Prüfung
     scriptCheck.js          TypeScript Prüfung gegen die Typings aus TYPINGS_DIR
+    toolShared.js           READONLY_TOOL und textContent für alle Tools
   vault/
     vaultRegistry.js        Vaults finden, _meta.json, toolPrefix, walkMarkdownTree()
     vault.js                Suchen, Lesen und Listen auf Dateiebene

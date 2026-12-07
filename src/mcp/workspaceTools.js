@@ -1,9 +1,9 @@
 import { z } from 'zod';
 import { MAX_WORKSPACE_BYTES, deleteWorkspaceFile, listWorkspace, readWorkspaceFile, writeWorkspaceFile } from '../workspace/workspace.js';
 import { readWorkspacePdf } from '../workspace/workspacePdf.js';
+import { READONLY_TOOL, textContent } from './toolShared.js';
 
 var MAX_READ_CHARS = 60000;
-var READONLY_TOOL = { readOnlyHint: true, openWorldHint: false };
 var WRITING_TOOL = { readOnlyHint: false, destructiveHint: true, openWorldHint: false };
 var PATH_SCHEMA = z.string().max(300).describe('Relative path like ordner/datei.js.');
 
@@ -142,10 +142,6 @@ export function registerWorkspaceTools(server, chat) {
       return textContent(`Gelöscht: ${change.path}`);
     }
   );
-}
-
-function textContent(text) {
-  return { content: [{ type: 'text', text }] };
 }
 
 function formatSize(bytes) {

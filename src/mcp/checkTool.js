@@ -2,6 +2,7 @@ import { once } from 'node:events';
 import { SHARE_ENV, Worker } from 'node:worker_threads';
 import { z } from 'zod';
 import { readWorkspaceFile } from '../workspace/workspace.js';
+import { READONLY_TOOL, textContent } from './toolShared.js';
 
 var MAX_CODE_LENGTH = 200000;
 var MAX_LISTED_DIAGNOSTICS = 50;
@@ -9,7 +10,6 @@ var CHECK_TIMEOUT_MS = 5000;
 var CHECK_WORKER_HEAP_MB = 512;
 var CHECK_WORKER_URL = new URL('./checkWorker.js', import.meta.url);
 var CODE_FILE_NAME = 'code.js';
-var READONLY_TOOL = { readOnlyHint: true, openWorldHint: false };
 
 var checkWorker = null;
 var checkQueue = Promise.resolve();
@@ -63,7 +63,7 @@ async function describeCheck(code, fileName) {
   var diagnostics = await queuedCheck;
   console.log(`[check] ${fileName} ${diagnostics.length} Fehler in ${Date.now() - startedAt}ms`);
   if (diagnostics.length === 0) {
-    return { content: [{ type: 'text', text: `Keine Fehler in ${fileName}.` }] };
+    return textContent(`Keine Fehler in ${fileName}.`);
   }
 
   var text = `${diagnostics.length} Fehler in ${fileName}`;
@@ -74,7 +74,7 @@ async function describeCheck(code, fileName) {
   if (diagnostics.length > MAX_LISTED_DIAGNOSTICS) {
     text += `\n… und ${diagnostics.length - MAX_LISTED_DIAGNOSTICS} weitere`;
   }
-  return { content: [{ type: 'text', text }] };
+  return textContent(text);
 }
 
 async function checkInWorker(code) {
