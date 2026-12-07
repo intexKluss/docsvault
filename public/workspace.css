@@ -49,10 +49,6 @@ body.resizing .file-sidebar {
   color: var(--text-header);
 }
 
-.file-sidebar-backdrop {
-  display: none;
-}
-
 .header-btn.files-toggle {
   position: relative;
 }
@@ -650,17 +646,6 @@ body.resizing .file-sidebar {
 
   body.files-animate .file-sidebar {
     transition: transform var(--dur) var(--ease-out), visibility var(--dur);
-  }
-
-  .file-sidebar-backdrop {
-    display: block;
-    position: fixed;
-    inset: 0;
-    z-index: 55;
-    background: var(--overlay-bg);
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity var(--dur) var(--ease-out);
   }
 
   body.files-open .file-sidebar-backdrop {

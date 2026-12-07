@@ -313,7 +313,7 @@ body.chat:not(.sidebar-hidden) #btn-new-chat {
   display: flex;
 }
 
-.sidebar-backdrop {
+.backdrop {
   display: none;
 }
 
@@ -1676,7 +1676,7 @@ body.landing #chat {
     transition: transform var(--dur) var(--ease-out), visibility var(--dur);
   }
 
-  .sidebar-backdrop {
+  .backdrop {
     display: block;
     position: fixed;
     inset: 0;
