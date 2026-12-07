@@ -808,7 +808,7 @@ body.landing #chat {
   display: flex;
   align-items: center;
   gap: 10px;
-  min-width: 0;
+  flex-shrink: 0;
 }
 
 .header-logo-img {
@@ -1693,7 +1693,7 @@ body.landing #chat {
   }
 }
 
-@container main (max-width: 640px) {
+@container main (max-width: 860px) {
   .header-btn > span:not(.files-count),
   .header-title,
   .burn-rate-label {
