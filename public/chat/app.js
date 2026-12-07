@@ -563,7 +563,23 @@ function handleWelcome(msg) {
     updateBurnRate(msg.burnRate);
   }
   setVaults(msg.vaults);
-  renderVaultCards(msg.vaults);
+  vaultCardsEl.textContent = '';
+  for (var vaultIndex = 0; vaultIndex < msg.vaults.length; vaultIndex++) {
+    var vault = msg.vaults[vaultIndex];
+    var card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'vault-card';
+    card.title = vault.description;
+    card.dataset.name = vault.name;
+    card.innerHTML = '<span class="vault-card-head"><span class="vault-card-name"></span><span class="vault-card-date"></span></span><span class="vault-card-description"></span>';
+    card.querySelector('.vault-card-name').textContent = vault.name;
+    card.querySelector('.vault-card-description').textContent = vault.description;
+    if (vault.crawledAt) {
+      card.querySelector('.vault-card-date').textContent = 'Stand ' + new Date(vault.crawledAt).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    }
+    card.addEventListener('click', askInVault);
+    vaultCardsEl.appendChild(card);
+  }
   if (msg.vaults.length === 0) {
     landingInputEl.placeholder = 'Keine Dokumentation verfügbar';
     setStatus('error', 'Keine Dokumentation verfügbar. Bitte den Administrator kontaktieren.');
@@ -597,26 +613,6 @@ function handleWelcome(msg) {
     return;
   }
   landingInputEl.focus();
-}
-
-function renderVaultCards(vaults) {
-  vaultCardsEl.textContent = '';
-  for (var vaultIndex = 0; vaultIndex < vaults.length; vaultIndex++) {
-    var vault = vaults[vaultIndex];
-    var card = document.createElement('button');
-    card.type = 'button';
-    card.className = 'vault-card';
-    card.title = vault.description;
-    card.dataset.name = vault.name;
-    card.innerHTML = '<span class="vault-card-head"><span class="vault-card-name"></span><span class="vault-card-date"></span></span><span class="vault-card-description"></span>';
-    card.querySelector('.vault-card-name').textContent = vault.name;
-    card.querySelector('.vault-card-description').textContent = vault.description;
-    if (vault.crawledAt) {
-      card.querySelector('.vault-card-date').textContent = 'Stand ' + new Date(vault.crawledAt).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
-    }
-    card.addEventListener('click', askInVault);
-    vaultCardsEl.appendChild(card);
-  }
 }
 
 function askInVault(event) {
