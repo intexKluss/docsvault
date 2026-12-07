@@ -26,6 +26,7 @@ var CONTENT_SECURITY_POLICY = "default-src 'self'; script-src 'self'; style-src 
 var MAX_WS_PAYLOAD_BYTES = 64 * 1024;
 var HEARTBEAT_INTERVAL_MS = 30000;
 var SHUTDOWN_TIMEOUT_MS = 10000;
+var FLOOD_LIMIT_PER_MIN = 120;
 
 if (process.argv[1] === MODULE_PATH) {
   createServer().then(function ({ server, port }) {
@@ -104,6 +105,7 @@ export async function createServer(options = {}) {
   mkdirSync(codexCwd, { recursive: true });
   var bridge = options.bridge ?? new CodexBridge(vaultsByPrefix, { cwd: codexCwd });
   var rateLimiter = new RateLimiter(config);
+  var floodLimiter = new RateLimiter({ rateLimitPerMin: FLOOD_LIMIT_PER_MIN });
   var mcpRateLimit = createRateLimit(readIntEnv('MCP_RATE_LIMIT_PER_MIN', 300));
   var chatService = new ChatService({ bridge, chatStore, vaultsByPrefix, maxActiveTurns: config.maxSessions });
 
@@ -193,7 +195,7 @@ export async function createServer(options = {}) {
       ws.isAlive = true;
     });
 
-    handleChatSocket(ws, req, { chatService, chatStore, bridge, rateLimiter, vaultSummaries });
+    handleChatSocket(ws, req, { chatService, chatStore, bridge, rateLimiter, floodLimiter, vaultSummaries });
   });
 
   return new Promise(function (resolve) {

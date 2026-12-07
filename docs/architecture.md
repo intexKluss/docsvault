@@ -279,7 +279,7 @@ Ist `part` eines Reasoning Deltas größer als der letzte Teil, steht vor dem De
 - Die Turn Events von `turn_started` bis `turn_completed` und `file_changed` gehen nur an Sockets dieses Schlüssels, die den Chat offen haben.
 - Die direkte Antwort auf eine Anfrage, also `chat_opened`, `error` und `report_saved`, geht nur an den anfragenden Socket.
 
-`RATE_LIMIT_PER_MIN` zählt `message`, `create_chat`, `open_chat`, `rename_chat`, `delete_chat`, `cancel` und `report` pro `req.ip`. Der Server setzt dafür den Prototyp des Upgrade Requests auf `app.request`, wie Express es bei jedem HTTP Request macht. Mit `TRUST_PROXY` gilt so dieselbe Regel wie für REST, ein gefälschtes `X-Forwarded-For` vor dem vertrauten Proxy zählt nicht.
+`RATE_LIMIT_PER_MIN` zählt `message`, `create_chat`, `rename_chat`, `delete_chat` und `report` pro `req.ip`. `open_chat` und `cancel` haben einen eigenen Zähler von 120 pro Minute, damit schnelles Chatwechseln nicht sperrt, ein Fluten aber schon. Der Server setzt dafür den Prototyp des Upgrade Requests auf `app.request`, wie Express es bei jedem HTTP Request macht. Mit `TRUST_PROXY` gilt so dieselbe Regel wie für REST, ein gefälschtes `X-Forwarded-For` vor dem vertrauten Proxy zählt nicht.
 
 ### Ablauf einer Nachricht
 

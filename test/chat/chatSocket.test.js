@@ -217,24 +217,31 @@ describe('chat socket', { timeout: 10000 }, function () {
     }
   });
 
-  it('counts chat requests, open_chat and cancel against the rate limit', async function () {
-    limitedServer = await startTestServer(VAULTS, fakeBridge(), { RATE_LIMIT_PER_MIN: '3' });
+  it('counts chat requests against the rate limit, open_chat and cancel only against the flood limit', async function () {
+    limitedServer = await startTestServer(VAULTS, fakeBridge(), { RATE_LIMIT_PER_MIN: '2' });
     var client = await connect(newKey(), limitedServer.port);
     var chat = await createChat(client);
 
-    send(client, { type: 'open_chat', chatId: chat.id });
-    await waitForMessage(client, 'chat_opened');
-    send(client, { type: 'cancel', chatId: chat.id });
-    send(client, { type: 'open_chat', chatId: chat.id });
+    for (var openIndex = 0; openIndex < 3; openIndex++) {
+      send(client, { type: 'cancel', chatId: chat.id });
+      send(client, { type: 'open_chat', chatId: chat.id });
+      await waitForMessage(client, 'chat_opened', null, openIndex + 1);
+    }
+    send(client, { type: 'rename_chat', chatId: chat.id, title: 'Eins' });
     send(client, { type: 'create_chat', requestId: 'zu-viel', vault: 'otris' });
-    var openError = await waitForMessage(client, 'error');
-    var createError = await waitForMessage(client, 'error', null, 2);
+    var limitError = await waitForMessage(client, 'error');
 
-    assert.match(openError.message, /zu schnell/);
-    assert.equal(openError.chatId, chat.id);
-    assert.equal(createError.requestId, 'zu-viel');
-    assert.equal(findMessages(client, 'chat_opened').length, 1);
+    assert.match(limitError.message, /zu schnell/);
+    assert.equal(limitError.requestId, 'zu-viel');
     assert.equal(findMessages(client, 'chat_created').length, 1);
+
+    for (var floodIndex = 6; floodIndex < 120; floodIndex++) {
+      await openUnknownChat(client, 'unbekannt-' + floodIndex);
+    }
+    var floodError = await openUnknownChat(client, 'zu-oft');
+
+    assert.equal(findMessages(client, 'error').length, 116);
+    assert.match(floodError.message, /zu schnell/);
   });
 });
 
@@ -272,6 +279,13 @@ function waitForMessage(client, type, matches, count = 1) {
     if (!check()) {
       client.checks.push(check);
     }
+  });
+}
+
+function openUnknownChat(client, chatId) {
+  send(client, { type: 'open_chat', chatId });
+  return waitForMessage(client, 'error', function (errorMessage) {
+    return errorMessage.chatId === chatId;
   });
 }
 
