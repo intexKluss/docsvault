@@ -83,9 +83,9 @@ describe('workspace', function () {
     });
 
     it('resolves valid relative paths inside the folder', function () {
-      assert.equal(resolveWorkspacePath(workspaceDir, 'a.js'), resolve(workspaceDir, 'a.js'));
-      assert.equal(resolveWorkspacePath(workspaceDir, 'a\\b.js'), resolve(workspaceDir, 'a', 'b.js'));
-      assert.equal(resolveWorkspacePath(workspaceDir, 'a/b/c/d/e.txt'), resolve(workspaceDir, 'a', 'b', 'c', 'd', 'e.txt'));
+      assert.equal(resolveWorkspacePath(workspaceDir, 'a.js').absolutePath, resolve(workspaceDir, 'a.js'));
+      assert.equal(resolveWorkspacePath(workspaceDir, 'a\\b.js').absolutePath, resolve(workspaceDir, 'a', 'b.js'));
+      assert.equal(resolveWorkspacePath(workspaceDir, 'a/b/c/d/e.txt').absolutePath, resolve(workspaceDir, 'a', 'b', 'c', 'd', 'e.txt'));
 
       var goodPaths = [
         'ordner/bericht (2).pdf',
@@ -97,8 +97,22 @@ describe('workspace', function () {
         'x'.repeat(100),
       ];
       for (var pathIndex = 0; pathIndex < goodPaths.length; pathIndex++) {
-        assert.equal(resolveWorkspacePath(workspaceDir, goodPaths[pathIndex]), resolve(workspaceDir, goodPaths[pathIndex]));
+        assert.equal(resolveWorkspacePath(workspaceDir, goodPaths[pathIndex]).absolutePath, resolve(workspaceDir, goodPaths[pathIndex]));
       }
+    });
+
+    it('returns the normalized path and the stats of an existing entry', function () {
+      mkdirSync(join(workspaceDir, 'sub'));
+      writeFileSync(join(workspaceDir, 'sub', 'a.js'), 'abc');
+
+      var existing = resolveWorkspacePath(workspaceDir, 'sub\\a.js');
+      var missing = resolveWorkspacePath(workspaceDir, 'neu/b.js');
+
+      assert.equal(existing.workspacePath, 'sub/a.js');
+      assert.equal(existing.stats.isFile(), true);
+      assert.equal(existing.stats.size, 3);
+      assert.equal(missing.workspacePath, 'neu/b.js');
+      assert.equal(missing.stats, undefined);
     });
 
     it('rejects a path that runs through a file', function () {
@@ -391,14 +405,14 @@ describe('workspace', function () {
 
       assert.equal(cleanName, 'a'.repeat(85) + '.txt');
       assert.equal(uniqueWorkspaceName(workspaceDir, 'a' + '𠀀'.repeat(60)), 'a' + '𠀀'.repeat(44));
-      assert.equal(resolveWorkspacePath(workspaceDir, cleanName), resolve(workspaceDir, cleanName));
+      assert.equal(resolveWorkspacePath(workspaceDir, cleanName).absolutePath, resolve(workspaceDir, cleanName));
     });
 
     it('produces names that pass the path jail', function () {
       var names = ['..\\..\\evil:name?.js', 'a\u0000b', 'con', '  .  ', 'x'.repeat(150) + '.pdf', 'Bericht 2026|final*.docx'];
       for (var nameIndex = 0; nameIndex < names.length; nameIndex++) {
         var cleanName = uniqueWorkspaceName(workspaceDir, names[nameIndex]);
-        assert.equal(resolveWorkspacePath(workspaceDir, cleanName), resolve(workspaceDir, cleanName));
+        assert.equal(resolveWorkspacePath(workspaceDir, cleanName).absolutePath, resolve(workspaceDir, cleanName));
       }
     });
   });

@@ -23,7 +23,8 @@ export function resolveWorkspacePath(workspaceDir, relativePath) {
     throw workspaceError(400, INVALID_PATH_MESSAGE);
   }
 
-  var segments = relativePath.replaceAll('\\', '/').split('/');
+  var workspacePath = relativePath.replaceAll('\\', '/');
+  var segments = workspacePath.split('/');
   if (segments.length > MAX_SEGMENTS) {
     throw workspaceError(400, INVALID_PATH_MESSAGE);
   }
@@ -55,7 +56,7 @@ export function resolveWorkspacePath(workspaceDir, relativePath) {
     }
   }
 
-  return absolutePath;
+  return { absolutePath, workspacePath, stats };
 }
 
 export function fileType(relativePath) {
@@ -84,9 +85,7 @@ export function listWorkspace(workspaceDir) {
 }
 
 export function readWorkspaceFile(workspaceDir, relativePath) {
-  var absolutePath = resolveWorkspacePath(workspaceDir, relativePath);
-  var workspacePath = relativePath.replaceAll('\\', '/');
-  var stats = lstatSync(absolutePath, { throwIfNoEntry: false });
+  var { absolutePath, workspacePath, stats } = resolveWorkspacePath(workspaceDir, relativePath);
   if (!stats || !stats.isFile()) {
     throw workspaceError(404, `Datei nicht gefunden: ${workspacePath}`);
   }
@@ -96,28 +95,25 @@ export function readWorkspaceFile(workspaceDir, relativePath) {
 }
 
 export function writeWorkspaceFile(workspaceDir, relativePath, buffer) {
-  var absolutePath = resolveWorkspacePath(workspaceDir, relativePath);
-  var workspacePath = relativePath.replaceAll('\\', '/');
+  var { absolutePath, workspacePath, stats } = resolveWorkspacePath(workspaceDir, relativePath);
   if (buffer.length > MAX_FILE_BYTES) {
     throw workspaceError(413, 'Datei zu groß (max. 10 MB)');
   }
-
-  var oldStats = lstatSync(absolutePath, { throwIfNoEntry: false });
-  if (oldStats && !oldStats.isFile()) {
+  if (stats && !stats.isFile()) {
     throw workspaceError(400, `${workspacePath} ist keine Datei.`);
   }
 
   var workspace = listWorkspace(workspaceDir);
   var change = { path: workspacePath, kind: 'created', size: buffer.length, diff: null };
   var oldBuffer = Buffer.alloc(0);
-  if (oldStats) {
+  if (stats) {
     change.kind = 'updated';
     oldBuffer = readFileSync(absolutePath);
   }
   if (workspace.usedBytes - oldBuffer.length + buffer.length > MAX_WORKSPACE_BYTES) {
     throw workspaceError(413, 'Arbeitsordner voll (max. 50 MB pro Chat)');
   }
-  if (!oldStats && workspace.files.length >= MAX_FILES) {
+  if (!stats && workspace.files.length >= MAX_FILES) {
     throw workspaceError(413, 'Arbeitsordner voll (max. 500 Dateien pro Chat)');
   }
 
@@ -134,9 +130,7 @@ export function writeWorkspaceFile(workspaceDir, relativePath, buffer) {
 }
 
 export function deleteWorkspaceFile(workspaceDir, relativePath) {
-  var absolutePath = resolveWorkspacePath(workspaceDir, relativePath);
-  var workspacePath = relativePath.replaceAll('\\', '/');
-  var stats = lstatSync(absolutePath, { throwIfNoEntry: false });
+  var { absolutePath, workspacePath, stats } = resolveWorkspacePath(workspaceDir, relativePath);
   if (!stats || !stats.isFile()) {
     throw workspaceError(404, `Datei nicht gefunden: ${workspacePath}`);
   }
