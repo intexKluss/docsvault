@@ -59,7 +59,7 @@ export async function createServer(options = {}) {
 
   var config = {
     port: options.port ?? readIntEnv('PORT', 3000),
-    maxSessions: readIntEnv('MAX_SESSIONS', 50),
+    maxActiveTurns: readIntEnv('MAX_SESSIONS', 50),
     rateLimitPerMin: readIntEnv('RATE_LIMIT_PER_MIN', 10),
     maxMessageLength: readIntEnv('MAX_MESSAGE_LENGTH', 20000),
   };
@@ -105,7 +105,7 @@ export async function createServer(options = {}) {
   var rateLimiter = new RateLimiter(config.rateLimitPerMin);
   var floodLimiter = new RateLimiter(FLOOD_LIMIT_PER_MIN);
   var mcpRateLimit = createRateLimit(readIntEnv('MCP_RATE_LIMIT_PER_MIN', 300));
-  var chatService = new ChatService({ bridge, chatStore, maxActiveTurns: config.maxSessions, maxMessageLength: config.maxMessageLength });
+  var chatService = new ChatService({ bridge, chatStore, maxActiveTurns: config.maxActiveTurns, maxMessageLength: config.maxMessageLength });
 
   var app = express();
   var trustProxy = process.env.TRUST_PROXY;
