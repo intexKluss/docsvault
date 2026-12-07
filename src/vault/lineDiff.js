@@ -1,4 +1,5 @@
 var MAX_DIFF_CELLS = 4_000_000;
+var MAX_LINE_LENGTH = 500;
 var CONTEXT_LINES = 3;
 
 export function diffLines(oldText, newText) {
@@ -67,14 +68,23 @@ export function buildHunks(ops, maxLines) {
       changeIndex++;
     }
 
-    if (hunks.lines.length + (hunkEnd - hunkStart + 2) > maxLines) {
+    if (hunks.lines.length + 2 > maxLines) {
       hunks.truncated = true;
       return hunks;
     }
 
     hunks.lines.push(`@@ -${oldNumbers[hunkStart]} +${newNumbers[hunkStart]} @@`);
     for (var hunkIndex = hunkStart; hunkIndex <= hunkEnd; hunkIndex++) {
-      hunks.lines.push(ops[hunkIndex].type + ops[hunkIndex].line);
+      if (hunks.lines.length === maxLines) {
+        hunks.truncated = true;
+        return hunks;
+      }
+
+      var line = ops[hunkIndex].line;
+      if (line.length > MAX_LINE_LENGTH) {
+        line = line.slice(0, MAX_LINE_LENGTH) + ' …';
+      }
+      hunks.lines.push(ops[hunkIndex].type + line);
     }
   }
 
