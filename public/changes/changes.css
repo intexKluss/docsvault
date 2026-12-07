@@ -30,6 +30,37 @@ body.changes-page {
   text-decoration: none;
 }
 
+.vault-selector {
+  display: inline-flex;
+  padding: 3px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  max-width: 100%;
+  overflow-x: auto;
+  gap: 2px;
+}
+
+.vault-segment {
+  padding: 8px 20px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-muted);
+  white-space: nowrap;
+  transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+
+.vault-segment:hover {
+  color: var(--text);
+}
+
+.vault-segment.active {
+  background: var(--bg);
+  color: var(--text-heading);
+  box-shadow: 0 1px 2px var(--shadow);
+}
+
 #chat-header .vault-selector {
   margin: 0 auto;
 }
