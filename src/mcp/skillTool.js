@@ -6,6 +6,7 @@ import { READONLY_TOOL, textContent } from './toolShared.js';
 var SKILLS_DIR = new URL('../../codexSkills/', import.meta.url);
 
 export var CODEX_SKILLS = [];
+var skillNames = '';
 var folderNames = readdirSync(SKILLS_DIR).sort();
 for (var folderIndex = 0; folderIndex < folderNames.length; folderIndex++) {
   var raw = readFileSync(new URL(`${folderNames[folderIndex]}/SKILL.md`, SKILLS_DIR), 'utf8');
@@ -16,14 +17,13 @@ for (var folderIndex = 0; folderIndex < folderNames.length; folderIndex++) {
     bodyOffset += lines[lineIndex].length + 1;
   }
   CODEX_SKILLS.push({ name: frontmatter.fields.name, description: frontmatter.fields.description, text: raw.slice(bodyOffset).trim() });
+  if (folderIndex > 0) {
+    skillNames += ', ';
+  }
+  skillNames += frontmatter.fields.name;
 }
 
 export function registerSkillTool(server) {
-  var skillNames = CODEX_SKILLS[0].name;
-  for (var skillIndex = 1; skillIndex < CODEX_SKILLS.length; skillIndex++) {
-    skillNames += ', ' + CODEX_SKILLS[skillIndex].name;
-  }
-
   server.tool(
     'docsvault_skill',
     'Read the instructions of a skill listed in the system prompt.',
