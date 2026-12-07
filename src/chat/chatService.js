@@ -348,7 +348,9 @@ export class ChatService {
     if (event.type === 'status') {
       this.#emit(null, { type: 'ai_status', state: event.state, message: event.message });
       if (event.state === 'restarting') {
-        this.#failAllTurns();
+        for (var runningTurn of this.#turns.values()) {
+          this.#finishTurn(runningTurn, 'failed', null, { message: RESTART_TURN_MESSAGE });
+        }
       }
       return;
     }
@@ -484,12 +486,6 @@ export class ChatService {
       this.#bridge.unloadThread(threadId).catch(function (err) {
         console.warn(`[chat] thread unload failed: ${err.message}`);
       });
-    }
-  }
-
-  #failAllTurns() {
-    for (var turn of this.#turns.values()) {
-      this.#finishTurn(turn, 'failed', null, { message: RESTART_TURN_MESSAGE });
     }
   }
 
