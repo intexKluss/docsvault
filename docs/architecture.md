@@ -419,7 +419,7 @@ Mit `DATA_DIR` vergleicht `src/vault/changeTracker.js` bei jedem Start die Markd
 `index.html` lädt nur `chat/app.js` als ES Modul, alle anderen Module sind Imports davon. Es gibt keinen Build, Bibliotheken kommen aus `public/vendor/`. Vorher setzt `theme.js` im `<head>` synchron `data-theme` aus `localStorage.theme`, damit nichts flackert. Das klappt ohne `'unsafe-inline'` in der CSP, `changes.html` und die Hilfe binden es genauso ein.
 
 - `app.js`: Hauptablauf mit Theme, API Token, Browser Schlüssel, Schlüsselhinweis, WebSocket, Chatliste, Senden, Steer, Abbruch, Status und Bug Report.
-- `chatList.js`: `renderChatList(listEl, chats, activeChatId, { onOpen, onRename, onDelete })` gruppiert nach Heute, Letzte 7 Tage und Älter, zeigt laufende Chats mit Spinner, benennt per `prompt()` um und löscht nach `confirm()`. Dazu `defaultVault(vaults, storedVault)`.
+- `chatList.js`: `renderChatList(listEl, chats, activeChatId, { onOpen, onRename, onDelete })` gruppiert nach Heute, Letzte 7 Tage und Älter, zeigt laufende Chats mit Spinner, benennt per `prompt()` um und löscht nach `confirm()`.
 - `turnView.js`: rendert Verlauf und Live Events in `#messages`, kümmert sich ums Scrollen und um die Kopierbuttons.
 
 ### Ablauf im Browser

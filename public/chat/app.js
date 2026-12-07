@@ -1,5 +1,5 @@
 import { getBrowserKey } from './browserKey.js';
-import { renderChatList, defaultVault } from './chatList.js';
+import { renderChatList } from './chatList.js';
 import { initTurnView, renderChat, addUserMessage, confirmUserMessage, removeUserMessage, startTurn, startItem, appendDelta, showToolProgress, completeItem, showFileChange, finishTurn, appendNotice, scrollToBottom } from './turnView.js';
 import { showChatFiles, applyFileChange } from './filePanel.js';
 import { initUpload, takeAttachments, restoreAttachments, isUploading, clearAttachments } from './upload.js';
@@ -57,6 +57,7 @@ var REPORT_CONTEXT_TEXT_MAX = 500;
 var INPUT_MAX_HEIGHT_PX = 200;
 var MAX_MESSAGE_LENGTH = 20000;
 var VAULT_STORAGE_KEY = 'docsvaultVault';
+var PREFERRED_VAULT = 'otris';
 var KEY_NOTICE_STORAGE_KEY = 'docsvaultKeyNotice';
 
 var SVG_LIGHTNING = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>';
@@ -540,7 +541,7 @@ function handleWelcome(msg) {
   }
 
   if (!activeChatId) {
-    selectedVault = defaultVault(vaults, chosenVault);
+    selectedVault = defaultVault();
   }
   renderVaultSelector();
   updateVaultBadge();
@@ -566,6 +567,20 @@ function handleWelcome(msg) {
     return;
   }
   landingInputEl.focus();
+}
+
+function defaultVault() {
+  var fallbackVault = vaults[0].toolPrefix;
+  for (var vaultIndex = 0; vaultIndex < vaults.length; vaultIndex++) {
+    var toolPrefix = vaults[vaultIndex].toolPrefix;
+    if (toolPrefix === chosenVault) {
+      return toolPrefix;
+    }
+    if (toolPrefix === PREFERRED_VAULT) {
+      fallbackVault = toolPrefix;
+    }
+  }
+  return fallbackVault;
 }
 
 function showAiStatus() {
@@ -650,7 +665,7 @@ function startNewChat() {
   cancelRequested = false;
   pendingMessages = [];
   if (vaults.length > 0) {
-    selectedVault = defaultVault(vaults, chosenVault);
+    selectedVault = defaultVault();
   }
   renderChat([], null);
   showChatFiles(null);
