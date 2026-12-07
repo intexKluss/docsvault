@@ -125,6 +125,9 @@ export function writeWorkspaceFile(workspaceDir, relativePath, buffer) {
     change.diff = buildHunks(diffLines(oldBuffer.toString('utf8'), buffer.toString('utf8')), MAX_DIFF_LINES);
   }
 
+  if (!existsSync(dirname(workspaceDir))) {
+    throw workspaceError(404, 'Chat nicht gefunden.');
+  }
   mkdirSync(dirname(absolutePath), { recursive: true });
   writeFileSync(absolutePath, buffer);
   return change;

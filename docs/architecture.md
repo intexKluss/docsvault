@@ -220,7 +220,9 @@ Beim Start und alle 6 h löscht der Server jeden Chat ohne laufende Antwort, des
 - Jede vorhandene Pfadstufe ab `workspaceDir` wird per `lstatSync` geprüft, ein Symlink wird abgelehnt. Das Listing überspringt Symlinks.
 - Das Gesamtlimit zählt die neue Größe minus die alte Größe einer überschriebenen Datei.
 
-Fehler tragen eine deutsche Meldung und `status`: 400 für ungültige Pfade, auch Symlinks und Pfade durch eine Datei, 404 für fehlende Dateien beim Lesen und Löschen, 413 für die Limits.
+- Direkt vor dem Schreiben prüft `writeWorkspaceFile`, ob der Chatordner über `files/` noch existiert, und legt höchstens `files/` und Ordner darunter an. Ein Upload, ein Speichern oder ein `workspace_write`, dessen Body erst nach dem Löschen des Chats fertig ist, bekommt 404 „Chat nicht gefunden.“ und legt den Chatordner nicht neu an.
+
+Fehler tragen eine deutsche Meldung und `status`: 400 für ungültige Pfade, auch Symlinks und Pfade durch eine Datei, 404 für fehlende Dateien beim Lesen und Löschen und für gelöschte Chats beim Schreiben, 413 für die Limits.
 
 ## WebSocket Protokoll v2
 

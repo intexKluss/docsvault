@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import http from 'node:http';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { after, before, beforeEach, describe, it } from 'node:test';
 import express from 'express';
 import { ChatStore, hashBrowserKey } from '../../src/chat/chatStore.js';
@@ -141,6 +142,25 @@ describe('workspace routes', function () {
 
       assert.equal(response.status, 413);
       assert.deepEqual(await response.json(), { error: 'Arbeitsordner voll (max. 50 MB pro Chat)' });
+      assert.deepEqual(notified, []);
+    });
+
+    it('does not bring back a chat deleted while the upload arrives', async function () {
+      var chatDir = dirname(workspaceDir);
+      var status = await new Promise(function (resolve) {
+        var upload = http.request(`${baseUrl}/api/chats/${chat.id}/uploads?name=a.txt`, { method: 'POST', headers: { 'X-Docsvault-Key': BROWSER_KEY, 'Content-Length': 4 } }, function (response) {
+          response.resume();
+          resolve(response.statusCode);
+        });
+        upload.write('ab');
+        setTimeout(function () {
+          chatStore.deleteChat(keyHash, chat.id);
+          upload.end('cd');
+        }, 50);
+      });
+
+      assert.equal(status, 404);
+      assert.equal(existsSync(chatDir), false);
       assert.deepEqual(notified, []);
     });
   });

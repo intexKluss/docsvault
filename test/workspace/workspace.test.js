@@ -242,8 +242,17 @@ describe('workspace', function () {
 
     it('creates the workspace folder when it does not exist yet', function () {
       var freshDir = join(workDir, 'fresh', 'files');
+      mkdirSync(join(workDir, 'fresh'));
       writeWorkspaceFile(freshDir, 'a.txt', Buffer.from('a'));
       assert.equal(readFileSync(join(freshDir, 'a.txt'), 'utf8'), 'a');
+    });
+
+    it('never brings back a deleted chat folder', function () {
+      var deletedDir = join(workDir, 'deleted', 'files');
+      assert.throws(function () {
+        writeWorkspaceFile(deletedDir, 'sub/a.txt', Buffer.from('a'));
+      }, { status: 404, message: 'Chat nicht gefunden.' });
+      assert.equal(existsSync(join(workDir, 'deleted')), false);
     });
 
     it('updates a file and returns the line diff', function () {
