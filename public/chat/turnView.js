@@ -450,7 +450,23 @@ export function finishTurn(entry) {
     if (thinkingIndicator) {
       thinkingIndicator.remove();
     }
-    finishWorkSteps(block, entry.durationMs);
+
+    var stepsList = block.querySelector('.work-steps-list');
+    if (stepsList && stepsList.children.length > 0) {
+      var workSteps = stepsList.parentElement;
+      workSteps.open = false;
+      workSteps.classList.add('finished');
+      workSteps.querySelector('.work-steps-icon').innerHTML = SVG_CHECK;
+      var thoughtCount = stepsList.querySelectorAll('.thought').length;
+      var toolCount = stepsList.querySelectorAll('.tool-card').length;
+      var failedCount = stepsList.querySelectorAll('.tool-card[data-status="failed"]').length;
+      workSteps.querySelector('.work-steps-label').textContent = workStepsLabel(thoughtCount, toolCount, failedCount, entry.durationMs);
+      continue;
+    }
+
+    if (stepsList) {
+      stepsList.parentElement.remove();
+    }
     if (block !== lastBlock && block.children.length === 0) {
       block.remove();
     }
@@ -828,25 +844,4 @@ function renderFinalMarkdown(element, text) {
     copyButton.innerHTML = COPY_BUTTON_HTML;
     pre.insertAdjacentElement('afterend', copyButton);
   }
-}
-
-function finishWorkSteps(block, durationMs) {
-  var workSteps = block.querySelector('.work-steps');
-  if (!workSteps) {
-    return;
-  }
-
-  var stepsList = workSteps.querySelector('.work-steps-list');
-  if (stepsList.children.length === 0) {
-    workSteps.remove();
-    return;
-  }
-
-  workSteps.open = false;
-  workSteps.classList.add('finished');
-  workSteps.querySelector('.work-steps-icon').innerHTML = SVG_CHECK;
-  var thoughtCount = stepsList.querySelectorAll('.thought').length;
-  var toolCount = stepsList.querySelectorAll('.tool-card').length;
-  var failedCount = stepsList.querySelectorAll('.tool-card[data-status="failed"]').length;
-  workSteps.querySelector('.work-steps-label').textContent = workStepsLabel(thoughtCount, toolCount, failedCount, durationMs);
 }
