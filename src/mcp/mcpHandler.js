@@ -85,24 +85,24 @@ export async function handleChatMcpPost(req, res, vaultRegistry, chatStore, chat
     return;
   }
 
-  var entry = chatStore.findChatByMcpToken(req.params.mcpToken);
-  if (!entry) {
+  var chatEntry = chatStore.findChatByMcpToken(req.params.mcpToken);
+  if (!chatEntry) {
     res.writeHead(404).end();
     return;
   }
 
   var chatRegistry = [];
   for (var vaultIndex = 0; vaultIndex < vaultRegistry.length; vaultIndex++) {
-    if (vaultRegistry[vaultIndex].toolPrefix === entry.meta.vault) {
+    if (vaultRegistry[vaultIndex].toolPrefix === chatEntry.meta.vault) {
       chatRegistry.push(vaultRegistry[vaultIndex]);
     }
   }
 
   var chat = {
-    id: entry.meta.id,
-    workspaceDir: chatStore.workspaceDir(entry.keyHash, entry.meta.id),
+    id: chatEntry.meta.id,
+    workspaceDir: chatStore.workspaceDir(chatEntry.keyHash, chatEntry.meta.id),
     notifyFileChange: function (change) {
-      chatService.notifyFileChange(entry.keyHash, entry.meta.id, change, 'agent');
+      chatService.notifyFileChange(chatEntry.keyHash, chatEntry.meta.id, change, 'agent');
     },
   };
   var transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
