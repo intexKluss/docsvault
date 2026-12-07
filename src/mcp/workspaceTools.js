@@ -5,7 +5,7 @@ import { READONLY_TOOL, textContent } from './toolShared.js';
 
 var MAX_READ_CHARS = 60000;
 var WRITING_TOOL = { readOnlyHint: false, destructiveHint: true, openWorldHint: false };
-var PATH_SCHEMA = z.string().max(300).describe('Relative path like ordner/datei.js.');
+var PATH_SCHEMA = z.string().describe('Relative path like ordner/datei.js.');
 
 export function registerWorkspaceTools(server, chat) {
   server.tool(
