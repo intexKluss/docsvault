@@ -5,7 +5,7 @@ description: Systematische Recherche in der Doku des gewählten Wissensbereichs.
 
 # Doku systematisch durchsuchen
 
-Die Doku Tools heißen nach dem gewählten Wissensbereich, zum Beispiel `otris_search` oder `squeeze_search`. Unten steht `<bereich>` dafür.
+Die Doku Tools tragen den Präfix ihres Wissensbereichs, zum Beispiel `otris_search` oder `squeeze_search`. Wähl den Bereich, der zur Frage passt. Unten steht `<bereich>` dafür.
 
 ## Grundregel
 
