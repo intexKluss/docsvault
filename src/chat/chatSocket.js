@@ -8,7 +8,7 @@ import { recentLogs } from './logBuffer.js';
 var PROJECT_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 var PROTOCOL_VERSION = 2;
 var INVALID_KEY_CLOSE_CODE = 4001;
-var RATE_LIMITED_TYPES = ['message', 'create_chat', 'rename_chat', 'delete_chat'];
+var RATE_LIMITED_TYPES = ['message', 'create_chat', 'rename_chat', 'delete_chat', 'report'];
 var FLOOD_LIMITED_TYPES = ['open_chat', 'cancel'];
 var CHAT_LIST_EVENTS = ['chat_created', 'chat_updated', 'chat_deleted'];
 var GENERIC_ERROR_MESSAGE = 'Fehler bei der Verarbeitung. Bitte versuche es erneut.';
@@ -101,18 +101,6 @@ async function handleMessage(ws, req, rawMessage, services) {
     return;
   }
 
-  if (msg.type === 'report') {
-    try {
-      services.rateLimiter.checkRateLimit(req.ip);
-    } catch (err) {
-      sendReportError(ws, err.message);
-      return;
-    }
-
-    await handleReport(ws, msg, services.chatStore);
-    return;
-  }
-
   try {
     if (RATE_LIMITED_TYPES.includes(msg.type)) {
       services.rateLimiter.checkRateLimit(req.ip);
@@ -121,7 +109,17 @@ async function handleMessage(ws, req, rawMessage, services) {
       services.floodLimiter.checkRateLimit(req.ip);
     }
   } catch (err) {
+    if (msg.type === 'report') {
+      sendReportError(ws, err.message);
+      return;
+    }
+
     sendError(ws, msg, err.message);
+    return;
+  }
+
+  if (msg.type === 'report') {
+    await handleReport(ws, msg, services.chatStore);
     return;
   }
 
