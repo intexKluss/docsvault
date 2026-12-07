@@ -164,7 +164,9 @@ chatSpeedButtonEl.addEventListener('click', toggleSpeed);
 landingSendButtonEl.addEventListener('click', sendMessage);
 
 chatSendButtonEl.addEventListener('click', function () {
-  if (isTurnRunning() && !chatInputEl.value.trim()) {
+  var chatIndex = findChatIndex(activeChatId);
+  var isTurnRunning = Boolean(runningTurnId) || (chatIndex > -1 && chats[chatIndex].running);
+  if (isTurnRunning && !chatInputEl.value.trim()) {
     cancelTurn();
     return;
   }
@@ -209,11 +211,6 @@ reportOverlayEl.addEventListener('click', function (event) {
   }
 });
 
-function isTurnRunning() {
-  var chatIndex = findChatIndex(activeChatId);
-  return Boolean(runningTurnId) || (chatIndex > -1 && chats[chatIndex].running);
-}
-
 function handleChatListClick(event) {
   var button = event.target.closest('button[data-action]');
   if (!button) {
@@ -251,7 +248,9 @@ function handleChatListClick(event) {
 }
 
 function openChat(chatId) {
-  closeSidebarOnMobile();
+  if (mobileQuery.matches) {
+    closeSidebar();
+  }
   if (chatId === activeChatId) {
     return;
   }
@@ -302,9 +301,12 @@ function failChatCreation() {
 }
 
 function updateSendButtons() {
-  var sendable = canSend();
+  var aiStarting = aiStatus.state === 'starting' || aiStatus.state === 'restarting';
+  var sendable = connected && !aiStarting && !isUploading();
   landingSendButtonEl.disabled = !sendable || !landingInputEl.value.trim();
-  if (isTurnRunning() && !chatInputEl.value.trim()) {
+  var chatIndex = findChatIndex(activeChatId);
+  var isTurnRunning = Boolean(runningTurnId) || (chatIndex > -1 && chats[chatIndex].running);
+  if (isTurnRunning && !chatInputEl.value.trim()) {
     chatSendButtonEl.innerHTML = SVG_STOP;
     chatSendButtonEl.classList.add('stop-btn');
     chatSendButtonEl.title = 'Antwort stoppen';
@@ -318,11 +320,6 @@ function updateSendButtons() {
   chatSendButtonEl.title = 'Senden';
   chatSendButtonEl.setAttribute('aria-label', 'Senden');
   chatSendButtonEl.disabled = !sendable || !chatInputEl.value.trim();
-}
-
-function canSend() {
-  var aiStarting = aiStatus.state === 'starting' || aiStatus.state === 'restarting';
-  return connected && !aiStarting && !isUploading();
 }
 
 function updateThemeButtons() {
@@ -719,7 +716,9 @@ function renderChats() {
 }
 
 function startNewChat() {
-  closeSidebarOnMobile();
+  if (mobileQuery.matches) {
+    closeSidebar();
+  }
   failChatCreation();
   activeChatId = null;
   runningTurnId = null;
@@ -808,7 +807,10 @@ function restoreMessage(pending) {
   }
   removeUserMessage(pending.clientMessageId);
 
-  var inputEl = currentInputEl();
+  var inputEl = landingInputEl;
+  if (isChat) {
+    inputEl = chatInputEl;
+  }
   if (inputEl.value) {
     inputEl.value = pending.text + '\n\n' + inputEl.value;
   } else {
@@ -819,13 +821,6 @@ function restoreMessage(pending) {
     restoreAttachments(pending.attachments);
   }
   updateSendButtons();
-}
-
-function currentInputEl() {
-  if (isChat) {
-    return chatInputEl;
-  }
-  return landingInputEl;
 }
 
 function autoResize(textarea) {
@@ -980,9 +975,15 @@ function sendOnEnter(event) {
 }
 
 function sendMessage() {
-  var inputEl = currentInputEl();
+  var inputEl = landingInputEl;
+  var speedButton = landingSpeedButtonEl;
+  if (isChat) {
+    inputEl = chatInputEl;
+    speedButton = chatSpeedButtonEl;
+  }
   var text = inputEl.value.trim();
-  if (!text || !canSend()) {
+  var aiStarting = aiStatus.state === 'starting' || aiStatus.state === 'restarting';
+  if (!text || !connected || aiStarting || isUploading()) {
     return;
   }
 
@@ -992,10 +993,6 @@ function sendMessage() {
   }
 
   clearLengthHint();
-  var speedButton = landingSpeedButtonEl;
-  if (isChat) {
-    speedButton = chatSpeedButtonEl;
-  }
   var mode = speedButton.dataset.mode;
   var pending = {
     clientMessageId: Date.now().toString(36) + Math.random().toString(36).slice(2),
@@ -1058,12 +1055,6 @@ function closeSidebar() {
 function openSidebar() {
   document.body.classList.add('sidebar-animate');
   document.body.classList.remove('sidebar-hidden');
-}
-
-function closeSidebarOnMobile() {
-  if (mobileQuery.matches) {
-    closeSidebar();
-  }
 }
 
 function toggleTheme() {
