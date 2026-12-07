@@ -5,7 +5,7 @@ import { buildHunks, diffLines } from '../vault/lineDiff.js';
 
 export var MAX_FILE_BYTES = 10 * 1024 * 1024;
 export var MAX_WORKSPACE_BYTES = 50 * 1024 * 1024;
-export var MAX_FILES = 500;
+var MAX_FILES = 500;
 var MAX_PATH_LENGTH = 300;
 var MAX_SEGMENTS = 5;
 var MAX_UPLOAD_NAME_LENGTH = 90;

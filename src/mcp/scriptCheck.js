@@ -63,7 +63,7 @@ export function checkScript(code) {
     diagnostics.push({ line: position.line + 1, column: position.character + 1, code: diagnostic.code, message });
   }
 
-  return { diagnostics, typingsCount: typings.count };
+  return diagnostics;
 }
 
 function loadTypings(typingsDir) {

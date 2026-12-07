@@ -6,7 +6,6 @@ import { tmpdir } from 'node:os';
 import {
   MAX_FILE_BYTES,
   MAX_WORKSPACE_BYTES,
-  MAX_FILES,
   resolveWorkspacePath,
   fileType,
   listWorkspace,
@@ -307,7 +306,7 @@ describe('workspace', function () {
     });
 
     it('allows 500 files and overwriting them, but no new one', function () {
-      for (var fileIndex = 0; fileIndex < MAX_FILES; fileIndex++) {
+      for (var fileIndex = 0; fileIndex < 500; fileIndex++) {
         writeFileSync(join(workspaceDir, `f${fileIndex}.txt`), 'x');
       }
 

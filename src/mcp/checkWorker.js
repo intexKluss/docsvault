@@ -3,7 +3,7 @@ import { checkScript } from './scriptCheck.js';
 
 parentPort.on('message', function (code) {
   try {
-    parentPort.postMessage({ diagnostics: checkScript(code).diagnostics });
+    parentPort.postMessage({ diagnostics: checkScript(code) });
   } catch (err) {
     parentPort.postMessage({ error: err.message });
   }
