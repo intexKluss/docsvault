@@ -93,7 +93,7 @@ describe('CodexBridge', function () {
       assert.equal(spawned.command, process.execPath);
       assert.match(spawned.args[0].replace(/\\/g, '/'), /node_modules\/@openai\/codex\/bin\/codex\.js$/);
       assert.deepEqual(spawned.args.slice(1), [
-        'app-server', '--listen', 'stdio://', '-c', 'web_search="disabled"', '-c', 'model_auto_compact_token_limit=400000',
+        'app-server', '--listen', 'stdio://', '-c', 'web_search="disabled"', '-c', 'model_auto_compact_token_limit=400000', '-c', 'features.multi_agent_v2.disable_native_tools=true',
         '--disable', 'shell_tool', '--disable', 'unified_exec', '--disable', 'view_image', '--disable', 'multi_agent', '--disable', 'goals',
         '--disable', 'image_generation', '--disable', 'apps', '--disable', 'plugins', '--disable', 'browser_use', '--disable', 'computer_use', '--disable', 'tool_suggest',
         '--disable', 'skill_search', '--disable', 'skill_mcp_dependency_install', '--disable', 'sleep_tool', '--disable', 'hooks',

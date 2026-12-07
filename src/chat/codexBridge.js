@@ -71,7 +71,12 @@ export class CodexBridge {
     this.#restartDelaysMs = options.restartDelaysMs || RESTART_DELAYS_MS;
     this.#model = process.env.CODEX_MODEL || DEFAULT_MODEL;
 
-    var appServerArgs = ['app-server', '--listen', 'stdio://', '-c', 'web_search="disabled"', '-c', 'model_auto_compact_token_limit=' + readIntEnv('CODEX_AUTO_COMPACT_TOKENS', 400000)];
+    var appServerArgs = [
+      'app-server', '--listen', 'stdio://',
+      '-c', 'web_search="disabled"',
+      '-c', 'model_auto_compact_token_limit=' + readIntEnv('CODEX_AUTO_COMPACT_TOKENS', 400000),
+      '-c', 'features.multi_agent_v2.disable_native_tools=true',
+    ];
     for (var featureIndex = 0; featureIndex < DISABLED_FEATURES.length; featureIndex++) {
       appServerArgs.push('--disable', DISABLED_FEATURES[featureIndex]);
     }
