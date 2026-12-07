@@ -96,12 +96,17 @@ describe('checkScript', function () {
       delete process.env.TYPINGS_DIR;
       assert.throws(function () {
         checkScript('var a = 1;');
-      }, { message: 'Keine DOCUMENTS Typings eingebunden (TYPINGS_DIR fehlt).' });
+      }, { message: 'Keine DOCUMENTS Typings eingebunden. TYPINGS_DIR fehlt, existiert nicht oder enthält keine .d.ts Dateien.' });
 
       process.env.TYPINGS_DIR = emptyDir;
       assert.throws(function () {
         checkScript('var a = 1;');
-      }, { message: 'Keine DOCUMENTS Typings eingebunden (TYPINGS_DIR fehlt).' });
+      }, { message: 'Keine DOCUMENTS Typings eingebunden. TYPINGS_DIR fehlt, existiert nicht oder enthält keine .d.ts Dateien.' });
+
+      process.env.TYPINGS_DIR = join(emptyDir, 'gibtEsNicht');
+      assert.throws(function () {
+        checkScript('var a = 1;');
+      }, { message: 'Keine DOCUMENTS Typings eingebunden. TYPINGS_DIR fehlt, existiert nicht oder enthält keine .d.ts Dateien.' });
     } finally {
       process.env.TYPINGS_DIR = FIXTURE_TYPINGS;
       rmSync(emptyDir, { recursive: true, force: true });
@@ -277,7 +282,7 @@ describe('docsvault_check', function () {
       var result = await externalClient.callTool({ name: 'docsvault_check', arguments: { code: 'var a = 1;' } });
 
       assert.equal(result.isError, true);
-      assert.equal(result.content[0].text, 'Keine DOCUMENTS Typings eingebunden (TYPINGS_DIR fehlt).');
+      assert.equal(result.content[0].text, 'Keine DOCUMENTS Typings eingebunden. TYPINGS_DIR fehlt, existiert nicht oder enthält keine .d.ts Dateien.');
     } finally {
       process.env.TYPINGS_DIR = FIXTURE_TYPINGS;
     }

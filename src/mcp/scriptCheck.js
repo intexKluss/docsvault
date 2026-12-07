@@ -1,4 +1,4 @@
-import { readdirSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import ts from 'typescript';
 
@@ -15,13 +15,13 @@ export var COMPILER_OPTIONS = {
 };
 var CHECK_FILE_NAME = '/docsvaultCheck/script.js';
 var IGNORED_CODES = [1108, 2307];
-var NO_TYPINGS_MESSAGE = 'Keine DOCUMENTS Typings eingebunden (TYPINGS_DIR fehlt).';
+var NO_TYPINGS_MESSAGE = 'Keine DOCUMENTS Typings eingebunden. TYPINGS_DIR fehlt, existiert nicht oder enthält keine .d.ts Dateien.';
 
 var typings = null;
 
 export function checkScript(code) {
   var typingsDir = process.env.TYPINGS_DIR;
-  if (!typingsDir) {
+  if (!typingsDir || !existsSync(typingsDir)) {
     throw new Error(NO_TYPINGS_MESSAGE);
   }
   if (!typings || typings.dir !== typingsDir) {
