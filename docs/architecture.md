@@ -432,6 +432,7 @@ Mit `DATA_DIR` vergleicht `src/vault/changeTracker.js` bei jedem Start die Markd
 7. Während eine Antwort läuft, also ab `chat_updated` mit `running: true` oder ab `turn_started`, bleibt die Eingabe frei. Mit Text sendet der Button und der Server steert, ohne Text heißt er Stopp und schickt `cancel`, auch schon bevor die `turnId` bekannt ist. Bis zum Ende der Antwort ist er dann gesperrt, außer ein `error` mit der `chatId` des offenen Chats kommt, etwa weil der Abbruch scheiterte.
 8. Gesperrt ist das Senden ohne Verbindung, während Uploads laufen und bei `ai_status` `starting` oder `restarting`. Bei `error` bleibt Senden möglich, damit die Bridge die Anmeldung neu prüfen kann. Den Status zeigt die Startansicht über dem Eingabefeld, der Chat in `#chat-status`.
 9. Turn Events zählen nur, wenn ihre `chatId` der angezeigte Chat ist. Ein Socket bekommt nach dem Wechsel zur Startansicht weiter Events des alten Chats.
+10. Der Bug Report schickt höchstens 5000 Zeichen Beschreibung und die letzten 10 Beiträge mit je 500 Zeichen, damit er unter den 64 KB pro WebSocket Nachricht bleibt.
 
 ### Turn Ansicht
 

@@ -1096,7 +1096,7 @@ function submitReport() {
     var userBubble = messageWraps[wrapIndex].querySelector('.msg-bubble');
     var aiContent = messageWraps[wrapIndex].querySelector('.msg-content');
     if (userBubble) {
-      chatContext.push({ role: 'user', text: userBubble.textContent });
+      chatContext.push({ role: 'user', text: userBubble.textContent.slice(0, REPORT_CONTEXT_TEXT_MAX) });
     } else if (aiContent) {
       chatContext.push({ role: 'assistant', text: aiContent.textContent.slice(0, REPORT_CONTEXT_TEXT_MAX) });
     }
