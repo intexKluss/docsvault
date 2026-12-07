@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { setImmediate as nextTurn } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { after, before, describe, it } from 'node:test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
@@ -11,6 +12,7 @@ import { createMcpServer } from '../../src/mcp/mcpHandler.js';
 import { COMPILER_OPTIONS, checkScript } from '../../src/mcp/scriptCheck.js';
 
 var FIXTURE_TYPINGS = fileURLToPath(new URL('../fixtures/typings', import.meta.url));
+var SLOW_CODE = 'var total = context.file.getFieldValue(\'x\');\n'.repeat(3000);
 
 describe('checkScript', function () {
   var previousTypingsDir;
@@ -25,50 +27,49 @@ describe('checkScript', function () {
   });
 
   it('finds a misspelled method with line and column', function () {
-    var result = checkScript('var file = context.file;\nvar value = file.getFieldValu(\'refid\');\n', 'rechnung.js');
+    var diagnostics = checkScript('var file = context.file;\nvar value = file.getFieldValu(\'refid\');\n');
 
-    assert.equal(result.typingsCount, 1);
-    assert.deepEqual(result.diagnostics, [
+    assert.deepEqual(diagnostics, [
       { line: 2, column: 18, code: 2551, message: 'Property \'getFieldValu\' does not exist on type \'DocFile\'. Did you mean \'getFieldValue\'?' },
     ]);
   });
 
   it('accepts return on the top level like a PortalScript', function () {
-    var result = checkScript('if (!context.file) {\n  return \'leer\';\n}\nreturn context.file.getFieldValue(\'refid\');\n', 'a.js');
+    var diagnostics = checkScript('if (!context.file) {\n  return \'leer\';\n}\nreturn context.file.getFieldValue(\'refid\');\n');
 
-    assert.deepEqual(result.diagnostics, []);
+    assert.deepEqual(diagnostics, []);
   });
 
   it('reports a syntax error', function () {
-    var result = checkScript('var total = ;\n', 'a.js');
+    var diagnostics = checkScript('var total = ;\n');
 
-    assert.equal(result.diagnostics.length, 1);
-    assert.equal(result.diagnostics[0].code, 1109);
-    assert.equal(result.diagnostics[0].line, 1);
+    assert.equal(diagnostics.length, 1);
+    assert.equal(diagnostics[0].code, 1109);
+    assert.equal(diagnostics[0].line, 1);
   });
 
   it('keeps clean code with ES2016 features clean', function () {
-    var result = checkScript('var names = [\'a\', \'b\'];\nif (names.includes(context.file.getFieldValue(\'name\'))) {\n  names.push(\'c\');\n}\n', 'a.js');
+    var diagnostics = checkScript('var names = [\'a\', \'b\'];\nif (names.includes(context.file.getFieldValue(\'name\'))) {\n  names.push(\'c\');\n}\n');
 
-    assert.deepEqual(result.diagnostics, []);
+    assert.deepEqual(diagnostics, []);
   });
 
   it('ignores script modules that only exist on the DOCUMENTS server', function () {
-    var result = checkScript('var gadgetAPI = require(\'gadgetAPI.module.gadgetAPI\');\ngadgetAPI.transfer();\n', 'a.js');
+    var diagnostics = checkScript('var gadgetAPI = require(\'gadgetAPI.module.gadgetAPI\');\ngadgetAPI.transfer();\n');
 
-    assert.deepEqual(result.diagnostics, []);
+    assert.deepEqual(diagnostics, []);
   });
 
   it('checks without the DOM library', function () {
-    var result = checkScript('var title = document.title;\n', 'a.js');
+    var diagnostics = checkScript('var title = document.title;\n');
 
-    assert.equal(result.diagnostics[0].code, 2584);
+    assert.equal(diagnostics[0].code, 2584);
   });
 
   it('reports untyped implicit any parameters not as errors', function () {
-    var result = checkScript('function total(first, second) {\n  return first + second;\n}\ntry {\n  total(1, 2);\n} catch (error) {\n  context.file.getFieldValue(error.message);\n}\n', 'a.js');
+    var diagnostics = checkScript('function total(first, second) {\n  return first + second;\n}\ntry {\n  total(1, 2);\n} catch (error) {\n  context.file.getFieldValue(error.message);\n}\n');
 
-    assert.deepEqual(result.diagnostics, []);
+    assert.deepEqual(diagnostics, []);
   });
 
   it('loads no files from the server that the code references', function () {
@@ -78,12 +79,12 @@ describe('checkScript', function () {
     writeFileSync(secretTyping, 'declare const GEHEIM: "sk-geheim";\n');
     writeFileSync(secretModule, 'module.exports = { token: /** @type {"tok-geheim"} */ ("tok-geheim") };\n');
     try {
-      var referenced = checkScript(`/// <reference path="${secretTyping}" />\nvar secret = GEHEIM;\nsecret.foo();\n`, 'a.js');
-      var required = checkScript(`var secrets = require('${secretModule}');\nsecrets.token.foo();\n`, 'a.js');
+      var referenced = checkScript(`/// <reference path="${secretTyping}" />\nvar secret = GEHEIM;\nsecret.foo();\n`);
+      var required = checkScript(`var secrets = require('${secretModule}');\nsecrets.token.foo();\n`);
 
-      assert.equal(referenced.diagnostics[0].code, 2304);
-      assert.doesNotMatch(JSON.stringify(referenced.diagnostics), /sk-geheim/);
-      assert.doesNotMatch(JSON.stringify(required.diagnostics), /tok-geheim/);
+      assert.equal(referenced[0].code, 2304);
+      assert.doesNotMatch(JSON.stringify(referenced), /sk-geheim/);
+      assert.doesNotMatch(JSON.stringify(required), /tok-geheim/);
     } finally {
       rmSync(secretDir, { recursive: true, force: true });
     }
@@ -94,12 +95,12 @@ describe('checkScript', function () {
     try {
       delete process.env.TYPINGS_DIR;
       assert.throws(function () {
-        checkScript('var a = 1;', 'a.js');
+        checkScript('var a = 1;');
       }, { message: 'Keine DOCUMENTS Typings eingebunden (TYPINGS_DIR fehlt).' });
 
       process.env.TYPINGS_DIR = emptyDir;
       assert.throws(function () {
-        checkScript('var a = 1;', 'a.js');
+        checkScript('var a = 1;');
       }, { message: 'Keine DOCUMENTS Typings eingebunden (TYPINGS_DIR fehlt).' });
     } finally {
       process.env.TYPINGS_DIR = FIXTURE_TYPINGS;
@@ -127,16 +128,15 @@ describe('checkScript with the real typings from CHECK_REAL_TYPINGS', function (
     var previousTypingsDir = process.env.TYPINGS_DIR;
     process.env.TYPINGS_DIR = process.env.CHECK_REAL_TYPINGS;
     try {
-      var clean = checkScript(REAL_SCRIPT, 'real.js');
+      var clean = checkScript(REAL_SCRIPT);
       var startedAt = Date.now();
-      var typo = checkScript(REAL_SCRIPT.replace('file.sync()', 'file.synch()'), 'real.js');
+      var typo = checkScript(REAL_SCRIPT.replace('file.sync()', 'file.synch()'));
       var followUpMs = Date.now() - startedAt;
 
-      assert.ok(clean.typingsCount > 1);
-      assert.deepEqual(clean.diagnostics, []);
-      assert.equal(typo.diagnostics.length, 1);
-      assert.equal(typo.diagnostics[0].code, 2551);
-      assert.equal(typo.diagnostics[0].line, 8);
+      assert.deepEqual(clean, []);
+      assert.equal(typo.length, 1);
+      assert.equal(typo[0].code, 2551);
+      assert.equal(typo[0].line, 8);
       assert.ok(followUpMs < 1000, `follow up check took ${followUpMs}ms`);
     } finally {
       restoreTypingsDir(previousTypingsDir);
@@ -157,7 +157,7 @@ describe('docsvault_check', function () {
     writeFileSync(join(workspaceDir, 'rechnung.js'), 'var file = context.file;\nfile.getFieldValu(\'refid\');\n');
     writeFileSync(join(workspaceDir, 'bild.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x00, 0x01]));
     externalClient = await connectClient(createMcpServer([]));
-    chatClient = await connectClient(createMcpServer([], { id: 'chat', keyHash: 'key', workspaceDir, notifyFileChange: function () {} }));
+    chatClient = await connectClient(createMcpServer([], { id: 'chat', workspaceDir, notifyFileChange: function () {} }));
   });
 
   after(async function () {
@@ -229,6 +229,44 @@ describe('docsvault_check', function () {
     assert.equal(missing.content[0].text, 'Datei nicht gefunden: fehlt.js');
     assert.equal(outside.isError, true);
     assert.match(outside.content[0].text, /^Ungültiger Pfad/);
+  });
+
+  it('keeps the server responsive during a long check', async function () {
+    var longestPause = 0;
+    var lastTick = Date.now();
+    var ticker = setInterval(function () {
+      longestPause = Math.max(longestPause, Date.now() - lastTick);
+      lastTick = Date.now();
+    }, 10);
+
+    var result = await externalClient.callTool({ name: 'docsvault_check', arguments: { code: SLOW_CODE } });
+    longestPause = Math.max(longestPause, Date.now() - lastTick);
+    clearInterval(ticker);
+
+    assert.equal(result.content[0].text, 'Keine Fehler in code.js.');
+    assert.ok(longestPause < 200, `event loop paused for ${longestPause}ms`);
+  });
+
+  it('stops a check after 5 s and checks again afterwards', async function (testContext) {
+    testContext.mock.timers.enable({ apis: ['setTimeout'] });
+    var stoppedCall = externalClient.callTool({ name: 'docsvault_check', arguments: { code: SLOW_CODE } });
+    for (var turn = 0; turn < 20; turn++) {
+      await nextTurn();
+    }
+    testContext.mock.timers.tick(5000);
+    var stopped = await stoppedCall;
+    var next = await externalClient.callTool({ name: 'docsvault_check', arguments: { code: 'var a = 1;' } });
+
+    assert.equal(stopped.isError, true);
+    assert.equal(stopped.content[0].text, 'Die Prüfung brauchte zu lange oder zu viel Speicher und wurde abgebrochen.');
+    assert.equal(next.content[0].text, 'Keine Fehler in code.js.');
+  });
+
+  it('takes at most 200000 characters of code', async function () {
+    var result = await externalClient.callTool({ name: 'docsvault_check', arguments: { code: 'x'.repeat(200001) } });
+
+    assert.equal(result.isError, true);
+    assert.match(result.content[0].text, /200000/);
   });
 
   it('reports missing typings as a tool error', async function () {

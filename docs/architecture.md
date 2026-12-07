@@ -24,6 +24,7 @@ src/
     logBuffer.js            letzte Logzeilen für Bug Reports
   workspace/
     workspace.js            Pfadprüfung, Limits, Lesen, Schreiben und Löschen im Arbeitsordner
+    workspacePdf.js         PDF Text für workspace_read in einem Kindprozess mit Zeit und Speicherlimit
   mcp/
     mcpHandler.js           MCP Server mit SSE, Streamable HTTP und Chat Endpunkt (createMcpServer)
     overview.js             <prefix>_overview
@@ -31,8 +32,10 @@ src/
     read.js                 <prefix>_read
     list.js                 <prefix>_list
     workspaceTools.js       workspace_list, workspace_read, workspace_write, workspace_delete
-    checkTool.js            docsvault_check
+    checkTool.js            docsvault_check, reicht die Prüfung an den Worker weiter
+    checkWorker.js          Worker Thread für die Prüfung
     scriptCheck.js          TypeScript Prüfung gegen die Typings aus TYPINGS_DIR
+    toolShared.js           READONLY_TOOL und textContent für alle Tools
   vault/
     vaultRegistry.js        Vaults finden, _meta.json, toolPrefix, walkMarkdownTree()
     vault.js                Suchen, Lesen und Listen auf Dateiebene
@@ -300,14 +303,14 @@ Ist `part` eines Reasoning Deltas größer als der letzte Teil, steht vor dem De
 
 | Methode und Pfad | Body | Antwort |
 |---|---|---|
-| `GET /api/chats/:chatId/files` | | `200 { files: [{ path, size, modifiedAt, type: 'image'\|'pdf'\|'file' }], usedBytes, maxBytes, maxFileBytes }` |
+| `GET /api/chats/:chatId/files` | | `200 { files: [{ path, size, type: 'image'\|'pdf'\|'file' }], usedBytes, maxBytes }` |
 | `GET /api/chats/:chatId/files/*path` | | Rohbytes, Content Types siehe unten |
 | `PUT /api/chats/:chatId/files/*path` | Rohbytes, der Editor schickt `text/plain; charset=utf-8` | `200 { change }`, danach `notifyFileChange(..., 'user')` |
-| `POST /api/chats/:chatId/uploads?name=<Dateiname>` | Rohbytes | `201 { file: { path, size, type } }`, Name bereinigt und eindeutig (`bericht (2).pdf`), danach `notifyFileChange` |
+| `POST /api/chats/:chatId/uploads?name=<Dateiname>` | Rohbytes | `201 { file: { path, size, type } }`, Name bereinigt, auf 90 Zeichen gekürzt, ohne ein Zeichen außerhalb der BMP zu teilen, und eindeutig (`bericht (2).pdf`), danach `notifyFileChange` |
 | `DELETE /api/chats/:chatId/files/*path` | | `200 { change }`, danach `notifyFileChange` |
 
 - Ungültiger Schlüssel: `401 { error: 'Kein gültiger Schlüssel.' }`. Fremder oder unbekannter Chat: `404`.
-- Fehler kommen als `{ error }` mit der deutschen Meldung aus `workspace.js`.
+- Fehler kommen als `{ error }` mit der deutschen Meldung aus `workspace.js`. Die englischen Meldungen von Express bildet die Route ab: ein unbekanntes `Content-Encoding` gibt 415 „Diese Kodierung des Uploads wird nicht unterstützt.“, ein nicht dekodierbares `%` in der Adresse 400 „Ungültige Zeichen in der Adresse.“
 - Body Parser ist `express.raw({ type: function () { return true; }, limit: MAX_FILE_BYTES })`. Zu große Dateien ergeben 413 "Datei zu groß (max. 10 MB)", ein voller Chat 413 "Arbeitsordner voll (max. 50 MB pro Chat)" oder "Arbeitsordner voll (max. 500 Dateien pro Chat)".
 - `?name=` beim Upload muss ein String sein, ein doppelter Parameter kommt von Express als Array.
 - Express 5 liefert `*path` als Array, die Route verbindet es mit `/`.
@@ -328,7 +331,7 @@ Content Types bei `GET .../files/*path`:
 3. Die Registry auf den Vault des Chats einschränken.
 4. Zustandslos wie `/mcp`. `GET` und `DELETE` liefern 405.
 
-`createMcpServer(vaultRegistry, chat)` registriert die Vault Tools pro Vault und immer `docsvault_check`. `chat` fehlt bei `/mcp` und `/sse`, sonst ist es `{ id, keyHash, workspaceDir, notifyFileChange(change) }`, und dann kommen die `workspace_*` Tools dazu.
+`createMcpServer(vaultRegistry, chat)` registriert die Vault Tools pro Vault und immer `docsvault_check`. `chat` fehlt bei `/mcp` und `/sse`, sonst ist es `{ id, workspaceDir, notifyFileChange(change) }`, und dann kommen die `workspace_*` Tools dazu.
 
 Die Bridge gibt jedem Thread genau einen MCP Server mit: `docsvault_chat` mit der URL `http://127.0.0.1:<PORT>/mcp/chat/<mcpToken>` und `required: true`, bei gesetztem `API_TOKEN` zusätzlich `bearer_token_env_var: 'API_TOKEN'`. Der Token steckt im Pfad, nicht in einem Header. `127.0.0.1` und `localhost` stehen immer in `NO_PROXY`, damit ein gesetzter `HTTP_PROXY` den Aufruf samt Token nicht umleitet.
 
@@ -341,10 +344,10 @@ Warum über HTTP im selben Prozess:
 | Tool | Eingabe | Ausgabe |
 |---|---|---|
 | `workspace_list` | keine | eine Zeile pro Datei (`pfad  12,3 KB`), am Ende `3,2 MB von 50 MB belegt`. Leer: "Der Arbeitsordner ist leer." |
-| `workspace_read` | `path` bis 300 Zeichen, `offset` als Zeile ab 1, `limit` 1 bis 5000 Zeilen | Text roh, höchstens 60000 Zeichen, sonst `[Gekürzt bei Zeile N von M, mit offset weiterlesen]`. PDFs als Seitentexte mit `--- Seite n ---`. Bilder: "Bilder sehe ich nur, wenn der Nutzer sie an eine Nachricht anhängt." Binär: "Binärdatei, nicht lesbar." |
+| `workspace_read` | `path` bis 300 Zeichen, `offset` als Zeile ab 1, `limit` 1 bis 5000 Zeilen | Text roh, höchstens 60000 Zeichen, sonst bis zur letzten ganzen Zeile und `[Gekürzt bei Zeile N von M, mit offset weiterlesen]`. Ist schon die erste Zeile länger, kommen ihre ersten 60000 Zeichen und `[Zeile N ist länger als 60.000 Zeichen und wurde gekürzt, mit offset N+1 weiterlesen]`, der Rest dieser Zeile ist nicht lesbar. Hinter dem Ende: "Die Datei hat nur M Zeilen." beziehungsweise "nur eine Zeile." PDFs als Seitentexte mit `--- Seite n ---`, höchstens 500 Seiten. Hört das Lesen eines PDFs vorher auf, fehlt `von M`. Bilder: "Bilder sehe ich nur, wenn der Nutzer sie an eine Nachricht anhängt." Binär: "Binärdatei, nicht lesbar." |
 | `workspace_write` | `path`, `content` bis 1000000 Zeichen | "Gespeichert: a.js (neu, 1234 Bytes)" oder "Gespeichert: a.js (+3 −1 Zeilen)", meldet die Änderung per `notifyFileChange` |
 | `workspace_delete` | `path` | "Gelöscht: a.js", meldet die Änderung per `notifyFileChange` |
-| `docsvault_check` | extern `code` bis 500000 Zeichen, im Chat genau eins von `code` und `path` | `2 Fehler in rechnung.js` plus höchstens 50 Zeilen wie `Zeile 12, Spalte 9: <TS Meldung> (TS2551)`, danach `… und N weitere`. Sonst "Keine Fehler in rechnung.js." Ohne Typings: "Keine DOCUMENTS Typings eingebunden (TYPINGS_DIR fehlt)." |
+| `docsvault_check` | extern `code` bis 200000 Zeichen, im Chat genau eins von `code` und `path` | `2 Fehler in rechnung.js` plus höchstens 50 Zeilen wie `Zeile 12, Spalte 9: <TS Meldung> (TS2551)`, danach `… und N weitere`. Sonst "Keine Fehler in rechnung.js." Ohne Typings: "Keine DOCUMENTS Typings eingebunden (TYPINGS_DIR fehlt)." |
 
 Die Beschreibungen sind englisch und kurz, die Ausgaben deutscher Klartext. `workspace_list`, `workspace_read` und `docsvault_check` tragen `readOnlyHint: true` und `openWorldHint: false`. `workspace_write` und `workspace_delete` tragen ehrlich `readOnlyHint: false`, `destructiveHint: true` und `openWorldHint: false`, Codex verlangt dafür eine Freigabe. Die Threads laufen deshalb mit `approvalPolicy: 'on-request'` und `approvalsReviewer: 'user'`, auch bei `thread/resume`. Die Freigabe kommt als Server Request `mcpServer/elicitation/request`. Die Bridge antwortet `{ action: 'accept', content: null, _meta: null }` nur bei `serverName === 'docsvault_chat'` und `_meta.codex_approval_kind === 'mcp_tool_call'`, alles andere lehnt sie ab.
 
@@ -352,9 +355,13 @@ Die Beschreibungen sind englisch und kurz, die Ausgaben deutscher Klartext. `wor
 
 `src/http/workspaceRoutes.js` prüft für jede Route unter `/api/chats/:chatId` zuerst den Browser Schlüssel und sucht den Arbeitsordner über `chatStore.workspaceDir`. Erst danach liest `express.raw` einen Body. Alle Dateizugriffe laufen über `src/workspace/workspace.js`. Deren Fehler mit `.status` gehen mit Status und Meldung als `{ error }` raus, alles andere als 500 mit Logzeile. Bilder und PDFs bekommen ihren Content Type nach der Endung, gültiger Text immer `text/plain`, auch HTML und SVG. Nach Speichern, Hochladen und Löschen meldet die Route die Änderung per `chatService.notifyFileChange(keyHash, chatId, change, 'user')`. Uploads zählen wie jeder Aufruf unter `/api` gegen `API_RATE_LIMIT_PER_MIN`.
 
+Direkt vor dem Schreiben prüft `writeWorkspaceFile`, ob der Chatordner über `files/` noch existiert, und legt höchstens `files/` und Ordner darunter an. Ein Upload, ein Speichern oder ein `workspace_write`, das erst nach dem Löschen des Chats ankommt, bekommt 404 „Chat nicht gefunden.“ und legt den Chatordner nicht neu an. `deleteWorkspaceFile` entfernt nach der Datei alle Ordner, die dadurch leer werden, bis vor `files/`.
+
+Den Diff einer Änderung baut `buildHunks` aus `src/vault/lineDiff.js` mit höchstens 400 Zeilen. Jede Diffzeile ist auf 500 Zeichen gekürzt, gekürzte enden auf ` …`. Passt ein Hunk nicht mehr ganz hinein, kommen seine ersten Zeilen und `truncated: true`, eine neue lange Datei zeigt also ihren Anfang.
+
 `handleChatMcpPost` nimmt eine Anfrage nur an, wenn Socket Adresse und `req.ip` beide Loopback sind. Mit `TRUST_PROXY` hinter einem Proxy auf demselben Host bleibt eine weitergeleitete Anfrage so draußen, obwohl ihr Socket auf `127.0.0.1` zeigt. Der Token führt über den Index des `ChatStore` zum Chat. Die Registry schrumpft auf den Vault, dessen `toolPrefix` in `meta.vault` steht. Schreiben und Löschen per MCP meldet der Endpunkt mit `source 'agent'`.
 
-Die `workspace_*` Tools und `docsvault_check` werfen bei einem Fehler. Das MCP SDK macht daraus eine Toolantwort mit `isError` und der deutschen Meldung. `workspace_read` liest PDFs mit `extractPdfPages` aus `src/vault/pdfText.js`, derselben Funktion, die beim Start die PDFs der Vaults liest.
+Die `workspace_*` Tools und `docsvault_check` werfen bei einem Fehler. Das MCP SDK macht daraus eine Toolantwort mit `isError` und der deutschen Meldung. `workspace_read` liest PDFs über `readWorkspacePdf` aus `src/workspace/workspacePdf.js` in einem eigenen Kindprozess, damit ein präpariertes PDF den Server weder anhält noch seinen Speicher füllt. Der Kindprozess nutzt `extractPdfPages` aus `src/vault/pdfText.js`, dieselbe Funktion, die beim Start die PDFs der Vaults im Serverprozess liest. Er liest höchstens 500 Seiten, danach steht `--- Ab Seite 501 nicht gelesen, das PDF hat N Seiten ---` im Text, und hört nach der Seite auf, mit der `offset`, `limit` und die 60000 Zeichen der Antwort erfüllt sind. Nach 10 s beendet ihn der `timeout` von `fork`. Ein Worker im Kindprozess beendet ihn ab 512 MB RSS, denn pdf.js hält entpackte Streams außerhalb des V8 Heaps, wo `--max-old-space-size` nicht greift. Jeder Aufruf startet einen neuen Kindprozess, das kostet etwa 0,5 s. Scheitert das Lesen, antwortet das Tool „Das PDF ist nicht lesbar.“ und der Grund steht einmal als `[workspace] <chatId> <pfad> pdf not readable: …` im Log, so landet er auch im Bug Report des Chats. Ein PDF mit 30000 Seiten liest `workspace_read` mit `limit: 1` so in etwa 0,5 s statt in 96 s mit blockiertem Server, ein Stream, der auf 1 GB entpackt, endet nach etwa 1,3 s bei rund 460 MB statt 3,1 GB.
 
 `docsvault_check` liegt in `src/mcp/scriptCheck.js` und baut pro Prüfung ein neues TypeScript Programm aus allen `*.d.ts` in `TYPINGS_DIR` und dem Code als virtuelle Datei. Lib und Typings liest ein eigener `CompilerHost` einmal pro `TYPINGS_DIR` und behält die `SourceFile`s bis zum Neustart. Neue Typings brauchen also einen Neustart. Ohne Typings, auch bei leerem Ordner, antwortet das Tool mit „Keine DOCUMENTS Typings eingebunden (TYPINGS_DIR fehlt).“
 
@@ -364,7 +371,9 @@ Die Optionen entsprechen `jsconfig.json`, dazu kommen ausdrücklich `strict: fal
 
 Fehlende Namen aus `//#import` Scripts und Scriptparametern sowie Mappenfelder, die `fileTypes.d.ts` nicht kennt, meldet die Prüfung weiter. Dahinter kann ein echter Tippfehler stecken. Browsercode meldet fehlende DOM Globals wie `document`, weil das Profil wie `jsconfig.json` ohne DOM Lib prüft.
 
-Mit den echten Typings (49 Dateien, 2,3 MB) braucht die erste Prüfung etwa 300 ms, jede weitere 10 bis 20 ms. 60 echte Scripts brauchten im Schnitt 13 ms und höchstens 93 ms, 500000 Zeichen etwa 560 ms. Die Prüfung läuft deshalb synchron im Hauptprozess. Ein Worker lohnt sich erst, wenn Folgeprüfungen über 1 s brauchen.
+Die Prüfung läuft in einem Worker Thread aus `src/mcp/checkWorker.js`, den `checkTool.js` beim ersten Aufruf startet und danach behält, samt geladenen Typings. Prüfungen laufen nacheinander, `env: SHARE_ENV` lässt den Worker das aktuelle `TYPINGS_DIR` sehen. Braucht eine Prüfung länger als 5 s oder mehr als 512 MB Heap, beendet `checkTool.js` den Worker und meldet „Die Prüfung brauchte zu lange oder zu viel Speicher und wurde abgebrochen.“ Die nächste Prüfung startet einen neuen Worker. Code ist auf 200000 Zeichen begrenzt, weil die Dauer mit der Zahl gleicher Deklarationen quadratisch wächst: 4700 Zeilen `var a0 = context.file.getFieldValue("x");` (200000 Zeichen) brauchen mit den echten Typings etwa 2,5 s, 488000 Zeichen brauchten 16 s und hielten vorher den ganzen Server an.
+
+Mit den echten Typings (49 Dateien, 2,3 MB) braucht die erste Prüfung samt Start des Workers etwa 530 ms, jede weitere 10 bis 20 ms. 60 echte Scripts brauchten im Schnitt 13 ms und höchstens 93 ms.
 
 ## MCP
 

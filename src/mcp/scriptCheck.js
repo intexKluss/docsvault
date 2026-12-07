@@ -19,8 +19,7 @@ var NO_TYPINGS_MESSAGE = 'Keine DOCUMENTS Typings eingebunden (TYPINGS_DIR fehlt
 
 var typings = null;
 
-export function checkScript(code, fileName) {
-  var startedAt = Date.now();
+export function checkScript(code) {
   var typingsDir = process.env.TYPINGS_DIR;
   if (!typingsDir) {
     throw new Error(NO_TYPINGS_MESSAGE);
@@ -64,8 +63,7 @@ export function checkScript(code, fileName) {
     diagnostics.push({ line: position.line + 1, column: position.character + 1, code: diagnostic.code, message });
   }
 
-  console.log(`[check] ${fileName} ${diagnostics.length} Fehler in ${Date.now() - startedAt}ms`);
-  return { diagnostics, typingsCount: typings.count };
+  return diagnostics;
 }
 
 function loadTypings(typingsDir) {

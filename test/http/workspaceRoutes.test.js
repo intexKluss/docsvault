@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import http from 'node:http';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { after, before, beforeEach, describe, it } from 'node:test';
 import express from 'express';
 import { ChatStore, hashBrowserKey } from '../../src/chat/chatStore.js';
@@ -87,12 +88,8 @@ describe('workspace routes', function () {
       writeFileSync(join(workspaceDir, 'a.js'), 'var a;');
       var listing = await (await request('GET', `/api/chats/${chat.id}/files`)).json();
 
-      assert.deepEqual(await empty.json(), { files: [], usedBytes: 0, maxBytes: MAX_WORKSPACE_BYTES, maxFileBytes: MAX_FILE_BYTES });
-      assert.equal(listing.files.length, 1);
-      assert.equal(listing.files[0].path, 'a.js');
-      assert.equal(listing.files[0].size, 6);
-      assert.equal(listing.files[0].type, 'file');
-      assert.match(listing.files[0].modifiedAt, /^\d{4}-\d{2}-\d{2}T/);
+      assert.deepEqual(await empty.json(), { files: [], usedBytes: 0, maxBytes: MAX_WORKSPACE_BYTES });
+      assert.deepEqual(listing.files, [{ path: 'a.js', size: 6, type: 'file' }]);
       assert.equal(listing.usedBytes, 6);
     });
 
@@ -141,6 +138,25 @@ describe('workspace routes', function () {
 
       assert.equal(response.status, 413);
       assert.deepEqual(await response.json(), { error: 'Arbeitsordner voll (max. 50 MB pro Chat)' });
+      assert.deepEqual(notified, []);
+    });
+
+    it('does not bring back a chat deleted while the upload arrives', async function () {
+      var chatDir = dirname(workspaceDir);
+      var status = await new Promise(function (resolve) {
+        var upload = http.request(`${baseUrl}/api/chats/${chat.id}/uploads?name=a.txt`, { method: 'POST', headers: { 'X-Docsvault-Key': BROWSER_KEY, 'Content-Length': 4 } }, function (response) {
+          response.resume();
+          resolve(response.statusCode);
+        });
+        upload.write('ab');
+        setTimeout(function () {
+          chatStore.deleteChat(keyHash, chat.id);
+          upload.end('cd');
+        }, 50);
+      });
+
+      assert.equal(status, 404);
+      assert.equal(existsSync(chatDir), false);
       assert.deepEqual(notified, []);
     });
   });
@@ -262,6 +278,16 @@ describe('workspace routes', function () {
       assert.equal(missing.status, 404);
       assert.equal(notified.length, 1);
       assert.equal(notified[0].source, 'user');
+    });
+
+    it('answers an unknown encoding and a broken address in German', async function () {
+      var encoded = await fetch(`${baseUrl}/api/chats/${chat.id}/files/a.txt`, { method: 'PUT', headers: { 'X-Docsvault-Key': BROWSER_KEY, 'Content-Encoding': 'evil' }, body: 'x' });
+      var broken = await request('GET', `/api/chats/${chat.id}/files/%E0%A4%A`);
+
+      assert.equal(encoded.status, 415);
+      assert.deepEqual(await encoded.json(), { error: 'Diese Kodierung des Uploads wird nicht unterstützt.' });
+      assert.equal(broken.status, 400);
+      assert.deepEqual(await broken.json(), { error: 'Ungültige Zeichen in der Adresse.' });
     });
   });
 

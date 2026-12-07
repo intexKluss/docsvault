@@ -1,3 +1,4 @@
+import { createRequire } from 'node:module';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { SSEServerTransport } from '@modelcontextprotocol/sdk/server/sse.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
@@ -8,11 +9,13 @@ import { handleList, DEFAULT_LIST_LIMIT, MAX_LIST_LIMIT } from './list.js';
 import { handleOverview } from './overview.js';
 import { handleRead } from './read.js';
 import { handleSearch } from './search.js';
+import { READONLY_TOOL, textContent } from './toolShared.js';
 import { registerWorkspaceTools } from './workspaceTools.js';
 import { DEFAULT_READ_LENGTH, DEFAULT_MAX_RESULTS, MAX_READ_LENGTH, MAX_RESULTS } from '../vault/vault.js';
 
+var require = createRequire(import.meta.url);
+var PACKAGE_VERSION = require('../../package.json').version;
 var MAX_SSE_SESSIONS = readIntEnv('MAX_SSE_SESSIONS', 100);
-var READONLY_TOOL = { readOnlyHint: true, openWorldHint: false };
 var LOOPBACK_ADDRESSES = ['127.0.0.1', '::1', '::ffff:127.0.0.1'];
 var BASE_INSTRUCTIONS = `Read-only documentation. Every vault has its own tool prefix.
 <prefix>_overview lists the sections, <prefix>_search finds sections, <prefix>_read opens one.
@@ -27,7 +30,7 @@ Rules:
 var sseSessions = new Map();
 
 export function createMcpServer(vaultRegistry, chat) {
-  var server = new McpServer({ name: 'docsvault', version: '0.3.0' }, { instructions: buildInstructions(vaultRegistry) });
+  var server = new McpServer({ name: 'docsvault', version: PACKAGE_VERSION }, { instructions: buildInstructions(vaultRegistry) });
   for (var vaultIndex = 0; vaultIndex < vaultRegistry.length; vaultIndex++) {
     registerVaultTools(server, vaultRegistry[vaultIndex]);
   }
@@ -85,25 +88,24 @@ export async function handleChatMcpPost(req, res, vaultRegistry, chatStore, chat
     return;
   }
 
-  var entry = chatStore.findChatByMcpToken(req.params.mcpToken);
-  if (!entry) {
+  var chatEntry = chatStore.findChatByMcpToken(req.params.mcpToken);
+  if (!chatEntry) {
     res.writeHead(404).end();
     return;
   }
 
   var chatRegistry = [];
   for (var vaultIndex = 0; vaultIndex < vaultRegistry.length; vaultIndex++) {
-    if (vaultRegistry[vaultIndex].toolPrefix === entry.meta.vault) {
+    if (vaultRegistry[vaultIndex].toolPrefix === chatEntry.meta.vault) {
       chatRegistry.push(vaultRegistry[vaultIndex]);
     }
   }
 
   var chat = {
-    id: entry.meta.id,
-    keyHash: entry.keyHash,
-    workspaceDir: chatStore.workspaceDir(entry.keyHash, entry.meta.id),
+    id: chatEntry.meta.id,
+    workspaceDir: chatStore.workspaceDir(chatEntry.keyHash, chatEntry.meta.id),
     notifyFileChange: function (change) {
-      chatService.notifyFileChange(entry.keyHash, entry.meta.id, change, 'agent');
+      chatService.notifyFileChange(chatEntry.keyHash, chatEntry.meta.id, change, 'agent');
     },
   };
   var transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
@@ -229,8 +231,4 @@ function registerVaultTools(server, vault) {
 
 function errorContent(text) {
   return { content: [{ type: 'text', text }], isError: true };
-}
-
-function textContent(text) {
-  return { content: [{ type: 'text', text }] };
 }

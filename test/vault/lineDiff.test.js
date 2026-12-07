@@ -67,6 +67,21 @@ describe('buildHunks', function () {
     assert.equal(result.additions, 100);
     assert.equal(result.deletions, 100);
   });
+
+  it('shows the first lines of a new file that is too long', function () {
+    var newText = 'zeile1';
+    for (var lineNumber = 2; lineNumber <= 1000; lineNumber++) {
+      newText += '\nzeile' + lineNumber;
+    }
+
+    var result = buildHunks(diffLines('', newText), 5);
+    assert.deepEqual(result, { lines: ['@@ -1 +1 @@', '+zeile1', '+zeile2', '+zeile3', '+zeile4'], additions: 1000, deletions: 0, truncated: true });
+  });
+
+  it('cuts long lines', function () {
+    var result = buildHunks(diffLines('kurz', 'x'.repeat(10000)), 10);
+    assert.deepEqual(result.lines, ['@@ -1 +1 @@', '-kurz', '+' + 'x'.repeat(500) + ' …']);
+  });
 });
 
 function formatOps(ops) {

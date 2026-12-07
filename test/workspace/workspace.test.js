@@ -6,7 +6,6 @@ import { tmpdir } from 'node:os';
 import {
   MAX_FILE_BYTES,
   MAX_WORKSPACE_BYTES,
-  MAX_FILES,
   resolveWorkspacePath,
   fileType,
   listWorkspace,
@@ -84,9 +83,9 @@ describe('workspace', function () {
     });
 
     it('resolves valid relative paths inside the folder', function () {
-      assert.equal(resolveWorkspacePath(workspaceDir, 'a.js'), resolve(workspaceDir, 'a.js'));
-      assert.equal(resolveWorkspacePath(workspaceDir, 'a\\b.js'), resolve(workspaceDir, 'a', 'b.js'));
-      assert.equal(resolveWorkspacePath(workspaceDir, 'a/b/c/d/e.txt'), resolve(workspaceDir, 'a', 'b', 'c', 'd', 'e.txt'));
+      assert.equal(resolveWorkspacePath(workspaceDir, 'a.js').absolutePath, resolve(workspaceDir, 'a.js'));
+      assert.equal(resolveWorkspacePath(workspaceDir, 'a\\b.js').absolutePath, resolve(workspaceDir, 'a', 'b.js'));
+      assert.equal(resolveWorkspacePath(workspaceDir, 'a/b/c/d/e.txt').absolutePath, resolve(workspaceDir, 'a', 'b', 'c', 'd', 'e.txt'));
 
       var goodPaths = [
         'ordner/bericht (2).pdf',
@@ -98,8 +97,22 @@ describe('workspace', function () {
         'x'.repeat(100),
       ];
       for (var pathIndex = 0; pathIndex < goodPaths.length; pathIndex++) {
-        assert.equal(resolveWorkspacePath(workspaceDir, goodPaths[pathIndex]), resolve(workspaceDir, goodPaths[pathIndex]));
+        assert.equal(resolveWorkspacePath(workspaceDir, goodPaths[pathIndex]).absolutePath, resolve(workspaceDir, goodPaths[pathIndex]));
       }
+    });
+
+    it('returns the normalized path and the stats of an existing entry', function () {
+      mkdirSync(join(workspaceDir, 'sub'));
+      writeFileSync(join(workspaceDir, 'sub', 'a.js'), 'abc');
+
+      var existing = resolveWorkspacePath(workspaceDir, 'sub\\a.js');
+      var missing = resolveWorkspacePath(workspaceDir, 'neu/b.js');
+
+      assert.equal(existing.workspacePath, 'sub/a.js');
+      assert.equal(existing.stats.isFile(), true);
+      assert.equal(existing.stats.size, 3);
+      assert.equal(missing.workspacePath, 'neu/b.js');
+      assert.equal(missing.stats, undefined);
     });
 
     it('rejects a path that runs through a file', function () {
@@ -165,20 +178,18 @@ describe('workspace', function () {
   });
 
   describe('listWorkspace', function () {
-    it('lists nested files sorted with size, date, type and used bytes', function () {
+    it('lists nested files sorted with size, type and used bytes', function () {
       mkdirSync(join(workspaceDir, 'sub'));
       writeFileSync(join(workspaceDir, 'sub', 'b.png'), 'png');
       writeFileSync(join(workspaceDir, 'a.js'), 'var a;');
 
-      var listing = listWorkspace(workspaceDir);
-      assert.equal(listing.usedBytes, 9);
-      assert.equal(listing.files.length, 2);
-      assert.equal(listing.files[0].path, 'a.js');
-      assert.equal(listing.files[0].size, 6);
-      assert.equal(listing.files[0].type, 'file');
-      assert.equal(listing.files[1].path, 'sub/b.png');
-      assert.equal(listing.files[1].type, 'image');
-      assert.ok(!Number.isNaN(Date.parse(listing.files[1].modifiedAt)));
+      assert.deepEqual(listWorkspace(workspaceDir), {
+        files: [
+          { path: 'a.js', size: 6, type: 'file' },
+          { path: 'sub/b.png', size: 3, type: 'image' },
+        ],
+        usedBytes: 9,
+      });
     });
 
     it('returns an empty listing when the folder does not exist yet', function () {
@@ -242,8 +253,17 @@ describe('workspace', function () {
 
     it('creates the workspace folder when it does not exist yet', function () {
       var freshDir = join(workDir, 'fresh', 'files');
+      mkdirSync(join(workDir, 'fresh'));
       writeWorkspaceFile(freshDir, 'a.txt', Buffer.from('a'));
       assert.equal(readFileSync(join(freshDir, 'a.txt'), 'utf8'), 'a');
+    });
+
+    it('never brings back a deleted chat folder', function () {
+      var deletedDir = join(workDir, 'deleted', 'files');
+      assert.throws(function () {
+        writeWorkspaceFile(deletedDir, 'sub/a.txt', Buffer.from('a'));
+      }, { status: 404, message: 'Chat nicht gefunden.' });
+      assert.equal(existsSync(join(workDir, 'deleted')), false);
     });
 
     it('updates a file and returns the line diff', function () {
@@ -300,7 +320,7 @@ describe('workspace', function () {
     });
 
     it('allows 500 files and overwriting them, but no new one', function () {
-      for (var fileIndex = 0; fileIndex < MAX_FILES; fileIndex++) {
+      for (var fileIndex = 0; fileIndex < 500; fileIndex++) {
         writeFileSync(join(workspaceDir, `f${fileIndex}.txt`), 'x');
       }
 
@@ -316,6 +336,22 @@ describe('workspace', function () {
       writeFileSync(join(workspaceDir, 'a.js'), 'a');
       assert.deepEqual(deleteWorkspaceFile(workspaceDir, 'a.js'), { path: 'a.js', kind: 'deleted', size: 0, diff: null });
       assert.equal(existsSync(join(workspaceDir, 'a.js')), false);
+    });
+
+    it('removes folders the deletion left empty, up to the workspace', function () {
+      mkdirSync(join(workspaceDir, 'a', 'b', 'c'), { recursive: true });
+      writeFileSync(join(workspaceDir, 'a', 'b', 'c', 'tief.txt'), 'x');
+      writeFileSync(join(workspaceDir, 'a', 'bleibt.txt'), 'y');
+      mkdirSync(join(workspaceDir, 'solo'));
+      writeFileSync(join(workspaceDir, 'solo', 'einzig.txt'), 'z');
+
+      deleteWorkspaceFile(workspaceDir, 'a/b/c/tief.txt');
+      deleteWorkspaceFile(workspaceDir, 'solo/einzig.txt');
+
+      assert.equal(existsSync(join(workspaceDir, 'a', 'b')), false);
+      assert.equal(existsSync(join(workspaceDir, 'a', 'bleibt.txt')), true);
+      assert.equal(existsSync(join(workspaceDir, 'solo')), false);
+      assert.equal(existsSync(workspaceDir), true);
     });
 
     it('returns 404 for missing files and folders', function () {
@@ -364,11 +400,19 @@ describe('workspace', function () {
       assert.equal(uniqueWorkspaceName(workspaceDir, 'z'.repeat(89) + ' .' + 'q'.repeat(20)), 'z'.repeat(89));
     });
 
+    it('never cuts a letter outside the basic plane in half', function () {
+      var cleanName = uniqueWorkspaceName(workspaceDir, 'a'.repeat(85) + '𝐀𝐀𝐀.txt');
+
+      assert.equal(cleanName, 'a'.repeat(85) + '.txt');
+      assert.equal(uniqueWorkspaceName(workspaceDir, 'a' + '𠀀'.repeat(60)), 'a' + '𠀀'.repeat(44));
+      assert.equal(resolveWorkspacePath(workspaceDir, cleanName).absolutePath, resolve(workspaceDir, cleanName));
+    });
+
     it('produces names that pass the path jail', function () {
       var names = ['..\\..\\evil:name?.js', 'a\u0000b', 'con', '  .  ', 'x'.repeat(150) + '.pdf', 'Bericht 2026|final*.docx'];
       for (var nameIndex = 0; nameIndex < names.length; nameIndex++) {
         var cleanName = uniqueWorkspaceName(workspaceDir, names[nameIndex]);
-        assert.equal(resolveWorkspacePath(workspaceDir, cleanName), resolve(workspaceDir, cleanName));
+        assert.equal(resolveWorkspacePath(workspaceDir, cleanName).absolutePath, resolve(workspaceDir, cleanName));
       }
     });
   });

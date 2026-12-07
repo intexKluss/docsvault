@@ -61,7 +61,7 @@ export async function loadPdfTexts(vaultPath, dataDir) {
   return { pdfCount: pdfPaths.length, extracted };
 }
 
-export async function extractPdfPages(data) {
+export async function extractPdfPages(data, onPage) {
   var pages = [];
   var loadingTask = getDocument({ data: new Uint8Array(data), verbosity: 0, isEvalSupported: false });
   try {
@@ -76,8 +76,12 @@ export async function extractPdfPages(data) {
           text += '\n';
         }
       }
-      pages.push(text.replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim());
+      var pageText = text.replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+      pages.push(pageText);
       page.cleanup();
+      if (onPage && onPage(pageText, pageNumber, pdf.numPages)) {
+        break;
+      }
     }
   } catch (error) {
     error.pages = pages;

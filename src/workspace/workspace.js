@@ -1,11 +1,11 @@
-import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, extname, join, resolve, sep } from 'node:path';
 import { isUtf8 } from 'node:buffer';
 import { buildHunks, diffLines } from '../vault/lineDiff.js';
 
 export var MAX_FILE_BYTES = 10 * 1024 * 1024;
 export var MAX_WORKSPACE_BYTES = 50 * 1024 * 1024;
-export var MAX_FILES = 500;
+var MAX_FILES = 500;
 var MAX_PATH_LENGTH = 300;
 var MAX_SEGMENTS = 5;
 var MAX_UPLOAD_NAME_LENGTH = 90;
@@ -15,7 +15,7 @@ var TEXT_SNIFF_BYTES = 8000;
 var SEGMENT_PATTERN = /^[\p{L}\p{N} ._()\[\]+@,'&=!#$%~-]{1,100}$/u;
 var DISALLOWED_NAME_CHARACTERS = /[^\p{L}\p{N} ._()\[\]+@,'&=!#$%~-]/gu;
 var RESERVED_NAME_PATTERN = /^(con|prn|aux|nul|conin\$|conout\$|com[0-9¹²³]|lpt[0-9¹²³]) *(\.|$)/i;
-var IMAGE_EXTENSIONS = ['.png', '.jpg', '.jpeg', '.gif', '.webp'];
+export var IMAGE_CONTENT_TYPES = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp' };
 var INVALID_PATH_MESSAGE = 'Ungültiger Pfad. Erwartet wird ein relativer Pfad wie ordner/datei.js.';
 
 export function resolveWorkspacePath(workspaceDir, relativePath) {
@@ -23,7 +23,8 @@ export function resolveWorkspacePath(workspaceDir, relativePath) {
     throw workspaceError(400, INVALID_PATH_MESSAGE);
   }
 
-  var segments = relativePath.replaceAll('\\', '/').split('/');
+  var workspacePath = relativePath.replaceAll('\\', '/');
+  var segments = workspacePath.split('/');
   if (segments.length > MAX_SEGMENTS) {
     throw workspaceError(400, INVALID_PATH_MESSAGE);
   }
@@ -55,12 +56,12 @@ export function resolveWorkspacePath(workspaceDir, relativePath) {
     }
   }
 
-  return absolutePath;
+  return { absolutePath, workspacePath, stats };
 }
 
 export function fileType(relativePath) {
   var extension = extname(relativePath).toLowerCase();
-  if (IMAGE_EXTENSIONS.includes(extension)) {
+  if (Object.hasOwn(IMAGE_CONTENT_TYPES, extension)) {
     return 'image';
   }
   if (extension === '.pdf') {
@@ -84,9 +85,7 @@ export function listWorkspace(workspaceDir) {
 }
 
 export function readWorkspaceFile(workspaceDir, relativePath) {
-  var absolutePath = resolveWorkspacePath(workspaceDir, relativePath);
-  var workspacePath = relativePath.replaceAll('\\', '/');
-  var stats = lstatSync(absolutePath, { throwIfNoEntry: false });
+  var { absolutePath, workspacePath, stats } = resolveWorkspacePath(workspaceDir, relativePath);
   if (!stats || !stats.isFile()) {
     throw workspaceError(404, `Datei nicht gefunden: ${workspacePath}`);
   }
@@ -96,28 +95,25 @@ export function readWorkspaceFile(workspaceDir, relativePath) {
 }
 
 export function writeWorkspaceFile(workspaceDir, relativePath, buffer) {
-  var absolutePath = resolveWorkspacePath(workspaceDir, relativePath);
-  var workspacePath = relativePath.replaceAll('\\', '/');
+  var { absolutePath, workspacePath, stats } = resolveWorkspacePath(workspaceDir, relativePath);
   if (buffer.length > MAX_FILE_BYTES) {
     throw workspaceError(413, 'Datei zu groß (max. 10 MB)');
   }
-
-  var oldStats = lstatSync(absolutePath, { throwIfNoEntry: false });
-  if (oldStats && !oldStats.isFile()) {
+  if (stats && !stats.isFile()) {
     throw workspaceError(400, `${workspacePath} ist keine Datei.`);
   }
 
   var workspace = listWorkspace(workspaceDir);
   var change = { path: workspacePath, kind: 'created', size: buffer.length, diff: null };
   var oldBuffer = Buffer.alloc(0);
-  if (oldStats) {
+  if (stats) {
     change.kind = 'updated';
     oldBuffer = readFileSync(absolutePath);
   }
   if (workspace.usedBytes - oldBuffer.length + buffer.length > MAX_WORKSPACE_BYTES) {
     throw workspaceError(413, 'Arbeitsordner voll (max. 50 MB pro Chat)');
   }
-  if (!oldStats && workspace.files.length >= MAX_FILES) {
+  if (!stats && workspace.files.length >= MAX_FILES) {
     throw workspaceError(413, 'Arbeitsordner voll (max. 500 Dateien pro Chat)');
   }
 
@@ -125,20 +121,26 @@ export function writeWorkspaceFile(workspaceDir, relativePath, buffer) {
     change.diff = buildHunks(diffLines(oldBuffer.toString('utf8'), buffer.toString('utf8')), MAX_DIFF_LINES);
   }
 
+  if (!existsSync(dirname(workspaceDir))) {
+    throw workspaceError(404, 'Chat nicht gefunden.');
+  }
   mkdirSync(dirname(absolutePath), { recursive: true });
   writeFileSync(absolutePath, buffer);
   return change;
 }
 
 export function deleteWorkspaceFile(workspaceDir, relativePath) {
-  var absolutePath = resolveWorkspacePath(workspaceDir, relativePath);
-  var workspacePath = relativePath.replaceAll('\\', '/');
-  var stats = lstatSync(absolutePath, { throwIfNoEntry: false });
+  var { absolutePath, workspacePath, stats } = resolveWorkspacePath(workspaceDir, relativePath);
   if (!stats || !stats.isFile()) {
     throw workspaceError(404, `Datei nicht gefunden: ${workspacePath}`);
   }
 
   rmSync(absolutePath);
+  var folder = dirname(absolutePath);
+  while (folder !== resolve(workspaceDir) && readdirSync(folder).length === 0) {
+    rmdirSync(folder);
+    folder = dirname(folder);
+  }
   return { path: workspacePath, kind: 'deleted', size: 0, diff: null };
 }
 
@@ -150,7 +152,11 @@ export function uniqueWorkspaceName(workspaceDir, fileName) {
     if (keptExtension.length > MAX_KEPT_EXTENSION_LENGTH) {
       keptExtension = '';
     }
-    cleanName = cleanName.slice(0, MAX_UPLOAD_NAME_LENGTH - keptExtension.length) + keptExtension;
+    var keptLength = MAX_UPLOAD_NAME_LENGTH - keptExtension.length;
+    if (cleanName.codePointAt(keptLength - 1) > 0xffff) {
+      keptLength--;
+    }
+    cleanName = cleanName.slice(0, keptLength) + keptExtension;
   }
   cleanName = cleanName.trim().replace(/[. ]+$/, '');
   if (!cleanName) {
@@ -172,7 +178,7 @@ export function uniqueWorkspaceName(workspaceDir, fileName) {
   return candidate;
 }
 
-function workspaceError(status, message) {
+export function workspaceError(status, message) {
   var error = new Error(message);
   error.status = status;
   return error;
@@ -196,7 +202,7 @@ function collectFiles(directory, prefix, listing) {
     }
 
     var stats = statSync(entryPath);
-    listing.files.push({ path: prefix + entry.name, size: stats.size, modifiedAt: stats.mtime.toISOString(), type: fileType(entry.name) });
+    listing.files.push({ path: prefix + entry.name, size: stats.size, type: fileType(entry.name) });
     listing.usedBytes += stats.size;
   }
 }

@@ -1,9 +1,9 @@
 import { z } from 'zod';
-import { extractPdfPages } from '../vault/pdfText.js';
 import { MAX_WORKSPACE_BYTES, deleteWorkspaceFile, listWorkspace, readWorkspaceFile, writeWorkspaceFile } from '../workspace/workspace.js';
+import { readWorkspacePdf } from '../workspace/workspacePdf.js';
+import { READONLY_TOOL, textContent } from './toolShared.js';
 
 var MAX_READ_CHARS = 60000;
-var READONLY_TOOL = { readOnlyHint: true, openWorldHint: false };
 var WRITING_TOOL = { readOnlyHint: false, destructiveHint: true, openWorldHint: false };
 var PATH_SCHEMA = z.string().max(300).describe('Relative path like ordner/datei.js.');
 
@@ -44,20 +44,23 @@ export function registerWorkspaceTools(server, chat) {
         throw new Error('Bilder sehe ich nur, wenn der Nutzer sie an eine Nachricht anhängt.');
       }
 
+      var startIndex = (params.offset || 1) - 1;
       var text = '';
+      var complete = true;
       if (file.type === 'pdf') {
+        var endLine = Infinity;
+        if (params.limit) {
+          endLine = startIndex + params.limit;
+        }
         try {
-          var pages = await extractPdfPages(file.buffer);
-        } catch {
+          var pdf = await readWorkspacePdf(file.buffer, startIndex, endLine, MAX_READ_CHARS);
+        } catch (err) {
+          console.warn(`[workspace] ${chat.id} ${file.path} pdf not readable: ${err.message}`);
           throw new Error('Das PDF ist nicht lesbar.');
         }
 
-        for (var pageIndex = 0; pageIndex < pages.length; pageIndex++) {
-          if (pageIndex > 0) {
-            text += '\n\n';
-          }
-          text += `--- Seite ${pageIndex + 1} ---\n${pages[pageIndex]}`;
-        }
+        text = pdf.text;
+        complete = pdf.complete;
       } else if (file.isText) {
         text = file.buffer.toString('utf8');
       } else {
@@ -65,8 +68,10 @@ export function registerWorkspaceTools(server, chat) {
       }
 
       var lines = text.split('\n');
-      var startIndex = (params.offset || 1) - 1;
       if (startIndex >= lines.length) {
+        if (lines.length === 1) {
+          throw new Error('Die Datei hat nur eine Zeile.');
+        }
         throw new Error(`Die Datei hat nur ${lines.length} Zeilen.`);
       }
 
@@ -75,22 +80,30 @@ export function registerWorkspaceTools(server, chat) {
         endIndex = startIndex + params.limit;
       }
 
-      var output = '';
-      for (var lineIndex = startIndex; lineIndex < endIndex; lineIndex++) {
-        var line = lines[lineIndex];
-        if (lineIndex > startIndex) {
-          line = '\n' + line;
-        }
-        if (output.length + line.length > MAX_READ_CHARS) {
-          if (lineIndex === startIndex) {
-            output = line.slice(0, MAX_READ_CHARS);
-            lineIndex++;
-          }
-          return textContent(`${output}\n[Gekürzt bei Zeile ${lineIndex + 1} von ${lines.length}, mit offset weiterlesen]`);
-        }
-        output += line;
+      var output = lines[startIndex];
+      for (var lineIndex = startIndex + 1; lineIndex < endIndex && output.length <= MAX_READ_CHARS; lineIndex++) {
+        output += '\n' + lines[lineIndex];
       }
-      return textContent(output);
+      if (output.length <= MAX_READ_CHARS) {
+        return textContent(output);
+      }
+
+      var cutIndex = output.lastIndexOf('\n', MAX_READ_CHARS);
+      if (cutIndex === -1) {
+        var longLineNote = `Zeile ${startIndex + 1} ist länger als ${MAX_READ_CHARS.toLocaleString('de-DE')} Zeichen und wurde gekürzt`;
+        if (startIndex + 1 < lines.length || !complete) {
+          longLineNote += `, mit offset ${startIndex + 2} weiterlesen`;
+        }
+        return textContent(`${output.slice(0, MAX_READ_CHARS)}\n[${longLineNote}]`);
+      }
+
+      var keptText = output.slice(0, cutIndex);
+      var nextLine = startIndex + keptText.split('\n').length + 1;
+      var lineTotal = '';
+      if (complete) {
+        lineTotal = ` von ${lines.length}`;
+      }
+      return textContent(`${keptText}\n[Gekürzt bei Zeile ${nextLine}${lineTotal}, mit offset weiterlesen]`);
     }
   );
 
@@ -129,10 +142,6 @@ export function registerWorkspaceTools(server, chat) {
       return textContent(`Gelöscht: ${change.path}`);
     }
   );
-}
-
-function textContent(text) {
-  return { content: [{ type: 'text', text }] };
 }
 
 function formatSize(bytes) {

@@ -1,9 +1,7 @@
 import { basename, extname } from 'node:path';
 import express, { Router } from 'express';
 import { hashBrowserKey } from '../chat/chatStore.js';
-import { MAX_FILE_BYTES, MAX_WORKSPACE_BYTES, deleteWorkspaceFile, fileType, listWorkspace, readWorkspaceFile, uniqueWorkspaceName, writeWorkspaceFile } from '../workspace/workspace.js';
-
-var IMAGE_CONTENT_TYPES = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp' };
+import { IMAGE_CONTENT_TYPES, MAX_FILE_BYTES, MAX_WORKSPACE_BYTES, deleteWorkspaceFile, fileType, listWorkspace, readWorkspaceFile, uniqueWorkspaceName, writeWorkspaceFile } from '../workspace/workspace.js';
 
 export function createWorkspaceRouter(chatStore, chatService) {
   var router = Router();
@@ -32,7 +30,7 @@ export function createWorkspaceRouter(chatStore, chatService) {
 
   router.get('/api/chats/:chatId/files', function (req, res) {
     var workspace = listWorkspace(res.locals.workspaceDir);
-    res.json({ files: workspace.files, usedBytes: workspace.usedBytes, maxBytes: MAX_WORKSPACE_BYTES, maxFileBytes: MAX_FILE_BYTES });
+    res.json({ files: workspace.files, usedBytes: workspace.usedBytes, maxBytes: MAX_WORKSPACE_BYTES });
   });
 
   router.get('/api/chats/:chatId/files/*path', function (req, res) {
@@ -83,6 +81,12 @@ export function createWorkspaceRouter(chatStore, chatService) {
   router.use('/api/chats', function (err, req, res, next) {
     if (err.type === 'entity.too.large') {
       return res.status(413).json({ error: 'Datei zu groß (max. 10 MB)' });
+    }
+    if (err.type === 'encoding.unsupported') {
+      return res.status(415).json({ error: 'Diese Kodierung des Uploads wird nicht unterstützt.' });
+    }
+    if (err instanceof URIError) {
+      return res.status(400).json({ error: 'Ungültige Zeichen in der Adresse.' });
     }
     if (!err.status || err.status >= 500) {
       console.error(`[workspace] error: ${err.message}`);

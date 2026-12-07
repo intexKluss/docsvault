@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { describe, it, after } from 'node:test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
@@ -48,6 +49,17 @@ describe('MCP Handler', function () {
     assert.ok(registryTools.otris_overview.description.includes('otris Docs'));
     assert.ok(registryTools.intex_regeln_overview.description.includes('Firmenregeln'));
     assert.ok(!registryTools.otris_search.description.includes('otris Docs'));
+  });
+
+  it('reports the version from package.json', async function () {
+    var packageJson = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
+    var client = new Client({ name: 'version-test', version: '1.0.0' });
+    var transports = InMemoryTransport.createLinkedPair();
+    await createMcpServer([]).connect(transports[1]);
+    await client.connect(transports[0]);
+
+    assert.deepEqual(client.getServerVersion(), { name: 'docsvault', version: packageJson.version });
+    await client.close();
   });
 
   it('keeps docsvault_check with an empty registry', function () {
