@@ -199,7 +199,7 @@ describe('ChatStore', function () {
     assert.deepEqual(store.readHistory(keyHash, meta.id), [userEntry, answerEntry]);
   });
 
-  it('skips a broken last history line and keeps reading entries appended after it', function (testContext) {
+  it('skips a half written last history line and starts the next entry on a new line', function (testContext) {
     var warn = testContext.mock.method(console, 'warn', function () {});
     var meta = store.createChat(keyHash, 'otris');
     var historyPath = join(dataDir, 'chats', keyHash, meta.id, 'history.jsonl');
@@ -209,11 +209,53 @@ describe('ChatStore', function () {
 
     assert.deepEqual(store.readHistory(keyHash, meta.id), [firstEntry]);
 
-    store.appendHistory(keyHash, meta.id, { kind: 'notice', id: 'n2', text: 'hängt an der kaputten Zeile', at: meta.createdAt });
+    var secondEntry = { kind: 'notice', id: 'n2', text: 'nach der kaputten Zeile', at: meta.createdAt };
     var thirdEntry = { kind: 'notice', id: 'n3', text: 'drei', at: meta.createdAt };
+    store.appendHistory(keyHash, meta.id, secondEntry);
     store.appendHistory(keyHash, meta.id, thirdEntry);
-    assert.deepEqual(store.readHistory(keyHash, meta.id), [firstEntry, thirdEntry]);
+    assert.deepEqual(store.readHistory(keyHash, meta.id), [firstEntry, secondEntry, thirdEntry]);
     assert.equal(warn.mock.callCount(), 2);
+  });
+
+  it('keeps only history lines that are objects with a string kind', function (testContext) {
+    var warn = testContext.mock.method(console, 'warn', function () {});
+    var meta = store.createChat(keyHash, 'otris');
+    var entry = { kind: 'notice', id: 'n1', text: 'eins', at: meta.createdAt };
+    writeFileSync(join(dataDir, 'chats', keyHash, meta.id, 'history.jsonl'), 'null\n5\n[]\n"text"\n{"kind":5}\n' + JSON.stringify(entry) + '\n');
+
+    assert.deepEqual(store.readHistory(keyHash, meta.id), [entry]);
+    assert.equal(warn.mock.callCount(), 5);
+  });
+
+  it('skips meta.json files that are no valid chat meta and keeps their folders', function (testContext) {
+    var warn = testContext.mock.method(console, 'warn', function () {});
+    var good = store.createChat(keyHash, 'otris');
+    var brokenMetas = [
+      'null',
+      '123',
+      JSON.stringify({ ...good, id: 'fremde-id' }),
+      JSON.stringify({ ...good, mcpToken: undefined }),
+      JSON.stringify({ ...good, lastActiveAt: undefined }),
+      JSON.stringify({ ...good, lastActiveAt: 'gestern' }),
+      JSON.stringify({ ...good, lastActiveAt: 0 }),
+    ];
+    var brokenDirs = [];
+    for (var metaIndex = 0; metaIndex < brokenMetas.length; metaIndex++) {
+      var broken = store.createChat(keyHash, 'otris');
+      var brokenDir = join(dataDir, 'chats', keyHash, broken.id);
+      writeFileSync(join(brokenDir, 'meta.json'), brokenMetas[metaIndex].replaceAll(good.id, broken.id));
+      brokenDirs.push(brokenDir);
+    }
+
+    var restarted = new ChatStore(dataDir);
+    restarted.loadIndex();
+    restarted.removeInactiveChats(Date.now(), 30 * DAY_MS, new Set());
+
+    assert.deepEqual(restarted.listChats(keyHash), [good]);
+    assert.equal(warn.mock.callCount(), brokenMetas.length);
+    for (var dirIndex = 0; dirIndex < brokenDirs.length; dirIndex++) {
+      assert.equal(existsSync(brokenDirs[dirIndex]), true);
+    }
   });
 
   it('deletes a chat with its files and removes the empty key folder', function () {
@@ -239,7 +281,7 @@ describe('ChatStore', function () {
 
     assert.throws(function () {
       store.createChat(keyHash, 'otris');
-    }, { message: 'Du hast schon 200 Chats. Lösche alte Chats, um neue anzulegen.' });
+    }, { status: 409, message: 'Du hast schon 200 Chats. Lösche alte Chats, um neue anzulegen.' });
     assert.equal(store.listChats(keyHash).length, 200);
     assert.equal(store.createChat(otherKeyHash, 'otris').vault, 'otris');
   });

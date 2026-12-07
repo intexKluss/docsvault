@@ -1,5 +1,5 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmdirSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, renameSync, rmdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 var BROWSER_KEY_PATTERN = /^[A-Za-z0-9_-]{43}$/;
@@ -47,6 +47,11 @@ export class ChatStore {
           console.warn(`[chats] skipping ${metaPath}: ${err.message}`);
           continue;
         }
+        var validMeta = typeof meta?.mcpToken === 'string' && meta.id === chatId && typeof meta.lastActiveAt === 'string' && !Number.isNaN(Date.parse(meta.lastActiveAt));
+        if (!validMeta) {
+          console.warn(`[chats] skipping ${metaPath}: id, mcpToken or lastActiveAt missing or invalid`);
+          continue;
+        }
 
         this.#chats.set(chatId, { keyHash, meta });
         this.#chatIdsByToken.set(meta.mcpToken, chatId);
@@ -88,7 +93,9 @@ export class ChatStore {
 
   createChat(keyHash, vault) {
     if (this.listChats(keyHash).length >= MAX_CHATS_PER_KEY) {
-      throw new Error(`Du hast schon ${MAX_CHATS_PER_KEY} Chats. Lösche alte Chats, um neue anzulegen.`);
+      var limitError = new Error(`Du hast schon ${MAX_CHATS_PER_KEY} Chats. Lösche alte Chats, um neue anzulegen.`);
+      limitError.status = 409;
+      throw limitError;
     }
 
     var now = new Date().toISOString();
@@ -141,7 +148,19 @@ export class ChatStore {
       return false;
     }
 
-    appendFileSync(join(this.#chatsDir, keyHash, chatId, 'history.jsonl'), JSON.stringify(entry) + '\n');
+    var historyPath = join(this.#chatsDir, keyHash, chatId, 'history.jsonl');
+    var line = JSON.stringify(entry) + '\n';
+    var stats = statSync(historyPath, { throwIfNoEntry: false });
+    if (stats && stats.size > 0) {
+      var lastByte = Buffer.alloc(1);
+      var fd = openSync(historyPath, 'r');
+      readSync(fd, lastByte, 0, 1, stats.size - 1);
+      closeSync(fd);
+      if (lastByte[0] !== 0x0a) {
+        line = '\n' + line;
+      }
+    }
+    appendFileSync(historyPath, line);
     return true;
   }
 
@@ -163,10 +182,16 @@ export class ChatStore {
       }
 
       try {
-        history.push(JSON.parse(lines[lineIndex]));
+        var entry = JSON.parse(lines[lineIndex]);
       } catch {
-        console.warn(`[chats] skipping broken line ${lineIndex + 1} in ${historyPath}`);
+        entry = null;
       }
+      if (typeof entry?.kind !== 'string') {
+        console.warn(`[chats] skipping broken line ${lineIndex + 1} in ${historyPath}`);
+        continue;
+      }
+
+      history.push(entry);
     }
 
     return history;

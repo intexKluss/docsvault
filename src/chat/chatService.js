@@ -81,12 +81,7 @@ export class ChatService {
       throw chatError(400, 'Diesen Vault gibt es nicht.');
     }
 
-    try {
-      var meta = this.chatStore.createChat(keyHash, vault);
-    } catch (err) {
-      throw chatError(409, err.message);
-    }
-
+    var meta = this.chatStore.createChat(keyHash, vault);
     var chat = this.#summarize(meta);
     this.#emit(keyHash, { type: 'chat_created', requestId, chat });
     return chat;

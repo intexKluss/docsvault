@@ -198,11 +198,12 @@ turnEnd     { kind, turnId, status: 'completed'|'interrupted'|'failed', duration
 - `arguments`: String Werte der ersten Ebene werden auf 2000 Zeichen gekürzt.
 - `result`: auf 2000 Zeichen gekürzt.
 - `diff`: `{ lines, additions, deletions, truncated }` aus `buildHunks(diffLines(alt, neu), 400)` oder `null`.
-- Kaputte Zeilen werden beim Lesen übersprungen.
+- Zeilen, die kein Objekt mit String `kind` sind, überspringt das Lesen mit Warnung.
+- Fehlt am Dateiende der Zeilenumbruch, etwa nach einem Absturz mitten im Schreiben, beginnt der nächste Eintrag auf einer neuen Zeile.
 
 ### Index, Aufräumen und Limits
 
-`ChatStore` baut beim Start aus allen `meta.json` einen Index von `chatId` auf `{ keyHash, meta }` und von `mcpToken` auf `chatId`. Nutzereingaben werden nie zu Pfaden, Pfade entstehen nur aus Indexeinträgen.
+`ChatStore` baut beim Start aus allen `meta.json` einen Index von `chatId` auf `{ keyHash, meta }` und von `mcpToken` auf `chatId`. Eine `meta.json`, die kein Objekt ist, deren `id` nicht dem Ordnernamen entspricht oder der `mcpToken` oder ein gültiges `lastActiveAt` fehlt, überspringt er mit Warnung. Der Ordner bleibt liegen, auch beim Aufräumen. Nutzereingaben werden nie zu Pfaden, Pfade entstehen nur aus Indexeinträgen.
 
 Beim Start und alle 6 h löscht der Server jeden Chat ohne laufende Antwort, dessen `lastActiveAt` älter als 30 Tage ist, samt Codex Thread (`thread/delete`, bei einem Fehler erneut im nächsten Lauf) und leerer `keyHash` Ordner. Chatordner ganz ohne `meta.json`, etwa von einem abgebrochenen Anlegen, merkt sich `loadIndex` mit Warnung, der erste Lauf nach dem Start löscht sie. `lastActiveAt` setzen `open_chat`, jede gesendete Nachricht und jedes Turnende.
 
