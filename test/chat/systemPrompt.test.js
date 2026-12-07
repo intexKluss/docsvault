@@ -102,7 +102,7 @@ describe('buildSystemPrompt', function () {
     var prompt = buildSystemPrompt(REGISTRY);
 
     assert.match(prompt, /SKILLS:\nLies den passenden Skill mit docsvault_skill, bevor du mit der Recherche oder dem Code beginnst\. Pro Chat reicht ein Aufruf je Skill\./);
-    assert.match(prompt, /\n- docsSearch: Systematische Recherche in der Doku des gewählten Wissensbereichs\./);
+    assert.match(prompt, /\n- docsSearch: Systematische Recherche in der Doku des passenden Wissensbereichs\./);
     assert.match(prompt, /\n- otrisGadgets: Für das Bauen, Prüfen und Debuggen von DOCUMENTS Gadgets/);
     assert.doesNotMatch(prompt, /Doku systematisch durchsuchen|Erst Doku, dann Code/);
   });

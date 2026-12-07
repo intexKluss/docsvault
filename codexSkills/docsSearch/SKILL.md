@@ -1,6 +1,6 @@
 ---
 name: docsSearch
-description: Systematische Recherche in der Doku des gewählten Wissensbereichs. Immer nutzen, bevor du eine technische Frage beantwortest oder Code, Konfiguration oder Eigenschaften erklärst, zum Beispiel zu PortalScripts, Gadgets, Gentables, Mappentypen, Workflows oder Properties.
+description: Systematische Recherche in der Doku des passenden Wissensbereichs. Immer nutzen, bevor du eine technische Frage beantwortest oder Code, Konfiguration oder Eigenschaften erklärst, zum Beispiel zu PortalScripts, Gadgets, Gentables, Mappentypen, Workflows oder Properties.
 ---
 
 # Doku systematisch durchsuchen
