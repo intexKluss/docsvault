@@ -1,3 +1,4 @@
+import { CODEX_SKILLS } from '../mcp/skillTool.js';
 import { describeVaults } from '../vault/vaultRegistry.js';
 
 var SAFETY_RULES = `STRIKTE REGELN:
@@ -58,5 +59,10 @@ export function buildSystemPrompt(vaultRegistry) {
     intro = `Du bist ein Dokumentationsassistent für die folgenden Wissensbereiche:\n\n${describeVaults(vaultRegistry)}`;
   }
 
-  return `${intro}\n\n${SAFETY_RULES}\n\n${BEHAVIOR_RULES}\n\n${WORKSPACE_RULES}\n\n${CHECK_RULES}`;
+  var skillRules = 'SKILLS:\nLies den passenden Skill mit docsvault_skill, bevor du mit der Recherche oder dem Code beginnst. Pro Chat reicht ein Aufruf je Skill.';
+  for (var skillIndex = 0; skillIndex < CODEX_SKILLS.length; skillIndex++) {
+    skillRules += `\n- ${CODEX_SKILLS[skillIndex].name}: ${CODEX_SKILLS[skillIndex].description}`;
+  }
+
+  return `${intro}\n\n${SAFETY_RULES}\n\n${BEHAVIOR_RULES}\n\n${skillRules}\n\n${WORKSPACE_RULES}\n\n${CHECK_RULES}`;
 }

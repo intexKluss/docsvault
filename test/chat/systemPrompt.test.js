@@ -6,7 +6,7 @@ var REGISTRY = [
   { name: 'otris DOCUMENTS API', description: 'otris Doku.', toolPrefix: 'otris', path: '/x' },
   { name: 'Intex Regeln', description: 'Firmenrichtlinien.', toolPrefix: 'intex_regeln', path: '/y' },
 ];
-var GADGET_TEMPLATE_PATTERN = /GADGET_GUIDANCE|GRUNDGERÜST|gadgetAPI|gadgetContext|Konstruktor-Aufruf/;
+var GADGET_TEMPLATE_PATTERN = /GADGET_GUIDANCE|GRUNDGERÜST|gadgetAPI\.|gadgetContext|Konstruktor-Aufruf/;
 
 describe('buildSystemPrompt', function () {
   it('returns non-empty string with safety rules', function () {
@@ -86,6 +86,15 @@ describe('buildSystemPrompt', function () {
     assert.match(prompt, /PortalScript und Gadget Code vor deiner Antwort mit docsvault_check/);
     assert.match(prompt, /prüfe danach erneut/);
     assert.match(prompt, /Fehler, die übrig bleiben, nennst du in der Antwort/);
+  });
+
+  it('lists the codex skills and asks to read the matching one with docsvault_skill first', function () {
+    var prompt = buildSystemPrompt(REGISTRY);
+
+    assert.match(prompt, /SKILLS:\nLies den passenden Skill mit docsvault_skill, bevor du mit der Recherche oder dem Code beginnst\. Pro Chat reicht ein Aufruf je Skill\./);
+    assert.match(prompt, /\n- docsSearch: Systematische Recherche in der Doku des gewählten Wissensbereichs\./);
+    assert.match(prompt, /\n- otrisGadgets: Für das Bauen, Prüfen und Debuggen von DOCUMENTS Gadgets/);
+    assert.doesNotMatch(prompt, /Doku systematisch durchsuchen|Erst Doku, dann Code/);
   });
 
   it('keeps workspace and check rules without vaults', function () {
