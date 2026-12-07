@@ -320,8 +320,46 @@ export function completeItem(entry) {
   delete liveItems[entry.id];
 
   if (entry.kind === 'tool') {
-    finishToolCard(liveItem.element, entry);
-  } else if (entry.kind === 'compaction') {
+    var card = liveItem.element;
+    card.dataset.status = entry.status;
+    var statusIcon = TOOL_STATUS_ICONS[entry.status];
+    if (entry.tool === 'docsvault_skill' && entry.status === 'completed') {
+      statusIcon = SVG_BOOK;
+    }
+    card.querySelector('.tool-card-icon').innerHTML = statusIcon;
+    card.querySelector('.tool-card-progress').textContent = '';
+
+    var label = toolLabel(entry);
+    card.querySelector('.tool-card-label').textContent = label;
+    card.querySelector('summary').title = label;
+    if (typeof entry.durationMs === 'number') {
+      card.querySelector('.tool-card-time').textContent = (entry.durationMs / 1000).toFixed(1) + 's';
+    }
+
+    var group = card.closest('.tool-group');
+    if (group) {
+      updateToolGroup(group);
+    }
+
+    if (entry.tool === 'docsvault_check' && entry.status === 'completed' && entry.result) {
+      card.dataset.check = 'errors';
+      if (entry.result.startsWith('Keine Fehler')) {
+        card.dataset.check = 'clean';
+      }
+    }
+
+    var resultEl = card.querySelector('.tool-card-result');
+    if (entry.error) {
+      resultEl.classList.add('error');
+      resultEl.textContent = entry.error;
+      return;
+    }
+
+    resultEl.textContent = entry.result || 'Kein Ergebnis.';
+    return;
+  }
+
+  if (entry.kind === 'compaction') {
     liveItem.element.textContent = COMPACTION_DONE_TEXT;
   } else if (entry.kind === 'reasoning' && !entry.text.trim()) {
     liveItem.element.remove();
@@ -752,44 +790,6 @@ function thoughtTitle(text) {
   }
 
   return 'Gedanke: ' + titleMatch[1];
-}
-
-function finishToolCard(card, entry) {
-  card.dataset.status = entry.status;
-  var statusIcon = TOOL_STATUS_ICONS[entry.status];
-  if (entry.tool === 'docsvault_skill' && entry.status === 'completed') {
-    statusIcon = SVG_BOOK;
-  }
-  card.querySelector('.tool-card-icon').innerHTML = statusIcon;
-  card.querySelector('.tool-card-progress').textContent = '';
-
-  var label = toolLabel(entry);
-  card.querySelector('.tool-card-label').textContent = label;
-  card.querySelector('summary').title = label;
-  if (typeof entry.durationMs === 'number') {
-    card.querySelector('.tool-card-time').textContent = (entry.durationMs / 1000).toFixed(1) + 's';
-  }
-
-  var group = card.closest('.tool-group');
-  if (group) {
-    updateToolGroup(group);
-  }
-
-  if (entry.tool === 'docsvault_check' && entry.status === 'completed' && entry.result) {
-    card.dataset.check = 'errors';
-    if (entry.result.startsWith('Keine Fehler')) {
-      card.dataset.check = 'clean';
-    }
-  }
-
-  var resultEl = card.querySelector('.tool-card-result');
-  if (entry.error) {
-    resultEl.classList.add('error');
-    resultEl.textContent = entry.error;
-    return;
-  }
-
-  resultEl.textContent = entry.result || 'Kein Ergebnis.';
 }
 
 function renderFinalMarkdown(element, text) {
