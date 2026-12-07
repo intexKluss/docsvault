@@ -229,7 +229,7 @@ function openChat(chatId) {
     return;
   }
 
-  failChatCreation('Du hast den Chat gewechselt, bevor der neue Chat angelegt war.');
+  failChatCreation();
   activeChatId = chatId;
   runningTurnId = null;
   cancelRequested = false;
@@ -259,7 +259,7 @@ function ensureChat() {
   }
 
   if (!connected) {
-    return Promise.reject(new Error('Keine Verbindung zum Server.'));
+    return Promise.reject();
   }
 
   var creation = { requestId: Date.now().toString(36) + Math.random().toString(36).slice(2) };
@@ -272,12 +272,12 @@ function ensureChat() {
   return creation.promise;
 }
 
-function failChatCreation(message) {
+function failChatCreation() {
   if (!chatCreation) {
     return;
   }
 
-  chatCreation.reject(new Error(message));
+  chatCreation.reject();
   chatCreation = null;
 }
 
@@ -370,7 +370,7 @@ function connect() {
     connected = false;
     logClient('ws close ' + event.code);
     updateSendButtons();
-    failChatCreation('Die Verbindung wurde unterbrochen.');
+    failChatCreation();
     if (reportPending) {
       reportPending = false;
       reportErrorEl.textContent = 'Die Verbindung wurde unterbrochen. Bitte sende den Bugreport erneut.';
@@ -644,7 +644,7 @@ function renderChats() {
 
 function startNewChat() {
   closeSidebarOnMobile();
-  failChatCreation('Du hast einen neuen Chat begonnen, bevor der vorige angelegt war.');
+  failChatCreation();
   activeChatId = null;
   runningTurnId = null;
   cancelRequested = false;
@@ -843,7 +843,7 @@ function handleError(msg) {
       restoreMessage(pendingMessages[pendingIndex]);
     }
   } else if (chatCreation && msg.requestId === chatCreation.requestId) {
-    failChatCreation(msg.message);
+    failChatCreation();
   }
 
   if (!isChat) {
