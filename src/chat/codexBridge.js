@@ -323,7 +323,7 @@ export class CodexBridge {
       case 'turn/started':
         this.#activeTurns.set(params.threadId, params.turn.id);
         console.log(`[codex] thread ${params.threadId} turn ${params.turn.id} started`);
-        this.#emit({ type: 'turnStarted', threadId: params.threadId, turnId: params.turn.id });
+        this.#listener({ type: 'turnStarted', threadId: params.threadId, turnId: params.turn.id });
         return;
 
       case 'item/started':
@@ -333,19 +333,19 @@ export class CodexBridge {
           return;
         }
 
-        this.#emit({ type: 'itemStarted', threadId: params.threadId, turnId: params.turnId, item: startedItem });
+        this.#listener({ type: 'itemStarted', threadId: params.threadId, turnId: params.turnId, item: startedItem });
         return;
 
       case 'item/agentMessage/delta':
-        this.#emit({ type: 'itemDelta', threadId: params.threadId, turnId: params.turnId, itemId: params.itemId, kind: 'agentText', delta: params.delta, part: 0 });
+        this.#listener({ type: 'itemDelta', threadId: params.threadId, turnId: params.turnId, itemId: params.itemId, kind: 'agentText', delta: params.delta, part: 0 });
         return;
 
       case 'item/reasoning/summaryTextDelta':
-        this.#emit({ type: 'itemDelta', threadId: params.threadId, turnId: params.turnId, itemId: params.itemId, kind: 'reasoning', delta: params.delta, part: params.summaryIndex });
+        this.#listener({ type: 'itemDelta', threadId: params.threadId, turnId: params.turnId, itemId: params.itemId, kind: 'reasoning', delta: params.delta, part: params.summaryIndex });
         return;
 
       case 'item/mcpToolCall/progress':
-        this.#emit({ type: 'toolProgress', threadId: params.threadId, turnId: params.turnId, itemId: params.itemId, message: params.message });
+        this.#listener({ type: 'toolProgress', threadId: params.threadId, turnId: params.turnId, itemId: params.itemId, message: params.message });
         return;
 
       case 'item/completed':
@@ -360,11 +360,11 @@ export class CodexBridge {
         if (completedItem.kind === 'tool') {
           console.log(`[codex] thread ${params.threadId} tool ${completedItem.server}/${completedItem.tool} ${completedItem.status} in ${completedItem.durationMs} ms`);
         }
-        this.#emit({ type: 'itemCompleted', threadId: params.threadId, turnId: params.turnId, item: completedItem });
+        this.#listener({ type: 'itemCompleted', threadId: params.threadId, turnId: params.turnId, item: completedItem });
         return;
 
       case 'thread/tokenUsage/updated':
-        this.#emit({ type: 'contextUsage', threadId: params.threadId, turnId: params.turnId, usedTokens: params.tokenUsage.last.totalTokens, windowTokens: params.tokenUsage.modelContextWindow });
+        this.#listener({ type: 'contextUsage', threadId: params.threadId, turnId: params.turnId, usedTokens: params.tokenUsage.last.totalTokens, windowTokens: params.tokenUsage.modelContextWindow });
         return;
 
       case 'error':
@@ -433,7 +433,7 @@ export class CodexBridge {
     }
 
     console.log(`[codex] thread ${threadId} turn ${turn.id} ${turn.status} in ${turn.durationMs} ms`);
-    this.#emit({ type: 'turnCompleted', threadId, turnId: turn.id, status: turn.status, durationMs: turn.durationMs, error });
+    this.#listener({ type: 'turnCompleted', threadId, turnId: turn.id, status: turn.status, durationMs: turn.durationMs, error });
   }
 
   #answerServerRequest(method, params) {
@@ -466,7 +466,7 @@ export class CodexBridge {
     var activeTurns = this.#activeTurns;
     this.#activeTurns = new Map();
     for (var [threadId, turnId] of activeTurns) {
-      this.#emit({ type: 'turnCompleted', threadId, turnId, status: 'failed', durationMs: null, error: { message: RESTART_TURN_MESSAGE } });
+      this.#listener({ type: 'turnCompleted', threadId, turnId, status: 'failed', durationMs: null, error: { message: RESTART_TURN_MESSAGE } });
     }
     this.#loadedThreads.clear();
     this.#turnErrors.clear();
@@ -515,7 +515,7 @@ export class CodexBridge {
     }
 
     this.#burnRate = burnRate;
-    this.#emit({ type: 'burnRate', remaining: burnRate.remaining, title: burnRate.title });
+    this.#listener({ type: 'burnRate', remaining: burnRate.remaining, title: burnRate.title });
   }
 
   #setStatus(state, message) {
@@ -524,7 +524,7 @@ export class CodexBridge {
     }
 
     this.#state = { state, message };
-    this.#emit({ type: 'status', state, message });
+    this.#listener({ type: 'status', state, message });
   }
 
   #warnForeignConfig(source) {
@@ -534,10 +534,6 @@ export class CodexBridge {
 
     this.#foreignConfigLogged = true;
     console.warn(`[codex] chat threads load ${source} from the codex config, give docsvault its own CODEX_HOME (docs/architecture.md, Chat Backend)`);
-  }
-
-  #emit(event) {
-    this.#listener(event);
   }
 }
 
