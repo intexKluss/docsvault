@@ -162,11 +162,7 @@ export class ChatService {
 
     if (turn) {
       this.#deletingChats.add(chatId);
-      try {
-        await this.#bridge.interruptTurn(turn.threadId, turn.turnId);
-      } catch (err) {
-        console.warn(`[chat] ${chatId} interrupt of ${turn.turnId} failed: ${err.message}`);
-      }
+      await this.#bridge.interruptTurn(turn.threadId, turn.turnId).catch(function () {});
       this.#deletingChats.delete(chatId);
     }
 
@@ -249,7 +245,6 @@ export class ChatService {
           changedFiles: this.#changedFiles.get(chatId) || [],
         });
       } catch (err) {
-        console.warn(`[chat] ${chatId} steer into ${runningTurn.turnId} failed: ${err.message}`);
         if (err.stillActive) {
           throw workspaceError(409, err.message);
         }
@@ -502,7 +497,6 @@ export class ChatService {
     try {
       await this.#bridge.interruptTurn(turn.threadId, turn.turnId);
     } catch (err) {
-      console.warn(`[chat] ${turn.chatId} interrupt of ${turn.turnId} failed: ${err.message}`);
       if (err.stillActive) {
         throw workspaceError(502, err.message);
       }
