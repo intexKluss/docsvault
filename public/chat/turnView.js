@@ -224,15 +224,52 @@ export function startItem(item) {
   var liveItem = { kind: item.kind, text: item.text || '', part: item.part || 0, element: null };
   liveItems[item.id] = liveItem;
 
+  if (item.kind === 'tool') {
+    var card = document.createElement('details');
+    card.className = 'tool-card';
+    card.dataset.status = 'inProgress';
+    card.dataset.tool = item.tool;
+    card.dataset.itemId = item.id;
+    card.innerHTML = '<summary><span class="tool-card-icon">' + SVG_SPINNER + '</span><span class="tool-card-label"></span><span class="tool-card-time"></span>' + SVG_CHEVRON + '</summary>'
+      + '<div class="tool-card-body"><div class="tool-card-progress"></div>'
+      + '<h4>Parameter</h4><pre><code class="language-json"></code></pre>'
+      + '<h4>Ergebnis</h4><pre class="tool-card-result"></pre></div>';
+    var label = toolLabel(item);
+    card.querySelector('.tool-card-label').textContent = label;
+    card.querySelector('summary').title = label;
+    var argumentsCode = card.querySelector('code');
+    argumentsCode.textContent = JSON.stringify(item.arguments || {}, null, 2);
+    hljs.highlightElement(argumentsCode);
+    liveItem.element = card;
+
+    var stepsList = workStepsList(block);
+    var lastStep = stepsList.lastElementChild;
+    if (!lastStep || lastStep.dataset.tool !== item.tool) {
+      stepsList.appendChild(card);
+      return;
+    }
+
+    var group = lastStep;
+    if (lastStep.classList.contains('tool-card')) {
+      group = document.createElement('details');
+      group.className = 'tool-group';
+      group.dataset.tool = item.tool;
+      group.innerHTML = '<summary><span class="tool-card-icon"></span><span class="tool-card-label"></span><span class="tool-group-failed"></span>' + SVG_CHEVRON + '</summary>'
+        + '<div class="tool-group-list"></div>';
+      lastStep.replaceWith(group);
+      group.querySelector('.tool-group-list').appendChild(lastStep);
+    }
+    group.querySelector('.tool-group-list').appendChild(card);
+    updateToolGroup(group);
+    return;
+  }
+
   if (item.kind === 'reasoning') {
     liveItem.element = document.createElement('details');
     liveItem.element.className = 'thought';
     liveItem.element.open = true;
     liveItem.element.innerHTML = '<summary>' + SVG_CHEVRON + '<span class="thought-title">Gedanke</span></summary><div class="thought-text"></div>';
     workStepsList(block).appendChild(liveItem.element);
-  } else if (item.kind === 'tool') {
-    liveItem.element = createToolCard(item);
-    appendToolCard(workStepsList(block), liveItem.element);
   } else if (item.kind === 'compaction') {
     liveItem.element = createNotice('msg-notice', COMPACTION_RUNNING_TEXT);
     block.appendChild(liveItem.element);
@@ -641,46 +678,6 @@ function workStepsList(block) {
     block.prepend(workSteps);
   }
   return workSteps.querySelector('.work-steps-list');
-}
-
-function createToolCard(item) {
-  var card = document.createElement('details');
-  card.className = 'tool-card';
-  card.dataset.status = 'inProgress';
-  card.dataset.tool = item.tool;
-  card.innerHTML = '<summary><span class="tool-card-icon">' + SVG_SPINNER + '</span><span class="tool-card-label"></span><span class="tool-card-time"></span>' + SVG_CHEVRON + '</summary>'
-    + '<div class="tool-card-body"><div class="tool-card-progress"></div>'
-    + '<h4>Parameter</h4><pre><code class="language-json"></code></pre>'
-    + '<h4>Ergebnis</h4><pre class="tool-card-result"></pre></div>';
-
-  var label = toolLabel(item);
-  card.querySelector('.tool-card-label').textContent = label;
-  card.querySelector('summary').title = label;
-  var argumentsCode = card.querySelector('code');
-  argumentsCode.textContent = JSON.stringify(item.arguments || {}, null, 2);
-  hljs.highlightElement(argumentsCode);
-  return card;
-}
-
-function appendToolCard(stepsList, card) {
-  var lastStep = stepsList.lastElementChild;
-  if (!lastStep || lastStep.dataset.tool !== card.dataset.tool) {
-    stepsList.appendChild(card);
-    return;
-  }
-
-  var group = lastStep;
-  if (lastStep.classList.contains('tool-card')) {
-    group = document.createElement('details');
-    group.className = 'tool-group';
-    group.dataset.tool = card.dataset.tool;
-    group.innerHTML = '<summary><span class="tool-card-icon"></span><span class="tool-card-label"></span><span class="tool-group-failed"></span>' + SVG_CHEVRON + '</summary>'
-      + '<div class="tool-group-list"></div>';
-    lastStep.replaceWith(group);
-    group.querySelector('.tool-group-list').appendChild(lastStep);
-  }
-  group.querySelector('.tool-group-list').appendChild(card);
-  updateToolGroup(group);
 }
 
 function updateToolGroup(group) {
