@@ -24,6 +24,7 @@ src/
     logBuffer.js            letzte Logzeilen für Bug Reports
   workspace/
     workspace.js            Pfadprüfung, Limits, Lesen, Schreiben und Löschen im Arbeitsordner
+    workspacePdf.js         PDF Text für workspace_read in einem Kindprozess mit Zeit und Speicherlimit
   mcp/
     mcpHandler.js           MCP Server mit SSE, Streamable HTTP und Chat Endpunkt (createMcpServer)
     overview.js             <prefix>_overview
@@ -335,7 +336,7 @@ Warum über HTTP im selben Prozess:
 | Tool | Eingabe | Ausgabe |
 |---|---|---|
 | `workspace_list` | keine | eine Zeile pro Datei (`pfad  12,3 KB`), am Ende `3,2 MB von 50 MB belegt`. Leer: "Der Arbeitsordner ist leer." |
-| `workspace_read` | `path` bis 300 Zeichen, `offset` als Zeile ab 1, `limit` 1 bis 5000 Zeilen | Text roh, höchstens 60000 Zeichen, sonst `[Gekürzt bei Zeile N von M, mit offset weiterlesen]`. PDFs als Seitentexte mit `--- Seite n ---`. Bilder: "Bilder sehe ich nur, wenn der Nutzer sie an eine Nachricht anhängt." Binär: "Binärdatei, nicht lesbar." |
+| `workspace_read` | `path` bis 300 Zeichen, `offset` als Zeile ab 1, `limit` 1 bis 5000 Zeilen | Text roh, höchstens 60000 Zeichen, sonst `[Gekürzt bei Zeile N von M, mit offset weiterlesen]`. PDFs als Seitentexte mit `--- Seite n ---`, höchstens 500 Seiten. Hört das Lesen eines PDFs vorher auf, fehlt `von M`. Bilder: "Bilder sehe ich nur, wenn der Nutzer sie an eine Nachricht anhängt." Binär: "Binärdatei, nicht lesbar." |
 | `workspace_write` | `path`, `content` bis 1000000 Zeichen | "Gespeichert: a.js (neu, 1234 Bytes)" oder "Gespeichert: a.js (+3 −1 Zeilen)", meldet die Änderung per `notifyFileChange` |
 | `workspace_delete` | `path` | "Gelöscht: a.js", meldet die Änderung per `notifyFileChange` |
 | `docsvault_check` | extern `code` bis 500000 Zeichen, im Chat genau eins von `code` und `path` | `2 Fehler in rechnung.js` plus höchstens 50 Zeilen wie `Zeile 12, Spalte 9: <TS Meldung> (TS2551)`, danach `… und N weitere`. Sonst "Keine Fehler in rechnung.js." Ohne Typings: "Keine DOCUMENTS Typings eingebunden (TYPINGS_DIR fehlt)." |
@@ -348,7 +349,7 @@ Die Beschreibungen sind englisch und kurz, die Ausgaben deutscher Klartext. `wor
 
 `handleChatMcpPost` nimmt eine Anfrage nur an, wenn Socket Adresse und `req.ip` beide Loopback sind. Mit `TRUST_PROXY` hinter einem Proxy auf demselben Host bleibt eine weitergeleitete Anfrage so draußen, obwohl ihr Socket auf `127.0.0.1` zeigt. Der Token führt über den Index des `ChatStore` zum Chat. Die Registry schrumpft auf den Vault, dessen `toolPrefix` in `meta.vault` steht. Schreiben und Löschen per MCP meldet der Endpunkt mit `source 'agent'`.
 
-Die `workspace_*` Tools und `docsvault_check` werfen bei einem Fehler. Das MCP SDK macht daraus eine Toolantwort mit `isError` und der deutschen Meldung. `workspace_read` liest PDFs mit `extractPdfPages` aus `src/vault/pdfText.js`, derselben Funktion, die beim Start die PDFs der Vaults liest.
+Die `workspace_*` Tools und `docsvault_check` werfen bei einem Fehler. Das MCP SDK macht daraus eine Toolantwort mit `isError` und der deutschen Meldung. `workspace_read` liest PDFs über `readWorkspacePdf` aus `src/workspace/workspacePdf.js` in einem eigenen Kindprozess, damit ein präpariertes PDF den Server weder anhält noch seinen Speicher füllt. Der Kindprozess nutzt `extractPdfPages` aus `src/vault/pdfText.js`, dieselbe Funktion, die beim Start die PDFs der Vaults im Serverprozess liest. Er liest höchstens 500 Seiten, danach steht `--- Ab Seite 501 nicht gelesen, das PDF hat N Seiten ---` im Text, und hört nach der Seite auf, mit der `offset`, `limit` und die 60000 Zeichen der Antwort erfüllt sind. Nach 10 s beendet ihn der `timeout` von `fork`. Ein Worker im Kindprozess beendet ihn ab 512 MB RSS, denn pdf.js hält entpackte Streams außerhalb des V8 Heaps, wo `--max-old-space-size` nicht greift. Jeder Aufruf startet einen neuen Kindprozess, das kostet etwa 0,5 s. Ein PDF mit 30000 Seiten liest `workspace_read` mit `limit: 1` so in etwa 0,5 s statt in 96 s mit blockiertem Server, ein Stream, der auf 1 GB entpackt, endet nach etwa 1,3 s bei rund 460 MB statt 3,1 GB.
 
 `docsvault_check` liegt in `src/mcp/scriptCheck.js` und baut pro Prüfung ein neues TypeScript Programm aus allen `*.d.ts` in `TYPINGS_DIR` und dem Code als virtuelle Datei. Lib und Typings liest ein eigener `CompilerHost` einmal pro `TYPINGS_DIR` und behält die `SourceFile`s bis zum Neustart. Neue Typings brauchen also einen Neustart. Ohne Typings, auch bei leerem Ordner, antwortet das Tool mit „Keine DOCUMENTS Typings eingebunden (TYPINGS_DIR fehlt).“
 

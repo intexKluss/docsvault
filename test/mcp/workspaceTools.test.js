@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, beforeEach, describe, it } from 'node:test';
+import { constants, deflateRawSync } from 'node:zlib';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { createMcpServer } from '../../src/mcp/mcpHandler.js';
@@ -115,6 +116,45 @@ describe('workspace tools', function () {
       assert.equal(await callText('workspace_read', { path: 'bericht.pdf' }), '--- Seite 1 ---\nErste Seite mit Text.\n\n--- Seite 2 ---\nZweite Seite mit Text.');
     });
 
+    it('stops reading a long pdf once the answer is full', async function () {
+      var pageTexts = [];
+      for (var pageIndex = 0; pageIndex < 600; pageIndex++) {
+        pageTexts.push('Text '.repeat(400));
+      }
+      writeFileSync(join(workspaceDir, 'lang.pdf'), createPdf(pageTexts));
+
+      var text = await callText('workspace_read', { path: 'lang.pdf' });
+
+      assert.match(text, /\n\[Gekürzt bei Zeile \d+, mit offset weiterlesen\]$/);
+    });
+
+    it('reads at most 500 pages without holding the server', async function () {
+      var pageTexts = [];
+      for (var pageIndex = 1; pageIndex <= 3000; pageIndex++) {
+        pageTexts.push(`Seite ${pageIndex}`);
+      }
+      writeFileSync(join(workspaceDir, 'viele.pdf'), createPdf(pageTexts));
+      var longestPause = 0;
+      var lastTick = Date.now();
+      var ticker = setInterval(function () {
+        longestPause = Math.max(longestPause, Date.now() - lastTick);
+        lastTick = Date.now();
+      }, 10);
+
+      var text = await callText('workspace_read', { path: 'viele.pdf', offset: 1501 });
+      longestPause = Math.max(longestPause, Date.now() - lastTick);
+      clearInterval(ticker);
+
+      assert.equal(text, '--- Ab Seite 501 nicht gelesen, das PDF hat 3000 Seiten ---');
+      assert.ok(longestPause < 200, `event loop paused for ${longestPause}ms`);
+    });
+
+    it('stops a pdf that unpacks into too much memory', async function () {
+      writeFileSync(join(workspaceDir, 'bombe.pdf'), createInflatingPdf(1024));
+
+      assert.deepEqual(await callTool('workspace_read', { path: 'bombe.pdf' }), { isError: true, text: 'Das PDF ist nicht lesbar.' });
+    });
+
     it('refuses images, binaries, broken pdfs and missing files', async function () {
       writeFileSync(join(workspaceDir, 'bild.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47]));
       writeFileSync(join(workspaceDir, 'daten.bin'), Buffer.from([0x00, 0x01, 0x02]));
@@ -220,4 +260,32 @@ function createPdf(pageTexts) {
   }
   pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`;
   return pdf;
+}
+
+function createInflatingPdf(megabytes) {
+  var zeroBlock = deflateRawSync(Buffer.alloc(1024 * 1024), { finishFlush: constants.Z_FULL_FLUSH });
+  var streamParts = [Buffer.from([0x78, 0x9c])];
+  for (var blockIndex = 0; blockIndex < megabytes; blockIndex++) {
+    streamParts.push(zeroBlock);
+  }
+  streamParts.push(Buffer.from([0x03, 0x00]));
+  var stream = Buffer.concat(streamParts);
+
+  var head = '%PDF-1.4\n';
+  var offsets = [head.length];
+  head += '1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n';
+  offsets.push(head.length);
+  head += '2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n';
+  offsets.push(head.length);
+  head += '3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R >>\nendobj\n';
+  offsets.push(head.length);
+  head += `4 0 obj\n<< /Length ${stream.length} /Filter /FlateDecode >>\nstream\n`;
+  var tail = '\nendstream\nendobj\n';
+  var xrefOffset = head.length + stream.length + tail.length;
+  tail += 'xref\n0 5\n0000000000 65535 f \n';
+  for (var offsetIndex = 0; offsetIndex < offsets.length; offsetIndex++) {
+    tail += `${String(offsets[offsetIndex]).padStart(10, '0')} 00000 n \n`;
+  }
+  tail += `trailer\n<< /Size 5 /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`;
+  return Buffer.concat([Buffer.from(head), stream, Buffer.from(tail)]);
 }

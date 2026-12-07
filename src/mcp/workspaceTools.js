@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { extractPdfPages } from '../vault/pdfText.js';
 import { MAX_WORKSPACE_BYTES, deleteWorkspaceFile, listWorkspace, readWorkspaceFile, writeWorkspaceFile } from '../workspace/workspace.js';
+import { readWorkspacePdf } from '../workspace/workspacePdf.js';
 
 var MAX_READ_CHARS = 60000;
 var READONLY_TOOL = { readOnlyHint: true, openWorldHint: false };
@@ -44,20 +44,22 @@ export function registerWorkspaceTools(server, chat) {
         throw new Error('Bilder sehe ich nur, wenn der Nutzer sie an eine Nachricht anhängt.');
       }
 
+      var startIndex = (params.offset || 1) - 1;
       var text = '';
+      var complete = true;
       if (file.type === 'pdf') {
+        var endLine = Infinity;
+        if (params.limit) {
+          endLine = startIndex + params.limit;
+        }
         try {
-          var pages = await extractPdfPages(file.buffer);
+          var pdf = await readWorkspacePdf(file.buffer, startIndex, endLine, MAX_READ_CHARS);
         } catch {
           throw new Error('Das PDF ist nicht lesbar.');
         }
 
-        for (var pageIndex = 0; pageIndex < pages.length; pageIndex++) {
-          if (pageIndex > 0) {
-            text += '\n\n';
-          }
-          text += `--- Seite ${pageIndex + 1} ---\n${pages[pageIndex]}`;
-        }
+        text = pdf.text;
+        complete = pdf.complete;
       } else if (file.isText) {
         text = file.buffer.toString('utf8');
       } else {
@@ -65,7 +67,6 @@ export function registerWorkspaceTools(server, chat) {
       }
 
       var lines = text.split('\n');
-      var startIndex = (params.offset || 1) - 1;
       if (startIndex >= lines.length) {
         throw new Error(`Die Datei hat nur ${lines.length} Zeilen.`);
       }
@@ -75,6 +76,10 @@ export function registerWorkspaceTools(server, chat) {
         endIndex = startIndex + params.limit;
       }
 
+      var lineTotal = '';
+      if (complete) {
+        lineTotal = ` von ${lines.length}`;
+      }
       var output = '';
       for (var lineIndex = startIndex; lineIndex < endIndex; lineIndex++) {
         var line = lines[lineIndex];
@@ -86,7 +91,7 @@ export function registerWorkspaceTools(server, chat) {
             output = line.slice(0, MAX_READ_CHARS);
             lineIndex++;
           }
-          return textContent(`${output}\n[Gekürzt bei Zeile ${lineIndex + 1} von ${lines.length}, mit offset weiterlesen]`);
+          return textContent(`${output}\n[Gekürzt bei Zeile ${lineIndex + 1}${lineTotal}, mit offset weiterlesen]`);
         }
         output += line;
       }
