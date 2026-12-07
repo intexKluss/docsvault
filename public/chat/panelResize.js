@@ -4,6 +4,10 @@ export function makeResizable(handleEl, panel) {
   var panelEl = handleEl.parentElement;
   handleEl.setAttribute('aria-valuemin', String(panel.min));
   handleEl.setAttribute('aria-valuemax', String(panel.max));
+  var storedWidth = parseFloat(document.documentElement.style.getPropertyValue(panel.cssVar));
+  if (storedWidth) {
+    setWidth(handleEl, panel, storedWidth);
+  }
 
   handleEl.addEventListener('pointerdown', function (event) {
     if (event.button !== 0) {
