@@ -3,6 +3,7 @@ import { renderChatList, defaultVault } from './chatList.js';
 import { initTurnView, renderChat, addUserMessage, confirmUserMessage, removeUserMessage, startTurn, startItem, appendDelta, showToolProgress, completeItem, showFileChange, finishTurn, appendNotice, scrollToBottom } from './turnView.js';
 import { showChatFiles, applyFileChange } from './filePanel.js';
 import { initUpload, takeAttachments, restoreAttachments, isUploading, clearAttachments } from './upload.js';
+import { SVG_SPINNER, SVG_CHECK, SVG_ALERT } from './icons.js';
 
 var PLACEHOLDERS = [
   'Wo stehst du auf dem Schlauch?',
@@ -64,9 +65,6 @@ var MAX_MESSAGE_LENGTH = 20000;
 var VAULT_STORAGE_KEY = 'docsvaultVault';
 var KEY_NOTICE_STORAGE_KEY = 'docsvaultKeyNotice';
 
-var SVG_SPINNER = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10" stroke-dasharray="20 44"/></svg>';
-var SVG_CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
-var SVG_ALERT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>';
 var SVG_LIGHTNING = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>';
 var SVG_SEARCH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>';
 var SVG_SEND = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>';

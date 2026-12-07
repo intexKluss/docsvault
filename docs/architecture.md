@@ -54,6 +54,7 @@ public/
   chat/upload.js            Upload, Drag and Drop, Einfügen, Anhang Chips
   chat/fileApi.js           Datei URL, Fehlermeldungen und Größen für den Arbeitsordner
   chat/markdownRenderer.js  Markdown zu HTML (marked und DOMPurify)
+  chat/icons.js             SVG Icons, die mehrere Module brauchen
   changes.html              Änderungsansicht, Code in changes/
   help/                     Hilfe zum Verbinden der Coding Agents, Kapitel in help/chapters/
   style.css                 gemeinsames Styling, hell und dunkel
