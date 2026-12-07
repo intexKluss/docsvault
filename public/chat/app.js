@@ -42,6 +42,7 @@ var TURN_EVENTS = {
   item_delta: true,
   tool_progress: true,
   item_completed: true,
+  context_usage: true,
   file_changed: true,
   turn_completed: true,
 };
@@ -478,6 +479,10 @@ function handleEvent(msg) {
       completeItem(msg.entry);
       break;
 
+    case 'context_usage':
+      showContextUsage(msg.contextPercent);
+      break;
+
     case 'file_changed':
       applyFileChange(msg.chatId, msg);
       if (msg.source === 'agent') {
@@ -721,6 +726,9 @@ function handleChatOpened(msg) {
     if (typeof msg.history[historyIndex].contextPercent === 'number') {
       contextPercent = msg.history[historyIndex].contextPercent;
     }
+  }
+  if (msg.live && typeof msg.live.contextPercent === 'number') {
+    contextPercent = msg.live.contextPercent;
   }
   showContextUsage(contextPercent);
 

@@ -260,13 +260,14 @@ Bis ein gültiges `hello` da ist, ignoriert der Server alles andere. Ein ungült
 { type: 'chat_created', requestId, chat }
 { type: 'chat_updated', chat }                          // Titel, lastActiveAt, running
 { type: 'chat_deleted', chatId }
-{ type: 'chat_opened', chat, history: [HistoryEntry], live: { turnId, mode, startedAt, items: [LiveItem] } | null }   // history: die letzten 500 Einträge
+{ type: 'chat_opened', chat, history: [HistoryEntry], live: { turnId, mode, startedAt, contextPercent, items: [LiveItem] } | null }   // history: die letzten 500 Einträge
 { type: 'turn_started', chatId, turnId, mode, startedAt }
 { type: 'user_message', chatId, entry }                 // user Eintrag, bestätigt auch die clientMessageId
 { type: 'item_started', chatId, item: LiveItem }
 { type: 'item_delta', chatId, itemId, kind: 'agentText'|'reasoning', delta, part }
 { type: 'tool_progress', chatId, itemId, message }
 { type: 'item_completed', chatId, entry }               // agentText, reasoning, tool, compaction
+{ type: 'context_usage', chatId, contextPercent }       // bei jeder Änderung während des Turns
 { type: 'file_changed', chatId, source: 'agent'|'user', path, change, size, diff }
 { type: 'turn_completed', chatId, entry }               // turnEnd
 { type: 'error', message, kind?, chatId?, clientMessageId?, source? }   // source: 'report' beim Bug Report
@@ -454,7 +455,7 @@ Mit `DATA_DIR` vergleicht `src/vault/changeTracker.js` bei jedem Start die Markd
 7. Während eine Antwort läuft, also ab `chat_updated` mit `running: true` oder ab `turn_started`, bleibt die Eingabe frei. Mit Text sendet der Button und der Server steert, ohne Text heißt er Stopp und schickt `cancel`, auch schon bevor die `turnId` bekannt ist. Bis zum Ende der Antwort ist er dann gesperrt, außer ein `error` mit der `chatId` des offenen Chats kommt, etwa weil der Abbruch scheiterte.
 8. Gesperrt ist das Senden ohne Verbindung, während Uploads laufen und bei `ai_status` `starting` oder `restarting`. Bei `error` bleibt Senden möglich, damit die Bridge die Anmeldung neu prüfen kann. Den Status zeigt die Startansicht über dem Eingabefeld, der Chat in `#chat-status`.
 9. Turn Events zählen nur, wenn ihre `chatId` der angezeigte Chat ist. Ein Socket bekommt nach dem Wechsel zur Startansicht weiter Events des alten Chats.
-10. Neben dem Kontingentbalken zeigt `#context-usage` im selben Stil den Kontext des offenen Chats, also den letzten `contextPercent` aus dem Verlauf oder aus `turn_completed`. Ohne Wert ist er ausgeblendet, ab 70 % gelb, ab 90 % rot.
+10. Neben dem Kontingentbalken zeigt `#context-usage` im selben Stil den Kontext des offenen Chats. Während eines Turns kommt jeder neue Wert per `context_usage`, auch im ersten Turn eines neuen Chats und nach einer Kompaktierung. Beim Öffnen gilt `live.contextPercent` eines laufenden Turns, sonst der letzte `contextPercent` aus dem Verlauf. Ohne Wert ist er ausgeblendet, ab 70 % gelb, ab 90 % rot.
 11. Der Bug Report schickt höchstens 5000 Zeichen Beschreibung und die letzten 10 Beiträge mit je 500 Zeichen, damit er unter den 64 KB pro WebSocket Nachricht bleibt.
 
 ### Turn Ansicht

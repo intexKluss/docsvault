@@ -124,7 +124,7 @@ export class ChatService {
 
     var live = null;
     if (turn) {
-      live = { turnId: turn.turnId, mode: turn.mode, startedAt: turn.startedAt, items: turn.items };
+      live = { turnId: turn.turnId, mode: turn.mode, startedAt: turn.startedAt, contextPercent: turn.contextPercent, items: turn.items };
     }
     return { chat, history: history.slice(-MAX_OPENED_HISTORY_ENTRIES), live };
   }
@@ -400,9 +400,15 @@ export class ChatService {
         this.#completeItem(turn, event.item);
         return;
       case 'contextUsage':
-        if (event.windowTokens > 0) {
-          turn.contextPercent = Math.round(event.usedTokens / event.windowTokens * 100);
+        if (event.windowTokens <= 0) {
+          return;
         }
+        var contextPercent = Math.round(event.usedTokens / event.windowTokens * 100);
+        if (contextPercent === turn.contextPercent) {
+          return;
+        }
+        turn.contextPercent = contextPercent;
+        this.#emit(turn.keyHash, { type: 'context_usage', chatId: turn.chatId, contextPercent });
         return;
       case 'turnCompleted':
         this.#finishTurn(turn, event.status, event.durationMs, event.error);

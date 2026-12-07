@@ -588,6 +588,24 @@ describe('ChatService', function () {
       assert.deepEqual(opened.live.items[2].arguments, { query: 'DocFile' });
     });
 
+    it('sends every change of the context usage live and keeps the last value in the snapshot', async function () {
+      var { bridge, service, watcher } = startService({ holdTurns: true });
+      var chat = service.createChat(keyHash, 'request-1');
+      await service.sendMessage(keyHash, chat.id, message('m1', 'Frage'));
+      await waitForEvent(watcher, 'turn_started');
+      assert.equal(service.openChat(keyHash, chat.id).live.contextPercent, null);
+
+      bridge.emit({ type: 'contextUsage', threadId: 'thread-1', turnId: 'turn-1', usedTokens: 120, windowTokens: 1000 });
+      bridge.emit({ type: 'contextUsage', threadId: 'thread-1', turnId: 'turn-1', usedTokens: 121, windowTokens: 1000 });
+      bridge.emit({ type: 'contextUsage', threadId: 'thread-1', turnId: 'turn-1', usedTokens: 40, windowTokens: 1000 });
+
+      assert.deepEqual(eventsOfType(watcher, 'context_usage'), [
+        { type: 'context_usage', chatId: chat.id, contextPercent: 12 },
+        { type: 'context_usage', chatId: chat.id, contextPercent: 4 },
+      ]);
+      assert.equal(service.openChat(keyHash, chat.id).live.contextPercent, 4);
+    });
+
     it('appends an interrupted turn end when the history stops without one', async function () {
       var chat = chatStore.createChat(keyHash);
       chatStore.appendHistory(keyHash, chat.id, { kind: 'user', id: 'm1', text: 'Frage', attachments: [], steered: false, at: chat.createdAt });
