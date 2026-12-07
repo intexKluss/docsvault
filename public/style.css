@@ -116,6 +116,7 @@ body.chat {
   position: relative;
   flex: 1;
   min-width: 0;
+  container: main / inline-size;
   display: flex;
   height: 100%;
 }
@@ -1604,12 +1605,8 @@ body.landing #chat {
   }
 }
 
-@media (max-width: 600px) {
-  .landing-content h1 {
-    font-size: 22px;
-  }
-
-  .header-btn span,
+@container main (max-width: 640px) {
+  .header-btn > span:not(.files-count),
   .header-title,
   .burn-rate-label {
     display: none;
@@ -1629,6 +1626,12 @@ body.landing #chat {
 
   .burn-rate-track {
     width: 48px;
+  }
+}
+
+@media (max-width: 600px) {
+  .landing-content h1 {
+    font-size: 22px;
   }
 
   .key-notice {

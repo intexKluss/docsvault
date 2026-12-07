@@ -42,14 +42,14 @@ src/
     changeTracker.js        Änderungsverlauf mit Snapshot und Diffs in DATA_DIR
     lineDiff.js             Zeilendiff und Hunks für die Änderungsansicht
 public/
-  index.html                Startseite, Chat, Seitenleiste und Dateiviewer
+  index.html                Startseite, Chat, beide Seitenleisten und Dateiviewer
   theme.js                  setzt das Theme vor dem ersten Rendern, auf allen Seiten
   chat/app.js               Hauptablauf: WebSocket Client, Chats, Senden, Status
   chat/api.js               hält den API Token, fetch mit Browser Schlüssel und Token (apiFetch)
   chat/browserKey.js        Browser Schlüssel in localStorage (getBrowserKey)
   chat/chatList.js          Chatliste in der Seitenleiste
   chat/turnView.js          Verlauf und Live Events einer Antwort
-  chat/filePanel.js         Dateiliste in der Seitenleiste
+  chat/filePanel.js         Dateibaum in der rechten Seitenleiste
   chat/fileViewer.js        Viewer und Editor für eine Datei
   chat/upload.js            Upload, Drag and Drop, Einfügen, Anhang Chips
   chat/fileApi.js           Datei URL, Fehlermeldungen und Größen für den Arbeitsordner
@@ -456,12 +456,13 @@ Mit `DATA_DIR` vergleicht `src/vault/changeTracker.js` bei jedem Start die Markd
 
 Vier Module in `public/chat/`, eingebunden über die Exporte aus `filePanel.js` und `upload.js`. Alle Dateizugriffe laufen per `apiFetch` über die REST Routen aus [REST Arbeitsordner](#rest-arbeitsordner). `fileApi.js` baut die Datei URL (jedes Pfadsegment einzeln kodiert), liest `{ error }` aus Fehlerantworten und formatiert Größen deutsch (`12,3 KB`). Bei 429 und 5xx zeigt es eine eigene deutsche Meldung, weil Rate Limit und Serverfehler englisch antworten.
 
-**Dateipanel** (`filePanel.js`): oben in der Seitenleiste, eingeklappt mit Anzahl, aufgeklappt flach in der Reihenfolge vom Server (nach Pfad sortiert) mit Icon, Größe, Löschen und Belegung (`3,2 MB von 50 MB belegt`).
-- `showChatFiles(chatId)` lädt die Liste des Chats, `null` blendet das Panel aus. Beim Wechsel schließt der Viewer, außer er hat ungespeicherte Änderungen.
+**Dateipanel** (`filePanel.js`): eine eigene rechte Seitenleiste `#file-sidebar`. Links bleibt nur die Chatliste. Der Button `.files-toggle` oben rechts im Chat Header (und auf der Startansicht neben dem Theme) klappt sie auf und zeigt die Anzahl der Dateien. Darin steht ein Dateibaum: Ordner sind aufklappbare `<details>`, zugeklappte Ordner bleiben beim Neuladen der Liste zu. Dateien zeigen Icon, Namen, Größe und Löschen, ein Klick öffnet den Viewer. Oben gibt es einen Upload Button, unten die Belegung (`3,2 MB von 50 MB belegt`). Die Reihenfolge kommt vom Server (nach Pfad sortiert), im Baum stehen Ordner vor Dateien.
+- Auf und zu gleitet die Leiste wie die linke per `margin-right`, unter 800 px ist sie eine Schublade von rechts mit Abdunklung, ein Klick auf eine Datei schließt sie dort.
+- `showChatFiles(chatId)` lädt die Liste des Chats, `null` blendet die Buttons aus und schließt die Leiste. Beim Wechsel schließt der Viewer, außer er hat ungespeicherte Änderungen.
 - `applyFileChange(chatId, fileChange)` nimmt jedes `file_changed` beider Quellen entgegen, also die Nachricht selbst mit `path`, `change` und `source`. Das Panel lädt die Liste neu und markiert den Eintrag 2 s mit `changed`. Kommt während eines Ladevorgangs eine weitere Änderung, folgt danach genau ein Neuladen, damit viele Änderungen hintereinander nicht ins `/api` Rate Limit laufen.
 - Löschen fragt per `confirm()` nach, schickt `DELETE`, neu lädt das `file_changed` Echo des Servers. Fehler stehen statt der Belegung unter der Liste.
 
-**Viewer** (`fileViewer.js`): fest am rechten Rand, `#chat` bekommt dafür per `:has` rechts Platz, unter 900 px Breite liegt er über allem.
+**Viewer** (`fileViewer.js`): ab 1200 px Breite eine eigene Spalte zwischen Chat und rechter Seitenleiste, der Chat behält mindestens 320 px. Darunter liegt er als Overlay über dem Chatbereich, links neben der offenen Dateileiste, unter 900 px über die ganze Breite. Viewer und Dateileiste überdecken sich nie, nur die Schublade unter 800 px liegt über dem Viewer.
 - Text kommt als `<pre><code>`, highlight.js nimmt die Endung als Sprache (auch Aliase wie `js` oder `md`), unbekannte Endungen und Texte ab 1 MB bleiben ohne Highlighting. Ob eine Datei Text ist, entscheidet der `Content-Type` der Antwort.
 - Bilder laufen per Blob und `FileReader.readAsDataURL` in ein `<img>`, weil die CSP `data:`, aber kein `blob:` erlaubt. PDFs und Binärdateien bekommen einen Hinweis, Herunterladen geht immer.
 - Bearbeiten wechselt zu `<textarea class="file-editor">`, Speichern schickt `PUT` mit `text/plain; charset=utf-8` und zeigt danach wieder die Ansicht. Verwerfen lädt die Datei neu vom Server. Die Textarea macht aus CRLF ein LF, deshalb vergleicht der Viewer mit LF und speichert eine Datei mit CRLF wieder mit CRLF.

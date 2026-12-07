@@ -1,82 +1,134 @@
 :root {
   --file-viewer-width: min(42vw, 720px);
+  --files-width: 280px;
   --warn: #e0a23a;
 }
 
-.file-panel.hidden,
-.file-panel-body.hidden,
 .file-viewer.hidden,
 .drop-overlay.hidden,
 .file-viewer-header > button.hidden {
   display: none;
 }
 
-.file-panel {
-  padding: 4px 8px 8px;
-  border-bottom: 1px solid var(--border-light);
+.file-sidebar {
+  width: var(--files-width);
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--bg-sidebar);
+  border-left: 1px solid var(--border-light);
 }
 
-.file-panel-header {
+body:not(.files-open) .file-sidebar {
+  margin-right: calc(-1 * var(--files-width));
+  visibility: hidden;
+}
+
+body.files-animate .file-sidebar {
+  transition: margin-right var(--dur) var(--ease-out), visibility var(--dur);
+}
+
+.file-sidebar-top {
   display: flex;
   align-items: center;
-  gap: 8px;
-  width: 100%;
-  padding: 8px 10px;
-  border-radius: 8px;
-  font-size: 13px;
-  color: var(--text-muted);
-  text-align: left;
-  transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+  gap: 4px;
+  padding: 12px 10px 8px 18px;
 }
 
-.file-panel-header:hover {
-  background: var(--bg-hover);
-  color: var(--text);
-}
-
-.file-panel-header svg {
-  width: 16px;
-  height: 16px;
-  flex-shrink: 0;
-}
-
-.file-panel-title {
+.file-sidebar-title {
   flex: 1;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-header);
 }
 
-.file-panel-count {
-  min-width: 20px;
-  padding: 1px 7px;
-  border-radius: 9px;
-  background: var(--bg-hover);
-  color: var(--text);
-  font-size: 11px;
-  text-align: center;
-}
-
-.file-panel-count:empty {
+.file-sidebar-backdrop {
   display: none;
 }
 
-.file-panel-header .file-panel-chevron {
+.header-btn.files-toggle {
+  position: relative;
+}
+
+.files-count {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  min-width: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--bg);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 16px;
+  text-align: center;
+}
+
+.files-count:empty {
+  display: none;
+}
+
+.landing-header .files-toggle {
+  right: 60px;
+}
+
+.file-tree {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 8px 8px;
+  list-style: none;
+}
+
+.file-tree-group {
+  padding-left: 14px;
+  list-style: none;
+}
+
+.file-folder summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 8px;
+  border-radius: 6px;
+  font-size: 13px;
+  color: var(--text);
+  cursor: pointer;
+  list-style: none;
+}
+
+.file-folder summary::-webkit-details-marker {
+  display: none;
+}
+
+.file-folder summary:hover {
+  background: var(--bg-hover);
+}
+
+.file-folder summary svg {
   width: 14px;
   height: 14px;
-  color: var(--text-faint);
-  transition: transform var(--dur) var(--ease-out);
+  flex-shrink: 0;
+  color: var(--text-muted);
 }
 
-.file-panel-header[aria-expanded='true'] .file-panel-chevron {
-  transform: rotate(180deg);
+.file-folder summary .chevron {
+  width: 12px;
+  height: 12px;
+  transition: transform var(--dur-fast) var(--ease-out);
 }
 
-.file-panel-body {
-  padding-top: 2px;
+.file-folder details[open] > summary .chevron {
+  transform: rotate(90deg);
 }
 
-.file-list {
-  list-style: none;
-  max-height: 40vh;
-  overflow-y: auto;
+.file-folder-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .file-entry {
@@ -160,7 +212,8 @@
 }
 
 .file-usage {
-  padding: 6px 12px 0;
+  padding: 10px 18px 12px;
+  border-top: 1px solid var(--border-light);
   font-size: 11px;
   color: var(--text-faint);
 }
@@ -174,21 +227,13 @@
 }
 
 .file-viewer {
-  position: fixed;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 20;
+  flex: 0 1 var(--file-viewer-width);
+  min-width: 280px;
   display: flex;
   flex-direction: column;
-  width: var(--file-viewer-width);
+  height: 100%;
   background: var(--bg);
   border-left: 1px solid var(--border);
-  box-shadow: -4px 0 16px var(--shadow);
-}
-
-body:has(.file-viewer:not(.hidden)) .main-column {
-  margin-right: var(--file-viewer-width);
 }
 
 .file-viewer-header {
@@ -527,12 +572,75 @@ body:has(.file-viewer:not(.hidden)) .main-column {
   }
 }
 
-@media (max-width: 900px) {
+@media (min-width: 1201px) {
+  .main-column {
+    min-width: 320px;
+  }
+}
+
+@media (max-width: 1200px) {
   .file-viewer {
-    width: 100%;
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 50;
+    width: var(--file-viewer-width);
+    max-width: 100%;
+    box-shadow: -4px 0 16px var(--shadow);
   }
 
-  body:has(.file-viewer:not(.hidden)) .main-column {
+  body.files-open .file-viewer {
+    right: var(--files-width);
+    max-width: calc(100% - var(--files-width));
+  }
+}
+
+@media (max-width: 900px) {
+  .file-viewer {
+    left: 0;
+    width: auto;
+  }
+}
+
+@media (max-width: 800px) {
+  .file-sidebar {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 60;
+    width: min(85vw, 320px);
+    box-shadow: 0 0 24px var(--shadow);
+  }
+
+  body:not(.files-open) .file-sidebar {
     margin-right: 0;
+    transform: translateX(100%);
+  }
+
+  body.files-animate .file-sidebar {
+    transition: transform var(--dur) var(--ease-out), visibility var(--dur);
+  }
+
+  .file-sidebar-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 55;
+    background: var(--overlay-bg);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--dur) var(--ease-out);
+  }
+
+  body.files-open .file-sidebar-backdrop {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  body.files-open .file-viewer {
+    right: 0;
+    max-width: 100%;
   }
 }

@@ -25,12 +25,12 @@ export function initUpload({ ensureChat, onStateChange }) {
   var fileInputEl = document.getElementById('file-input');
   var dropOverlayEl = document.getElementById('drop-overlay');
 
-  document.getElementById('landing-attach').addEventListener('click', function () {
-    fileInputEl.click();
-  });
-  document.getElementById('chat-attach').addEventListener('click', function () {
-    fileInputEl.click();
-  });
+  var pickButtonIds = ['landing-attach', 'chat-attach', 'file-upload'];
+  for (var pickIndex = 0; pickIndex < pickButtonIds.length; pickIndex++) {
+    document.getElementById(pickButtonIds[pickIndex]).addEventListener('click', function () {
+      fileInputEl.click();
+    });
+  }
   fileInputEl.addEventListener('change', function () {
     addFiles(fileInputEl.files);
     fileInputEl.value = '';

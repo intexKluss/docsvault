@@ -1,5 +1,5 @@
 import { renderMarkdown } from './markdownRenderer.js';
-import { SVG_SPINNER, SVG_CHECK, SVG_FILE, SVG_ALERT } from './icons.js';
+import { SVG_SPINNER, SVG_CHECK, SVG_CHEVRON, SVG_FILE, SVG_ALERT } from './icons.js';
 
 var TOOL_LABELS = {
   search: 'Durchsuche Doku',
@@ -39,7 +39,6 @@ var AT_BOTTOM_PX = 20;
 var COPY_FEEDBACK_MS = 1500;
 
 var SVG_CROSS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
-var SVG_CHEVRON = '<svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>';
 var SVG_COPY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
 var SVG_SCROLL_DOWN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>';
 var COPY_BUTTON_HTML = SVG_COPY + '<span>Kopieren</span>';
