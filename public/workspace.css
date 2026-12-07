@@ -4,12 +4,6 @@
   --warn: #e0a23a;
 }
 
-.file-viewer.hidden,
-.drop-overlay.hidden,
-.file-viewer-header > button.hidden {
-  display: none;
-}
-
 .file-sidebar {
   position: relative;
   width: var(--files-width);
