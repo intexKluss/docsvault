@@ -565,6 +565,7 @@ export class ChatService {
       if (entry.result) {
         entry.result = entry.result.slice(0, MAX_TOOL_TEXT_LENGTH);
       }
+      entry.structuredContent = item.structuredContent ?? null;
       entry.error = item.error ?? null;
       entry.durationMs = item.durationMs ?? null;
     }

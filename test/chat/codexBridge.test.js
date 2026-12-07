@@ -487,9 +487,9 @@ describe('CodexBridge', function () {
         { type: 'itemDelta', threadId: 't1', turnId: 'u1', itemId: 'r1', kind: 'reasoning', delta: 'Erst', part: 0 },
         { type: 'itemDelta', threadId: 't1', turnId: 'u1', itemId: 'r1', kind: 'reasoning', delta: 'Dann', part: 1 },
         { type: 'itemCompleted', threadId: 't1', turnId: 'u1', item: { id: 'r1', kind: 'reasoning', text: 'Erst\n\nDann' } },
-        { type: 'itemStarted', threadId: 't1', turnId: 'u1', item: { id: 'c1', kind: 'tool', server: 'docsvault_chat', tool: 'otris_search', arguments: { query: 'Mappe' }, status: 'inProgress', result: null, error: null, durationMs: null } },
+        { type: 'itemStarted', threadId: 't1', turnId: 'u1', item: { id: 'c1', kind: 'tool', server: 'docsvault_chat', tool: 'otris_search', arguments: { query: 'Mappe' }, status: 'inProgress', result: null, structuredContent: null, error: null, durationMs: null } },
         { type: 'toolProgress', threadId: 't1', turnId: 'u1', itemId: 'c1', message: 'sucht' },
-        { type: 'itemCompleted', threadId: 't1', turnId: 'u1', item: { id: 'c1', kind: 'tool', server: 'docsvault_chat', tool: 'otris_search', arguments: { query: 'Mappe' }, status: 'completed', result: 'Treffer 1\nTreffer 2', error: null, durationMs: 42 } },
+        { type: 'itemCompleted', threadId: 't1', turnId: 'u1', item: { id: 'c1', kind: 'tool', server: 'docsvault_chat', tool: 'otris_search', arguments: { query: 'Mappe' }, status: 'completed', result: 'Treffer 1\nTreffer 2', structuredContent: null, error: null, durationMs: 42 } },
         { type: 'itemStarted', threadId: 't1', turnId: 'u1', item: { id: 'k1', kind: 'compaction' } },
         { type: 'itemCompleted', threadId: 't1', turnId: 'u1', item: { id: 'k1', kind: 'compaction' } },
         { type: 'itemStarted', threadId: 't1', turnId: 'u1', item: { id: 'a1', kind: 'agentText', phase: 'final_answer', text: '' } },
@@ -510,6 +510,16 @@ describe('CodexBridge', function () {
       assert.equal(events[0].item.status, 'failed');
       assert.equal(events[0].item.result, null);
       assert.equal(events[0].item.error, 'Datei zu groß');
+    });
+
+    it('passes the structured content of a tool result on', async function () {
+      await startBridge();
+      events = [];
+
+      fake.notify('item/completed', { threadId: 't1', turnId: 'u1', item: { type: 'mcpToolCall', id: 'c3', server: 'docsvault_chat', tool: 'docsvault_check', status: 'completed', arguments: { path: 'a.js' }, result: { content: [{ type: 'text', text: '2 Fehler in a.js' }], structuredContent: { errorCount: 2 }, _meta: null }, error: null, durationMs: 9 } });
+      await wait(5);
+
+      assert.deepEqual(events[0].item.structuredContent, { errorCount: 2 });
     });
 
     it('merges sparse rate limit updates and emits the burn rate only on change', async function () {

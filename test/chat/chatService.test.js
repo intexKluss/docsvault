@@ -514,7 +514,7 @@ describe('ChatService', function () {
       var writeItem = toolItem('t1', 'workspace_write', { path: 'a.js', content: 'x'.repeat(3000), limit: 5 });
       bridge.emit({ type: 'itemStarted', threadId: 'thread-1', turnId: 'turn-1', item: writeItem });
       bridge.emit({ type: 'toolProgress', threadId: 'thread-1', turnId: 'turn-1', itemId: 't1', message: 'läuft' });
-      bridge.emit({ type: 'itemCompleted', threadId: 'thread-1', turnId: 'turn-1', item: { ...writeItem, status: 'completed', result: 'y'.repeat(3000), durationMs: 12 } });
+      bridge.emit({ type: 'itemCompleted', threadId: 'thread-1', turnId: 'turn-1', item: { ...writeItem, status: 'completed', result: 'y'.repeat(3000), structuredContent: { written: 'a.js' }, durationMs: 12 } });
 
       var started = eventsOfType(watcher, 'item_started')[0].item;
       assert.equal(started.arguments.content.length, 2000);
@@ -529,6 +529,7 @@ describe('ChatService', function () {
       assert.equal(entry.arguments.content.length, 2000);
       assert.equal(entry.arguments.path, 'a.js');
       assert.equal(entry.result.length, 2000);
+      assert.deepEqual(entry.structuredContent, { written: 'a.js' });
       assert.deepEqual(chatStore.readHistory(keyHash, chat.id)[1], entry);
       assert.equal(writeItem.arguments.content.length, 3000);
     });

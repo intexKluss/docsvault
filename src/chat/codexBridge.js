@@ -625,6 +625,7 @@ function normalizeItem(item) {
       arguments: item.arguments,
       status: item.status,
       result: resultText,
+      structuredContent: item.result?.structuredContent ?? null,
       error: errorMessage,
       durationMs: item.durationMs,
     };
