@@ -79,7 +79,12 @@ export async function extractPdfPages(data, onPage) {
       var pageText = text.replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
       pages.push(pageText);
       page.cleanup();
-      if (onPage && onPage(pageText, pageNumber, pdf.numPages)) {
+      if (!onPage) {
+        continue;
+      }
+
+      var stopReading = onPage(pageText, pageNumber, pdf.numPages);
+      if (stopReading) {
         break;
       }
     }
