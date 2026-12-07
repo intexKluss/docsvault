@@ -96,18 +96,31 @@ describe('workspace tools', function () {
       assert.equal(next.split('\n').length, 800);
     });
 
-    it('cuts a single line longer than the limit', async function () {
+    it('says honestly that a single line is longer than the limit', async function () {
       writeFileSync(join(workspaceDir, 'min.js'), 'y'.repeat(70000) + '\nzwei');
+      writeFileSync(join(workspaceDir, 'ende.js'), 'eins\n' + 'y'.repeat(70000));
 
       var text = await callText('workspace_read', { path: 'min.js' });
+      var next = await callText('workspace_read', { path: 'min.js', offset: 2 });
+      var last = await callText('workspace_read', { path: 'ende.js', offset: 2 });
 
-      assert.equal(text, 'y'.repeat(60000) + '\n[Gekürzt bei Zeile 2 von 2, mit offset weiterlesen]');
+      assert.equal(text, 'y'.repeat(60000) + '\n[Zeile 1 ist länger als 60.000 Zeichen und wurde gekürzt, mit offset 2 weiterlesen]');
+      assert.equal(next, 'zwei');
+      assert.equal(last, 'y'.repeat(60000) + '\n[Zeile 2 ist länger als 60.000 Zeichen und wurde gekürzt]');
+    });
+
+    it('cuts before a long line that follows short ones', async function () {
+      writeFileSync(join(workspaceDir, 'mix.js'), 'eins\nzwei\n' + 'y'.repeat(70000));
+
+      assert.equal(await callText('workspace_read', { path: 'mix.js' }), 'eins\nzwei\n[Gekürzt bei Zeile 3 von 3, mit offset weiterlesen]');
     });
 
     it('says when the offset lies behind the end', async function () {
       writeFileSync(join(workspaceDir, 'a.txt'), 'eins\nzwei');
+      writeFileSync(join(workspaceDir, 'b.txt'), 'eins');
 
       assert.deepEqual(await callTool('workspace_read', { path: 'a.txt', offset: 3 }), { isError: true, text: 'Die Datei hat nur 2 Zeilen.' });
+      assert.deepEqual(await callTool('workspace_read', { path: 'b.txt', offset: 2 }), { isError: true, text: 'Die Datei hat nur eine Zeile.' });
     });
 
     it('reads pdfs page by page', async function () {

@@ -68,6 +68,9 @@ export function registerWorkspaceTools(server, chat) {
 
       var lines = text.split('\n');
       if (startIndex >= lines.length) {
+        if (lines.length === 1) {
+          throw new Error('Die Datei hat nur eine Zeile.');
+        }
         throw new Error(`Die Datei hat nur ${lines.length} Zeilen.`);
       }
 
@@ -76,26 +79,30 @@ export function registerWorkspaceTools(server, chat) {
         endIndex = startIndex + params.limit;
       }
 
+      var output = lines[startIndex];
+      for (var lineIndex = startIndex + 1; lineIndex < endIndex && output.length <= MAX_READ_CHARS; lineIndex++) {
+        output += '\n' + lines[lineIndex];
+      }
+      if (output.length <= MAX_READ_CHARS) {
+        return textContent(output);
+      }
+
+      var cutIndex = output.lastIndexOf('\n', MAX_READ_CHARS);
+      if (cutIndex === -1) {
+        var longLineNote = `Zeile ${startIndex + 1} ist länger als ${MAX_READ_CHARS.toLocaleString('de-DE')} Zeichen und wurde gekürzt`;
+        if (startIndex + 1 < lines.length || !complete) {
+          longLineNote += `, mit offset ${startIndex + 2} weiterlesen`;
+        }
+        return textContent(`${output.slice(0, MAX_READ_CHARS)}\n[${longLineNote}]`);
+      }
+
+      var keptText = output.slice(0, cutIndex);
+      var nextLine = startIndex + keptText.split('\n').length + 1;
       var lineTotal = '';
       if (complete) {
         lineTotal = ` von ${lines.length}`;
       }
-      var output = '';
-      for (var lineIndex = startIndex; lineIndex < endIndex; lineIndex++) {
-        var line = lines[lineIndex];
-        if (lineIndex > startIndex) {
-          line = '\n' + line;
-        }
-        if (output.length + line.length > MAX_READ_CHARS) {
-          if (lineIndex === startIndex) {
-            output = line.slice(0, MAX_READ_CHARS);
-            lineIndex++;
-          }
-          return textContent(`${output}\n[Gekürzt bei Zeile ${lineIndex + 1}${lineTotal}, mit offset weiterlesen]`);
-        }
-        output += line;
-      }
-      return textContent(output);
+      return textContent(`${keptText}\n[Gekürzt bei Zeile ${nextLine}${lineTotal}, mit offset weiterlesen]`);
     }
   );
 
