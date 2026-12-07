@@ -1,3 +1,4 @@
+import { apiFetch, apiToken, setApiToken } from './api.js';
 import { getBrowserKey } from './browserKey.js';
 import { renderChatList } from './chatList.js';
 import { initTurnView, renderChat, addUserMessage, confirmUserMessage, removeUserMessage, startTurn, startItem, appendDelta, showToolProgress, completeItem, showFileChange, finishTurn, appendNotice, scrollToBottom } from './turnView.js';
@@ -122,11 +123,6 @@ var reconnectAttempts = 0;
 var statusHideTimer = null;
 var reportPending = false;
 var clientLog = [];
-var apiToken = '';
-try {
-  apiToken = sessionStorage.getItem('docsvaultToken') || '';
-} catch {
-}
 var chosenVault = null;
 try {
   chosenVault = localStorage.getItem(VAULT_STORAGE_KEY);
@@ -146,7 +142,7 @@ if (mobileQuery.matches) {
 }
 setStatus('loading', randomFrom(INIT_MESSAGES));
 
-fetch('/api/vaults', { headers: { Authorization: 'Bearer ' + apiToken } }).then(function (response) {
+apiFetch('/api/vaults').then(function (response) {
   if (response.status !== 401) {
     connect();
     return;
@@ -158,11 +154,7 @@ fetch('/api/vaults', { headers: { Authorization: 'Bearer ' + apiToken } }).then(
     return;
   }
 
-  apiToken = enteredToken.trim();
-  try {
-    sessionStorage.setItem('docsvaultToken', apiToken);
-  } catch {
-  }
+  setApiToken(enteredToken.trim());
   connect();
 }).catch(connect);
 

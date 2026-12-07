@@ -45,7 +45,7 @@ public/
   index.html                Startseite, Chat, Seitenleiste und Dateiviewer
   theme.js                  setzt das Theme vor dem ersten Rendern, auf allen Seiten
   chat/app.js               Hauptablauf: WebSocket Client, Chats, Senden, Status
-  chat/api.js               fetch mit Browser Schlüssel und API Token (apiFetch)
+  chat/api.js               hält den API Token, fetch mit Browser Schlüssel und Token (apiFetch)
   chat/browserKey.js        Browser Schlüssel in localStorage (getBrowserKey)
   chat/chatList.js          Chatliste in der Seitenleiste
   chat/turnView.js          Verlauf und Live Events einer Antwort
