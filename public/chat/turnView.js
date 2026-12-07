@@ -1,5 +1,5 @@
 import { renderMarkdown } from './markdownRenderer.js';
-import { SVG_ALERT, SVG_CHECK, SVG_CHEVRON, SVG_CLOSE, SVG_COPY, SVG_FILE, SVG_SCROLL_DOWN, SVG_SPINNER } from './icons.js';
+import { SVG_ALERT, SVG_BOOK, SVG_CHECK, SVG_CHEVRON, SVG_CLOSE, SVG_COPY, SVG_FILE, SVG_SCROLL_DOWN, SVG_SPINNER } from './icons.js';
 
 var TOOL_LABELS = {
   search: 'Durchsuche Doku',
@@ -11,6 +11,7 @@ var TOOL_LABELS = {
   workspace_write: 'Schreibe Datei',
   workspace_delete: 'Lösche Datei',
   docsvault_check: 'Prüfe Code',
+  docsvault_skill: 'Lese Skill',
 };
 
 var TOOL_DONE_LABELS = {
@@ -23,6 +24,7 @@ var TOOL_DONE_LABELS = {
   workspace_write: 'Datei geschrieben',
   workspace_delete: 'Datei gelöscht',
   docsvault_check: 'Code geprüft',
+  docsvault_skill: 'Skill gelesen',
 };
 
 var FILE_CHANGE_LABELS = {
@@ -419,6 +421,9 @@ export function toolLabel(item) {
   if (labelKey === 'docsvault_check' && item.result) {
     return label + ': ' + item.result.split('\n')[0];
   }
+  if (labelKey === 'docsvault_skill' && toolArguments.name) {
+    return label + ': ' + toolArguments.name;
+  }
   if (labelKey !== 'list' && labelKey !== 'overview' && toolArguments.path) {
     return label + ': ' + toolArguments.path;
   }
@@ -658,6 +663,9 @@ function finishToolCard(card, entry) {
   var statusIcon = SVG_ALERT;
   if (Object.hasOwn(TOOL_STATUS_ICONS, entry.status)) {
     statusIcon = TOOL_STATUS_ICONS[entry.status];
+  }
+  if (entry.tool === 'docsvault_skill' && entry.status === 'completed') {
+    statusIcon = SVG_BOOK;
   }
   card.querySelector('.tool-card-icon').innerHTML = statusIcon;
   card.querySelector('.tool-card-progress').textContent = '';

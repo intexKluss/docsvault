@@ -36,6 +36,13 @@ describe('toolLabel', function () {
     assert.equal(toolLabel({ tool: 'docsvault_check', arguments: { code: 'var a;' } }), 'Prüfe Code');
   });
 
+  it('names the skill of docsvault_skill', function () {
+    var item = { tool: 'docsvault_skill', arguments: { name: 'docsSearch' } };
+
+    assert.equal(toolLabel(item), 'Lese Skill: docsSearch');
+    assert.equal(toolLabel({ ...item, status: 'completed' }), 'Skill gelesen: docsSearch');
+  });
+
   it('falls back to the tool name and survives missing arguments', function () {
     assert.equal(toolLabel({ tool: 'fremd_tool', arguments: { path: 'x' } }), 'fremd_tool');
     assert.equal(toolLabel({ tool: 'workspace_list', arguments: null }), 'Lese Arbeitsordner');
