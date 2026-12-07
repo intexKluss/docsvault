@@ -23,6 +23,7 @@ var bodyEl = document.getElementById('file-viewer-body');
 var viewedChatId = null;
 var viewedFile = null;
 var loadedText = null;
+var lineBreak = '\n';
 var editing = false;
 var editorEl = null;
 var loadRequestId = 0;
@@ -176,7 +177,11 @@ function loadFile() {
       return;
     }
 
-    loadedText = content.text;
+    lineBreak = '\n';
+    if (content.text.includes('\r\n')) {
+      lineBreak = '\r\n';
+    }
+    loadedText = content.text.replace(/\r\n?/g, '\n');
     if (editing) {
       editorEl.value = loadedText;
       return;
@@ -274,7 +279,7 @@ function saveText() {
   apiFetch(fileUrl(chatId, file.path), {
     method: 'PUT',
     headers: { 'Content-Type': 'text/plain; charset=utf-8' },
-    body: text,
+    body: text.replaceAll('\n', lineBreak),
   }).then(function (response) {
     if (!response.ok) {
       return readErrorMessage(response);
