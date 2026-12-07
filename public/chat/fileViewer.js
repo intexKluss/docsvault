@@ -25,6 +25,7 @@ var viewedFile = null;
 var loadedText = null;
 var lineBreak = '\n';
 var editing = false;
+var saving = false;
 var editorEl = null;
 var loadRequestId = 0;
 var statusTimer = null;
@@ -79,15 +80,17 @@ export function noticeFileChange(chatId, fileChange) {
     return;
   }
 
-  if (fileChange.source === 'user') {
-    if (fileChange.change === 'deleted') {
-      hideViewer();
-    }
+  if (fileChange.source === 'user' && saving) {
     return;
   }
 
   if (isDirty()) {
     showConflict(fileChange.change);
+    return;
+  }
+
+  if (fileChange.source === 'user' && fileChange.change === 'deleted') {
+    hideViewer();
     return;
   }
 
@@ -214,11 +217,11 @@ function showButtons(mode) {
 
 function showConflict(change) {
   if (change === 'deleted') {
-    showStatus('Die KI hat die Datei gelöscht. Speichern legt sie neu an.', 'conflict');
+    showStatus('Die Datei wurde gelöscht. Speichern legt sie neu an.', 'conflict');
     return;
   }
 
-  showStatus('Die KI hat die Datei geändert.', 'conflict');
+  showStatus('Die Datei wurde geändert.', 'conflict');
   var reloadButton = document.createElement('button');
   reloadButton.type = 'button';
   reloadButton.textContent = 'Neu laden';
@@ -276,6 +279,7 @@ function saveText() {
   saveButtonEl.disabled = true;
   cancelButtonEl.disabled = true;
   showStatus('Wird gespeichert...', '');
+  saving = true;
   apiFetch(fileUrl(chatId, file.path), {
     method: 'PUT',
     headers: { 'Content-Type': 'text/plain; charset=utf-8' },
@@ -288,6 +292,7 @@ function saveText() {
   }).catch(function () {
     return SAVE_FAILED_MESSAGE;
   }).then(function (errorMessage) {
+    saving = false;
     saveButtonEl.disabled = false;
     cancelButtonEl.disabled = false;
     if (file !== viewedFile) {
