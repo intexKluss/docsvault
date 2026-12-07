@@ -56,7 +56,7 @@ export class ChatService {
     this.#idleTimer.unref();
   }
 
-  async shutdown() {
+  shutdown() {
     clearInterval(this.#cleanupTimer);
     clearInterval(this.#idleTimer);
   }

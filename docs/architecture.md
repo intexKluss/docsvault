@@ -228,7 +228,7 @@ Fehler tragen eine deutsche Meldung und `status`: 400 für ungültige Pfade, auc
 
 ## WebSocket Protokoll v2
 
-Bis ein gültiges `hello` da ist, ignoriert der Server alles andere. Ein ungültiger Schlüssel bekommt `error` und wird mit `close(4001)` getrennt. Bei `protocol !== 2` kommt "Bitte lade die Seite neu, der Server wurde aktualisiert." Nachrichten, die kein Objekt mit String `type` sind, bekommen `Ungültiges JSON` zurück. Das Payload Limit liegt bei 64 KB, pro Verbindung warten höchstens 20 Nachrichten, der Heartbeat läuft alle 30 s. Ein kaputter Frame, etwa über 64 KB, unmaskiert oder mit ungültigem UTF-8, trennt nur diesen Client per `terminate()`, der Prozess läuft weiter.
+Bis ein gültiges `hello` da ist, ignoriert der Server alles andere. Ein ungültiger Schlüssel bekommt `error` und wird mit `close(4001)` getrennt. Bei `protocol !== 2` kommt "Bitte lade die Seite neu, der Server wurde aktualisiert." Nach `hello` bekommen Nachrichten, die kein Objekt mit String `type` sind, `Ungültiges JSON` zurück, vorher bleiben sie wie alles andere ohne Antwort. Das Payload Limit liegt bei 64 KB, pro Verbindung warten höchstens 20 Nachrichten, der Heartbeat läuft alle 30 s. Ein kaputter Frame, etwa über 64 KB, unmaskiert oder mit ungültigem UTF-8, trennt nur diesen Client per `terminate()`, der Prozess läuft weiter.
 
 ### Client an Server
 
@@ -279,7 +279,7 @@ Ist `part` eines Reasoning Deltas größer als der letzte Teil, steht vor dem De
 - Die Turn Events von `turn_started` bis `turn_completed` und `file_changed` gehen nur an Sockets dieses Schlüssels, die den Chat offen haben.
 - Die direkte Antwort auf eine Anfrage, also `chat_opened`, `error` und `report_saved`, geht nur an den anfragenden Socket.
 
-`RATE_LIMIT_PER_MIN` zählt `message`, `create_chat`, `open_chat`, `rename_chat`, `delete_chat` und `report` pro `req.ip`. Der Server setzt dafür den Prototyp des Upgrade Requests auf `app.request`, wie Express es bei jedem HTTP Request macht. Mit `TRUST_PROXY` gilt so dieselbe Regel wie für REST, ein gefälschtes `X-Forwarded-For` vor dem vertrauten Proxy zählt nicht.
+`RATE_LIMIT_PER_MIN` zählt `message`, `create_chat`, `open_chat`, `rename_chat`, `delete_chat`, `cancel` und `report` pro `req.ip`. Der Server setzt dafür den Prototyp des Upgrade Requests auf `app.request`, wie Express es bei jedem HTTP Request macht. Mit `TRUST_PROXY` gilt so dieselbe Regel wie für REST, ein gefälschtes `X-Forwarded-For` vor dem vertrauten Proxy zählt nicht.
 
 ### Ablauf einer Nachricht
 

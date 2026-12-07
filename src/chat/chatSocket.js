@@ -8,7 +8,7 @@ import { recentLogs } from './logBuffer.js';
 var PROJECT_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 var PROTOCOL_VERSION = 2;
 var INVALID_KEY_CLOSE_CODE = 4001;
-var RATE_LIMITED_TYPES = ['message', 'create_chat', 'open_chat', 'rename_chat', 'delete_chat'];
+var RATE_LIMITED_TYPES = ['message', 'create_chat', 'open_chat', 'rename_chat', 'delete_chat', 'cancel'];
 var CHAT_LIST_EVENTS = ['chat_created', 'chat_updated', 'chat_deleted'];
 var GENERIC_ERROR_MESSAGE = 'Fehler bei der Verarbeitung. Bitte versuche es erneut.';
 var MAX_QUEUED_MESSAGES = 20;
@@ -85,19 +85,18 @@ async function handleMessage(ws, req, rawMessage, services) {
   try {
     var msg = JSON.parse(rawMessage.toString());
   } catch {
-    sendJson(ws, { type: 'error', message: 'Ungültiges JSON' });
-    return;
-  }
-
-  if (typeof msg !== 'object' || msg === null || typeof msg.type !== 'string') {
-    sendJson(ws, { type: 'error', message: 'Ungültiges JSON' });
-    return;
+    msg = null;
   }
 
   if (!ws.keyHash) {
-    if (msg.type === 'hello') {
+    if (msg?.type === 'hello') {
       handleHello(ws, msg, services);
     }
+    return;
+  }
+
+  if (typeof msg?.type !== 'string') {
+    sendJson(ws, { type: 'error', message: 'Ungültiges JSON' });
     return;
   }
 

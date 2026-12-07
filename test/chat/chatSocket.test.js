@@ -92,17 +92,18 @@ describe('chat socket', { timeout: 10000 }, function () {
     assert.equal(client.messages[0].message, 'Ungültiger Schlüssel. Bitte lade die Seite neu.');
   });
 
-  it('answers invalid JSON before and after hello', async function () {
+  it('ignores invalid JSON before hello and answers it after hello', async function () {
     var client = await connect(null);
     client.ws.send('kein json');
-    await waitForMessage(client, 'error');
+    client.ws.send('null');
+    client.ws.send('[1, 2]');
     send(client, { type: 'hello', protocol: 2, key: newKey() });
     await waitForMessage(client, 'welcome');
     client.ws.send('[1, 2]');
-    await waitForMessage(client, 'error', null, 2);
+    await waitForMessage(client, 'error');
 
-    assert.deepEqual(messageTypes(client), ['error', 'welcome', 'error']);
-    assert.equal(client.messages[2].message, 'Ungültiges JSON');
+    assert.deepEqual(messageTypes(client), ['welcome', 'error']);
+    assert.equal(client.messages[1].message, 'Ungültiges JSON');
   });
 
   it('welcomes with vaults, the chats of the key, ai status and burn rate', async function () {
@@ -216,14 +217,14 @@ describe('chat socket', { timeout: 10000 }, function () {
     }
   });
 
-  it('counts chat requests and open_chat against the rate limit', async function () {
+  it('counts chat requests, open_chat and cancel against the rate limit', async function () {
     limitedServer = await startTestServer(VAULTS, fakeBridge(), { RATE_LIMIT_PER_MIN: '3' });
     var client = await connect(newKey(), limitedServer.port);
     var chat = await createChat(client);
 
     send(client, { type: 'open_chat', chatId: chat.id });
     await waitForMessage(client, 'chat_opened');
-    send(client, { type: 'rename_chat', chatId: chat.id, title: 'Eins' });
+    send(client, { type: 'cancel', chatId: chat.id });
     send(client, { type: 'open_chat', chatId: chat.id });
     send(client, { type: 'create_chat', requestId: 'zu-viel', vault: 'otris' });
     var openError = await waitForMessage(client, 'error');
