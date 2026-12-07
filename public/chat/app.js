@@ -840,6 +840,11 @@ function handleError(msg) {
     return;
   }
 
+  if (msg.chatId === activeChatId) {
+    cancelRequested = false;
+    updateSendButtons();
+  }
+
   if (msg.clientMessageId) {
     var pendingIndex = findPendingIndex(msg.clientMessageId);
     if (pendingIndex > -1) {
