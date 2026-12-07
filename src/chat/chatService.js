@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { lstatSync } from 'node:fs';
 import { fileType, resolveWorkspacePath } from '../workspace/workspace.js';
+import { RESTART_TURN_MESSAGE } from './codexBridge.js';
 
 var DEFAULT_TITLE = 'Neuer Chat';
 var MAX_TITLE_LENGTH = 80;
@@ -166,7 +167,11 @@ export class ChatService {
     }
 
     if (turn) {
-      await this.#interrupt(turn);
+      try {
+        await this.bridge.interruptTurn(turn.threadId, turn.turnId);
+      } catch (err) {
+        console.warn(`[chat] ${chatId} interrupt of ${turn.turnId} failed: ${err.message}`);
+      }
     }
 
     this.#turns.delete(chatId);
@@ -267,11 +272,6 @@ export class ChatService {
     }
 
     var now = new Date().toISOString();
-    if (!steered) {
-      var turn = { keyHash, chatId, threadId: null, turnId: null, mode: turnMode, startedAt: now, items: [], contextPercent: null, cancelRequested: false };
-      this.#turns.set(chatId, turn);
-    }
-
     var entry = { kind: 'user', id: clientMessageId, text, attachments: entryAttachments, steered, at: now };
     this.chatStore.appendHistory(keyHash, chatId, entry);
     this.#emit(keyHash, { type: 'user_message', chatId, entry });
@@ -281,12 +281,14 @@ export class ChatService {
       fields.title = text.trim().split('\n')[0].trim().slice(0, AUTO_TITLE_LENGTH);
     }
     var meta = this.chatStore.updateChat(keyHash, chatId, fields);
-    this.#emit(keyHash, { type: 'chat_updated', chat: this.#summarize(meta) });
-
     if (steered) {
+      this.#emit(keyHash, { type: 'chat_updated', chat: this.#summarize(meta) });
       return;
     }
 
+    var turn = { keyHash, chatId, threadId: null, turnId: null, mode: turnMode, startedAt: now, items: [], contextPercent: null, cancelRequested: false };
+    this.#turns.set(chatId, turn);
+    this.#emit(keyHash, { type: 'chat_updated', chat: this.#summarize(meta) });
     this.#runTurn(turn, meta, { clientMessageId, text, mode: turnMode, attachments: turnAttachments }).catch(function (err) {
       console.error(`[chat] ${chatId} turn handling failed: ${err.message}`);
     });
@@ -338,6 +340,9 @@ export class ChatService {
   #handleBridgeEvent(event) {
     if (event.type === 'status') {
       this.#emit(null, { type: 'ai_status', state: event.state, message: event.message });
+      if (event.state === 'restarting') {
+        this.#failAllTurns();
+      }
       return;
     }
     if (event.type === 'burnRate') {
@@ -349,11 +354,15 @@ export class ChatService {
     if (!turn) {
       return;
     }
+    if (event.type === 'turnStarted') {
+      this.#turnIdKnown(turn, event.turnId);
+      return;
+    }
+    if (event.turnId !== turn.turnId) {
+      return;
+    }
 
     switch (event.type) {
-      case 'turnStarted':
-        this.#turnIdKnown(turn, event.turnId);
-        return;
       case 'itemStarted':
         var item = event.item;
         var liveItem = { id: item.id, turnId: event.turnId, kind: item.kind, phase: item.phase, server: item.server, tool: item.tool, arguments: clipArguments(item.arguments), text: '', part: 0 };
@@ -388,10 +397,6 @@ export class ChatService {
         }
         return;
       case 'turnCompleted':
-        if (turn.turnId && turn.turnId !== event.turnId) {
-          return;
-        }
-        turn.turnId = event.turnId;
         this.#finishTurn(turn, event.status, event.durationMs, event.error);
         return;
     }
@@ -440,11 +445,22 @@ export class ChatService {
     }
   }
 
+  #failAllTurns() {
+    for (var turn of this.#turns.values()) {
+      this.#finishTurn(turn, 'failed', null, { message: RESTART_TURN_MESSAGE });
+    }
+  }
+
   async #interrupt(turn) {
     try {
       await this.bridge.interruptTurn(turn.threadId, turn.turnId);
     } catch (err) {
       console.warn(`[chat] ${turn.chatId} interrupt of ${turn.turnId} failed: ${err.message}`);
+      if (err.stillActive) {
+        throw chatError(502, err.message);
+      }
+
+      this.#finishTurn(turn, 'interrupted', null, null);
     }
   }
 
@@ -481,7 +497,7 @@ export class ChatService {
     turn.turnId = turnId;
     this.#emit(turn.keyHash, { type: 'turn_started', chatId: turn.chatId, turnId, mode: turn.mode, startedAt: turn.startedAt });
     if (turn.cancelRequested) {
-      this.#interrupt(turn);
+      this.#interrupt(turn).catch(function () {});
     }
   }
 
@@ -522,6 +538,14 @@ export class ChatService {
   }
 
   #finishTurn(turn, status, durationMs, error) {
+    if (this.#turns.get(turn.chatId) !== turn) {
+      return;
+    }
+
+    this.#turns.delete(turn.chatId);
+    if (turn.threadId) {
+      this.#threadLastUsed.set(turn.threadId, Date.now());
+    }
     for (var itemIndex = 0; itemIndex < turn.items.length; itemIndex++) {
       var openItem = turn.items[itemIndex];
       if (openItem.kind === 'tool') {
@@ -535,10 +559,6 @@ export class ChatService {
     this.chatStore.appendHistory(turn.keyHash, turn.chatId, entry);
     this.#emit(turn.keyHash, { type: 'turn_completed', chatId: turn.chatId, entry });
 
-    this.#turns.delete(turn.chatId);
-    if (turn.threadId) {
-      this.#threadLastUsed.set(turn.threadId, Date.now());
-    }
     var meta = this.chatStore.updateChat(turn.keyHash, turn.chatId, { lastActiveAt: entry.at });
     this.#emit(turn.keyHash, { type: 'chat_updated', chat: this.#summarize(meta) });
   }

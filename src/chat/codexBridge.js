@@ -22,11 +22,12 @@ var STARTING_MESSAGE = 'Die KI startet gerade.';
 var RESTARTING_MESSAGE = 'Die KI wird neu gestartet. Bitte warte einen Moment.';
 var NOT_READY_MESSAGE = 'Die KI ist gerade nicht bereit. Bitte versuche es gleich noch einmal.';
 var LOGIN_MESSAGE = 'Die Anmeldung für den KI Chat fehlt oder ist abgelaufen. Bitte informiere einen Administrator.';
-var RESTART_TURN_MESSAGE = 'Die KI wurde neu gestartet, die laufende Antwort ist verloren. Bitte frag noch einmal.';
+export var RESTART_TURN_MESSAGE = 'Die KI wurde neu gestartet, die laufende Antwort ist verloren. Bitte frag noch einmal.';
 var DOCS_UNREACHABLE_MESSAGE = 'Die KI erreicht die Doku gerade nicht. Bitte versuche es gleich noch einmal.';
 var UNREACHABLE_MESSAGE = 'Der KI Dienst ist gerade nicht erreichbar. Bitte versuche es später erneut.';
 var GENERIC_MESSAGE = 'Fehler bei der Verarbeitung. Bitte versuche es erneut.';
 var STEER_FAILED_MESSAGE = 'Die Nachricht ließ sich nicht an die laufende Antwort anhängen. Bitte sende sie noch einmal.';
+var INTERRUPT_FAILED_MESSAGE = 'Die Antwort ließ sich nicht abbrechen. Bitte versuche es noch einmal.';
 var LIMIT_MESSAGE = 'Das KI Kontingent ist aufgebraucht.';
 var TURN_ERROR_MESSAGES = {
   unauthorized: LOGIN_MESSAGE,
@@ -222,7 +223,14 @@ export class CodexBridge {
   }
 
   async interruptTurn(threadId, turnId) {
-    await this.#request('turn/interrupt', { threadId, turnId }, REQUEST_TIMEOUT_MS);
+    try {
+      await this.#request('turn/interrupt', { threadId, turnId }, REQUEST_TIMEOUT_MS);
+    } catch (err) {
+      console.warn(`[codex] thread ${threadId} turn/interrupt failed: ${err.message}`);
+      var interruptError = new Error(INTERRUPT_FAILED_MESSAGE, { cause: err });
+      interruptError.stillActive = this.#activeTurns.get(threadId) === turnId;
+      throw interruptError;
+    }
   }
 
   async unloadThread(threadId) {
@@ -329,7 +337,7 @@ export class CodexBridge {
         return;
 
       case 'item/mcpToolCall/progress':
-        this.#emit({ type: 'toolProgress', threadId: params.threadId, itemId: params.itemId, message: params.message });
+        this.#emit({ type: 'toolProgress', threadId: params.threadId, turnId: params.turnId, itemId: params.itemId, message: params.message });
         return;
 
       case 'item/completed':
@@ -348,7 +356,7 @@ export class CodexBridge {
         return;
 
       case 'thread/tokenUsage/updated':
-        this.#emit({ type: 'contextUsage', threadId: params.threadId, usedTokens: params.tokenUsage.last.totalTokens, windowTokens: params.tokenUsage.modelContextWindow });
+        this.#emit({ type: 'contextUsage', threadId: params.threadId, turnId: params.turnId, usedTokens: params.tokenUsage.last.totalTokens, windowTokens: params.tokenUsage.modelContextWindow });
         return;
 
       case 'error':

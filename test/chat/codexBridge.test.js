@@ -428,6 +428,29 @@ describe('CodexBridge', function () {
 
       assert.deepEqual(fake.requestsFor('turn/interrupt'), [{ threadId: 'thread-1', turnId: 'turn-7' }]);
     });
+
+    it('marks a failed interrupt as still active only while the turn runs', async function () {
+      fake.onRequest('turn/interrupt', function () {
+        throw rpcError('no active turn to interrupt');
+      });
+      await startBridge();
+      fake.notify('turn/started', { threadId: 'thread-1', turn: { id: 'turn-7' } });
+      await wait(5);
+
+      await assert.rejects(bridge.interruptTurn('thread-1', 'turn-7'), function (err) {
+        assert.equal(err.stillActive, true);
+        assert.equal(err.message, 'Die Antwort ließ sich nicht abbrechen. Bitte versuche es noch einmal.');
+        assert.match(err.cause.message, /no active turn/);
+        return true;
+      });
+
+      fake.notify('turn/completed', { threadId: 'thread-1', turn: { id: 'turn-7', status: 'completed', error: null, durationMs: 10 } });
+      await wait(5);
+      await assert.rejects(bridge.interruptTurn('thread-1', 'turn-7'), function (err) {
+        assert.equal(err.stillActive, false);
+        return true;
+      });
+    });
   });
 
   describe('events', function () {
@@ -463,14 +486,14 @@ describe('CodexBridge', function () {
         { type: 'itemDelta', threadId: 't1', turnId: 'u1', itemId: 'r1', kind: 'reasoning', delta: 'Dann', part: 1 },
         { type: 'itemCompleted', threadId: 't1', turnId: 'u1', item: { id: 'r1', kind: 'reasoning', text: 'Erst\n\nDann' } },
         { type: 'itemStarted', threadId: 't1', turnId: 'u1', item: { id: 'c1', kind: 'tool', server: 'docsvault_chat', tool: 'otris_search', arguments: { query: 'Mappe' }, status: 'inProgress', result: null, error: null, durationMs: null } },
-        { type: 'toolProgress', threadId: 't1', itemId: 'c1', message: 'sucht' },
+        { type: 'toolProgress', threadId: 't1', turnId: 'u1', itemId: 'c1', message: 'sucht' },
         { type: 'itemCompleted', threadId: 't1', turnId: 'u1', item: { id: 'c1', kind: 'tool', server: 'docsvault_chat', tool: 'otris_search', arguments: { query: 'Mappe' }, status: 'completed', result: 'Treffer 1\nTreffer 2', error: null, durationMs: 42 } },
         { type: 'itemStarted', threadId: 't1', turnId: 'u1', item: { id: 'k1', kind: 'compaction' } },
         { type: 'itemCompleted', threadId: 't1', turnId: 'u1', item: { id: 'k1', kind: 'compaction' } },
         { type: 'itemStarted', threadId: 't1', turnId: 'u1', item: { id: 'a1', kind: 'agentText', phase: 'final_answer', text: '' } },
         { type: 'itemDelta', threadId: 't1', turnId: 'u1', itemId: 'a1', kind: 'agentText', delta: 'Antwort', part: 0 },
         { type: 'itemCompleted', threadId: 't1', turnId: 'u1', item: { id: 'a1', kind: 'agentText', phase: 'final_answer', text: 'Antwort' } },
-        { type: 'contextUsage', threadId: 't1', usedTokens: 16744, windowTokens: 475000 },
+        { type: 'contextUsage', threadId: 't1', turnId: 'u1', usedTokens: 16744, windowTokens: 475000 },
         { type: 'turnCompleted', threadId: 't1', turnId: 'u1', status: 'completed', durationMs: 1234, error: null },
       ]);
     });
@@ -620,15 +643,15 @@ describe('CodexBridge', function () {
     });
 
     it('rejects requests while restarting', async function () {
-      fake.onRequest('turn/interrupt', hangingHandler);
+      fake.onRequest('thread/delete', hangingHandler);
       await startBridge();
 
-      var interrupted = bridge.interruptTurn('thread-1', 'turn-1');
+      var deleted = bridge.deleteThread('thread-1');
       await wait(5);
       fake.crash(1);
 
-      await assert.rejects(interrupted, /turn\/interrupt: app-server exited/);
-      await assert.rejects(bridge.interruptTurn('thread-1', 'turn-1'), new Error('Die KI wird neu gestartet. Bitte warte einen Moment.'));
+      await assert.rejects(deleted, /thread\/delete: app-server exited/);
+      await assert.rejects(bridge.deleteThread('thread-1'), new Error('Die KI wird neu gestartet. Bitte warte einen Moment.'));
     });
 
     it('backs off on repeated crashes and resets after a good handshake', async function () {

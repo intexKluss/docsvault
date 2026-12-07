@@ -18,6 +18,7 @@ var STEER_FAILED_MESSAGE = 'Die Nachricht ließ sich nicht an die laufende Antwo
 var DOCS_UNREACHABLE_MESSAGE = 'Die KI erreicht die Doku gerade nicht. Bitte versuche es gleich noch einmal.';
 var LOGIN_MESSAGE = 'Die Anmeldung für den KI Chat fehlt oder ist abgelaufen. Bitte informiere einen Administrator.';
 var RESTART_TURN_MESSAGE = 'Die KI wurde neu gestartet, die laufende Antwort ist verloren. Bitte frag noch einmal.';
+var INTERRUPT_FAILED_MESSAGE = 'Die Antwort ließ sich nicht abbrechen. Bitte versuche es noch einmal.';
 
 describe('ChatService', function () {
   var dataDir;
@@ -119,7 +120,7 @@ describe('ChatService', function () {
       assert.equal(eventsOfType(watcher, 'user_message')[1].entry.steered, true);
       assert.equal(callsOf(bridge, 'startTurn').length, 1);
 
-      bridge.emit({ type: 'contextUsage', threadId: 'thread-1', usedTokens: 34, windowTokens: 100 });
+      bridge.emit({ type: 'contextUsage', threadId: 'thread-1', turnId: 'turn-1', usedTokens: 34, windowTokens: 100 });
       bridge.emit({ type: 'turnCompleted', threadId: 'thread-1', turnId: 'turn-1', status: 'completed', durationMs: 1200, error: null });
       var history = chatStore.readHistory(keyHash, chat.id);
       assert.deepEqual(historyKinds(history), ['user', 'user', 'turnEnd']);
@@ -284,6 +285,47 @@ describe('ChatService', function () {
       assert.deepEqual(chatStore.readHistory(keyHash, chat.id), []);
     });
 
+    it('leaves no turn behind when storing the message fails', async function (testContext) {
+      var { bridge, service, watcher } = startService();
+      var chat = service.createChat(keyHash, 'otris', 'request-1');
+      var appendHistory = chatStore.appendHistory;
+      var appendMock = testContext.mock.method(chatStore, 'appendHistory', function () {
+        throw new Error('ENOSPC: no space left on device');
+      });
+
+      await assert.rejects(service.sendMessage(keyHash, chat.id, message('m1', 'Frage')), /ENOSPC/);
+      appendMock.mock.restore();
+      assert.equal(chatStore.appendHistory, appendHistory);
+      assert.equal(service.listChats(keyHash)[0].running, false);
+
+      await service.sendMessage(keyHash, chat.id, message('m2', 'Nochmal'));
+      await waitForEvent(watcher, 'turn_completed');
+      assert.equal(callsOf(bridge, 'startTurn').length, 1);
+    });
+
+    it('ignores the end of another turn on the same thread while the new turn id is unknown', async function () {
+      var { bridge, service, watcher } = startService({ holdTurns: true });
+      var chat = service.createChat(keyHash, 'otris', 'request-1');
+      var turnStart = deferred();
+      bridge.startTurn = function () {
+        return turnStart.promise;
+      };
+      await service.sendMessage(keyHash, chat.id, message('m1', 'Frage'));
+      await waitForEventLoop();
+
+      bridge.emit({ type: 'itemStarted', threadId: 'thread-1', turnId: 'turn-old', item: { id: 'x1', kind: 'agentText', phase: 'final_answer' } });
+      bridge.emit({ type: 'turnCompleted', threadId: 'thread-1', turnId: 'turn-old', status: 'interrupted', durationMs: 1, error: null });
+      assert.equal(service.listChats(keyHash)[0].running, true);
+      assert.equal(eventsOfType(watcher, 'item_started').length, 0);
+
+      turnStart.resolve('turn-new');
+      await waitForEvent(watcher, 'turn_started');
+      bridge.emit({ type: 'turnCompleted', threadId: 'thread-1', turnId: 'turn-new', status: 'completed', durationMs: 1, error: null });
+      var completed = await waitForEvent(watcher, 'turn_completed');
+      assert.equal(completed.entry.turnId, 'turn-new');
+      assert.equal(eventsOfType(watcher, 'turn_completed').length, 1);
+    });
+
     it('lets the bridge check the login again when its status is error', async function () {
       var { bridge, service, watcher } = startService({ status: { state: 'error', message: LOGIN_MESSAGE } });
       var chat = service.createChat(keyHash, 'otris', 'request-1');
@@ -383,6 +425,71 @@ describe('ChatService', function () {
       assert.equal(service.openChat(keyHash, chat.id).live, null);
     });
 
+    it('fails every running turn when the app-server restarts, also one without turn/started', async function () {
+      var { bridge, service, watcher } = startService({ holdTurns: true });
+      var chat = service.createChat(keyHash, 'otris', 'request-1');
+      await service.sendMessage(keyHash, chat.id, message('m1', 'Frage'));
+      await waitForEvent(watcher, 'turn_started');
+
+      bridge.emit({ type: 'status', state: 'restarting', message: 'Die KI wird neu gestartet. Bitte warte einen Moment.' });
+
+      var completed = await waitForEvent(watcher, 'turn_completed');
+      assert.equal(completed.entry.status, 'failed');
+      assert.deepEqual(completed.entry.error, { message: RESTART_TURN_MESSAGE });
+      assert.equal(service.listChats(keyHash)[0].running, false);
+    });
+
+    it('ends the turn locally when the interrupt fails and the bridge no longer runs it', async function () {
+      var { bridge, service, watcher } = startService({ holdTurns: true });
+      var chat = service.createChat(keyHash, 'otris', 'request-1');
+      await service.sendMessage(keyHash, chat.id, message('m1', 'Frage'));
+      await waitForEvent(watcher, 'turn_started');
+      bridge.interruptTurn = async function () {
+        throw bridgeError(INTERRUPT_FAILED_MESSAGE, 'no active turn to interrupt', { stillActive: false });
+      };
+
+      await service.cancel(keyHash, chat.id);
+
+      var completed = await waitForEvent(watcher, 'turn_completed');
+      assert.equal(completed.entry.status, 'interrupted');
+      assert.equal(service.listChats(keyHash)[0].running, false);
+      await service.sendMessage(keyHash, chat.id, message('m2', 'Weiter'));
+      assert.equal(callsOf(bridge, 'startTurn').length, 2);
+    });
+
+    it('rejects the cancel with a status when the interrupt fails in a still running turn', async function () {
+      var { bridge, service, watcher } = startService({ holdTurns: true });
+      var chat = service.createChat(keyHash, 'otris', 'request-1');
+      await service.sendMessage(keyHash, chat.id, message('m1', 'Frage'));
+      await waitForEvent(watcher, 'turn_started');
+      bridge.interruptTurn = async function () {
+        throw bridgeError(INTERRUPT_FAILED_MESSAGE, 'timed out', { stillActive: true });
+      };
+
+      await assert.rejects(service.cancel(keyHash, chat.id), { status: 502, message: INTERRUPT_FAILED_MESSAGE });
+      assert.equal(service.listChats(keyHash)[0].running, true);
+      assert.equal(eventsOfType(watcher, 'turn_completed').length, 0);
+    });
+
+    it('removes the turn even when storing its end fails', async function (testContext) {
+      var { bridge, service, watcher } = startService({ holdTurns: true });
+      var chat = service.createChat(keyHash, 'otris', 'request-1');
+      await service.sendMessage(keyHash, chat.id, message('m1', 'Frage'));
+      await waitForEvent(watcher, 'turn_started');
+      var appendMock = testContext.mock.method(chatStore, 'appendHistory', function () {
+        throw new Error('ENOSPC: no space left on device');
+      });
+
+      assert.throws(function () {
+        bridge.emit({ type: 'turnCompleted', threadId: 'thread-1', turnId: 'turn-1', status: 'completed', durationMs: 1, error: null });
+      }, /ENOSPC/);
+      appendMock.mock.restore();
+
+      assert.equal(service.listChats(keyHash)[0].running, false);
+      await service.sendMessage(keyHash, chat.id, message('m2', 'Weiter'));
+      assert.equal(callsOf(bridge, 'startTurn').length, 2);
+    });
+
     it('rejects a cancel for a chat of another key', async function () {
       var { service } = startService();
       var chat = service.createChat(keyHash, 'otris', 'request-1');
@@ -400,7 +507,7 @@ describe('ChatService', function () {
 
       var writeItem = toolItem('t1', 'workspace_write', { path: 'a.js', content: 'x'.repeat(3000), limit: 5 });
       bridge.emit({ type: 'itemStarted', threadId: 'thread-1', turnId: 'turn-1', item: writeItem });
-      bridge.emit({ type: 'toolProgress', threadId: 'thread-1', itemId: 't1', message: 'läuft' });
+      bridge.emit({ type: 'toolProgress', threadId: 'thread-1', turnId: 'turn-1', itemId: 't1', message: 'läuft' });
       bridge.emit({ type: 'itemCompleted', threadId: 'thread-1', turnId: 'turn-1', item: { ...writeItem, status: 'completed', result: 'y'.repeat(3000), durationMs: 12 } });
 
       var started = eventsOfType(watcher, 'item_started')[0].item;
@@ -810,6 +917,12 @@ async function waitForCall(bridge, method, count = 1) {
     });
   }
   throw new Error(`${method} was not called ${count} times`);
+}
+
+function waitForEventLoop() {
+  return new Promise(function (resolve) {
+    setImmediate(resolve);
+  });
 }
 
 function deferred() {
