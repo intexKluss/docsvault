@@ -442,7 +442,7 @@ Mit `DATA_DIR` vergleicht `src/vault/changeTracker.js` bei jedem Start die Markd
 - Deltas werden sofort angehängt und einmal pro `requestAnimationFrame` als Markdown gerendert. Bei `item_completed` kommt das endgültige Rendern mit highlight.js und Kopierbuttons.
 - `file_changed` geht immer an `applyFileChange`, mit `source: 'agent'` zusätzlich als Diffkarte in den Block, bis 40 Zeilen aufgeklappt.
 - Eine Kompaktierung zeigt erst "Der Chat wird zusammengefasst, damit Platz für mehr bleibt..." und danach "Ältere Teile des Chats wurden zusammengefasst." Ein `notice` aus `item_completed` oder dem Verlauf erscheint als Hinweis.
-- Bei `turn_completed` klappt der Arbeitsblock zu ("Arbeitsschritte: 2 Gedanken, 5 Toolaufrufe"), offene Items werden abgeschlossen und leere Blöcke entfernt. Dazu kommen "Abgebrochen" oder die Meldung von `interrupted`, eine Fehlerbox oder bei `kind: 'limit'` die Limitbox, und die Metazeile mit Dauer und Kontext.
+- Bei `turn_completed` klappt der Arbeitsblock zu ("Arbeitsschritte: 2 Gedanken, 5 Toolaufrufe") und leere Blöcke verschwinden. Offene Items hat der Server vorher per `item_completed` abgeschlossen. Dazu kommen "Abgebrochen" oder die Meldung von `interrupted`, eine Fehlerbox oder bei `kind: 'limit'` die Limitbox, und die Metazeile mit Dauer und Kontext.
 
 ### Layout
 

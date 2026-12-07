@@ -311,10 +311,6 @@ export function showFileChange(change, turnId) {
 }
 
 export function finishTurn(entry) {
-  var openItemIds = Object.keys(liveItems);
-  for (var openItemIndex = 0; openItemIndex < openItemIds.length; openItemIndex++) {
-    finishOpenItem(liveItems[openItemIds[openItemIndex]]);
-  }
   liveItems = {};
   dirtyItemIds = [];
 
@@ -743,25 +739,6 @@ function createDiffBody(diff) {
     diffEl.appendChild(noteEl);
   }
   return diffEl;
-}
-
-function finishOpenItem(liveItem) {
-  if (liveItem.kind === 'tool') {
-    liveItem.element.dataset.status = 'failed';
-    liveItem.element.querySelector('.tool-card-icon').innerHTML = SVG_CROSS;
-    liveItem.element.querySelector('.tool-card-time').textContent = 'abgebrochen';
-    return;
-  }
-
-  if (liveItem.kind === 'reasoning') {
-    renderFinalMarkdown(liveItem.element.querySelector('.thought-text'), liveItem.text);
-    liveItem.element.open = false;
-    return;
-  }
-
-  if (liveItem.kind === 'agentText') {
-    renderFinalMarkdown(liveItem.element, liveItem.text);
-  }
 }
 
 function finishWorkSteps(block) {
