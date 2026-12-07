@@ -57,6 +57,8 @@ var REPORT_CONTEXT_ITEMS = 10;
 var REPORT_CONTEXT_TEXT_MAX = 500;
 var INPUT_MAX_HEIGHT_PX = 200;
 var MAX_MESSAGE_LENGTH = 20000;
+var CONTEXT_WARN_PERCENT = 70;
+var CONTEXT_FULL_PERCENT = 90;
 var VAULT_STORAGE_KEY = 'docsvaultVault';
 var PREFERRED_VAULT = 'otris';
 var KEY_NOTICE_STORAGE_KEY = 'docsvaultKeyNotice';
@@ -99,6 +101,7 @@ var reportErrorEl = document.getElementById('report-error');
 var sessionStatusEl = document.getElementById('session-status');
 var chatStatusEl = document.getElementById('chat-status');
 var burnRateEl = document.getElementById('burn-rate');
+var contextUsageEl = document.getElementById('context-usage');
 var chatThemeButtonEl = document.getElementById('btn-theme');
 var landingThemeButtonEl = document.getElementById('landing-theme');
 var vaultSelectorEl = document.getElementById('vault-selector');
@@ -227,6 +230,7 @@ function openChat(chatId) {
   pendingMessages = [];
   clearAttachments();
   renderChat([], null);
+  showContextUsage(null);
   sendJson({ type: 'open_chat', chatId });
   renderChats();
   updateSendButtons();
@@ -486,6 +490,9 @@ function handleEvent(msg) {
       runningTurnId = null;
       cancelRequested = false;
       finishTurn(msg.entry);
+      if (typeof msg.entry.contextPercent === 'number') {
+        showContextUsage(msg.entry.contextPercent);
+      }
       updateSendButtons();
       break;
 
@@ -605,6 +612,28 @@ function updateBurnRate(burnRate) {
   burnRateEl.querySelector('.burn-rate-label').textContent = 'übrig: ' + burnRate.remaining + '%';
 }
 
+function showContextUsage(contextPercent) {
+  if (contextPercent === null) {
+    contextUsageEl.classList.add('hidden');
+    return;
+  }
+
+  var percent = Math.round(contextPercent);
+  var level = 'ok';
+  if (percent >= CONTEXT_WARN_PERCENT) {
+    level = 'warn';
+  }
+  if (percent >= CONTEXT_FULL_PERCENT) {
+    level = 'low';
+  }
+
+  contextUsageEl.classList.remove('hidden');
+  contextUsageEl.dataset.level = level;
+  contextUsageEl.title = 'Kontext dieses Chats zu ' + percent + ' % belegt';
+  contextUsageEl.querySelector('.burn-rate-fill').style.width = percent + '%';
+  contextUsageEl.querySelector('.burn-rate-label').textContent = 'Kontext: ' + percent + '%';
+}
+
 function handleChatCreated(msg) {
   replaceChat(msg.chat);
   if (!chatCreation || msg.requestId !== chatCreation.requestId) {
@@ -657,6 +686,7 @@ function startNewChat() {
     selectedVault = defaultVault();
   }
   renderChat([], null);
+  showContextUsage(null);
   showChatFiles(null);
   clearAttachments();
   history.replaceState(null, '', location.pathname + location.search);
@@ -682,6 +712,13 @@ function handleChatOpened(msg) {
   cancelRequested = false;
   selectedVault = chat.vault;
   renderChat(msg.history, msg.live);
+  var contextPercent = null;
+  for (var historyIndex = 0; historyIndex < msg.history.length; historyIndex++) {
+    if (typeof msg.history[historyIndex].contextPercent === 'number') {
+      contextPercent = msg.history[historyIndex].contextPercent;
+    }
+  }
+  showContextUsage(contextPercent);
 
   var sentMessages = pendingMessages;
   var messageLost = false;
