@@ -181,22 +181,18 @@ function handleHello(ws, msg, { chatService, bridge, vaultSummaries }) {
     burnRate: bridge.burnRate,
   });
   ws.unsubscribe = chatService.subscribe(function (eventKeyHash, event) {
-    deliverEvent(ws, eventKeyHash, event);
+    if (eventKeyHash !== null && eventKeyHash !== keyHash) {
+      return;
+    }
+    if (eventKeyHash !== null && !CHAT_LIST_EVENTS.includes(event.type) && event.chatId !== ws.openChatId) {
+      return;
+    }
+
+    if (event.type === 'chat_deleted' && event.chatId === ws.openChatId) {
+      ws.openChatId = null;
+    }
+    sendJson(ws, event);
   });
-}
-
-function deliverEvent(ws, keyHash, event) {
-  if (keyHash !== null && keyHash !== ws.keyHash) {
-    return;
-  }
-  if (keyHash !== null && !CHAT_LIST_EVENTS.includes(event.type) && event.chatId !== ws.openChatId) {
-    return;
-  }
-
-  if (event.type === 'chat_deleted' && event.chatId === ws.openChatId) {
-    ws.openChatId = null;
-  }
-  sendJson(ws, event);
 }
 
 function sendReportError(ws, message) {
