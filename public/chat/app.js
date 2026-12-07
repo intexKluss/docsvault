@@ -127,7 +127,7 @@ initTurnView(messagesEl);
 makeResizable(document.getElementById('sidebar-resize'), { cssVar: '--sidebar-width', storageKey: 'docsvaultSidebarWidth', min: 240, max: 480, growsTo: 'right' });
 makeResizable(document.getElementById('files-resize'), { cssVar: '--files-width', storageKey: 'docsvaultFilesWidth', min: 200, max: 520, growsTo: 'left' });
 makeResizable(document.getElementById('viewer-resize'), { cssVar: '--file-viewer-width', storageKey: 'docsvaultViewerWidth', min: 280, max: 1200, growsTo: 'left' });
-initUpload({ ensureChat, onStateChange: updateSendButtons });
+initUpload({ ensureChat, updateSendButtons });
 updateThemeButtons();
 try {
   keyNoticeEl.classList.toggle('hidden', Boolean(localStorage.getItem(KEY_NOTICE_STORAGE_KEY)));

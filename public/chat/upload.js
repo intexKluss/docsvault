@@ -14,12 +14,12 @@ var CHIP_ICONS = { uploading: SVG_SPINNER, done: SVG_FILE, error: SVG_ALERT };
 
 var attachments = [];
 var chipContainers = [];
-var requestChat = null;
-var notifyStateChange = null;
+var ensureChat = null;
+var updateSendButtons = null;
 
-export function initUpload({ ensureChat, onStateChange }) {
-  requestChat = ensureChat;
-  notifyStateChange = onStateChange;
+export function initUpload(handlers) {
+  ensureChat = handlers.ensureChat;
+  updateSendButtons = handlers.updateSendButtons;
   chipContainers = [document.getElementById('landing-chips'), document.getElementById('chat-chips')];
   var fileInputEl = document.getElementById('file-input');
   var dropOverlayEl = document.getElementById('drop-overlay');
@@ -70,14 +70,14 @@ export function takeAttachments() {
 
   attachments = [];
   renderChips();
-  notifyStateChange();
+  updateSendButtons();
   return taken;
 }
 
 export function restoreAttachments(restored) {
   attachments = restored.concat(attachments);
   renderChips();
-  notifyStateChange();
+  updateSendButtons();
 }
 
 export function isUploading() {
@@ -92,7 +92,7 @@ export function isUploading() {
 export function clearAttachments() {
   attachments = [];
   renderChips();
-  notifyStateChange();
+  updateSendButtons();
 }
 
 function pasteFiles(event) {
@@ -135,12 +135,12 @@ function addFiles(fileList) {
   }
 
   renderChips();
-  notifyStateChange();
+  updateSendButtons();
   if (uploads.length === 0) {
     return;
   }
 
-  requestChat().then(function (chatId) {
+  ensureChat().then(function (chatId) {
     for (var uploadIndex = 0; uploadIndex < uploads.length; uploadIndex++) {
       uploadFile(chatId, uploads[uploadIndex].attachment, uploads[uploadIndex].file);
     }
@@ -149,7 +149,7 @@ function addFiles(fileList) {
       failAttachment(uploads[uploadIndex].attachment, NO_CHAT_MESSAGE);
     }
     renderChips();
-    notifyStateChange();
+    updateSendButtons();
   });
 }
 
@@ -212,7 +212,7 @@ function createChip(attachment) {
   removeButton.addEventListener('click', function () {
     attachments.splice(attachments.indexOf(attachment), 1);
     renderChips();
-    notifyStateChange();
+    updateSendButtons();
   });
 
   chipEl.append(iconEl, textEl, removeButton);
@@ -238,6 +238,6 @@ function uploadFile(chatId, attachment, file) {
     failAttachment(attachment, UPLOAD_FAILED_MESSAGE);
   }).then(function () {
     renderChips();
-    notifyStateChange();
+    updateSendButtons();
   });
 }
