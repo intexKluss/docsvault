@@ -27,6 +27,20 @@ var TOOL_DONE_LABELS = {
   docsvault_skill: 'Skill gelesen',
 };
 
+var VAULT_TOOL_LABELS = {
+  search: 'Suche in ',
+  read: 'Lese in ',
+  list: 'Lade Verzeichnis von ',
+  overview: 'Lade Übersicht von ',
+};
+
+var VAULT_TOOL_DONE_LABELS = {
+  search: 'Suche in ',
+  read: 'Gelesen in ',
+  list: 'Verzeichnis von ',
+  overview: 'Übersicht von ',
+};
+
 var FILE_CHANGE_LABELS = {
   created: 'erstellt',
   updated: 'geändert',
@@ -58,6 +72,7 @@ var liveItems = {};
 var dirtyItemIds = [];
 var renderFrame = 0;
 var userScrolledUp = false;
+var vaultNames = {};
 
 export function initTurnView(messagesElement) {
   messagesEl = messagesElement;
@@ -93,6 +108,13 @@ export function initTurnView(messagesElement) {
   scrollButtonEl.addEventListener('click', function () {
     scrollToBottom(true);
   });
+}
+
+export function setVaults(vaults) {
+  vaultNames = {};
+  for (var vaultIndex = 0; vaultIndex < vaults.length; vaultIndex++) {
+    vaultNames[vaults[vaultIndex].toolPrefix] = vaults[vaultIndex].name;
+  }
 }
 
 export function renderChat(history, live) {
@@ -401,17 +423,27 @@ export function scrollToBottom(force) {
 
 export function toolLabel(item) {
   var labelKey = item.tool;
+  var vaultName = '';
   if (!Object.hasOwn(TOOL_LABELS, labelKey)) {
-    var suffixMatch = item.tool.match(/_(search|read|list|overview)$/);
-    if (!suffixMatch) {
+    var vaultToolMatch = item.tool.match(/^(.+)_(search|read|list|overview)$/);
+    if (!vaultToolMatch) {
       return item.tool;
     }
-    labelKey = suffixMatch[1];
+    labelKey = vaultToolMatch[2];
+    if (Object.hasOwn(vaultNames, vaultToolMatch[1])) {
+      vaultName = vaultNames[vaultToolMatch[1]];
+    }
   }
 
-  var label = TOOL_LABELS[labelKey];
+  var labels = TOOL_LABELS;
+  var vaultLabels = VAULT_TOOL_LABELS;
   if (item.status === 'completed') {
-    label = TOOL_DONE_LABELS[labelKey];
+    labels = TOOL_DONE_LABELS;
+    vaultLabels = VAULT_TOOL_DONE_LABELS;
+  }
+  var label = labels[labelKey];
+  if (vaultName) {
+    label = vaultLabels[labelKey] + vaultName;
   }
 
   var toolArguments = item.arguments || {};
@@ -423,6 +455,9 @@ export function toolLabel(item) {
   }
   if (labelKey === 'docsvault_skill' && toolArguments.name) {
     return label + ': ' + toolArguments.name;
+  }
+  if (labelKey === 'read' && vaultName && toolArguments.path) {
+    return label + ': ' + toolArguments.path.split('/').pop().replace(/\.md$/i, '');
   }
   if (labelKey !== 'list' && labelKey !== 'overview' && toolArguments.path) {
     return label + ': ' + toolArguments.path;

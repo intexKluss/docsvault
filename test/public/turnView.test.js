@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { toolLabel, workStepsLabel } from '../../public/chat/turnView.js';
+import { setVaults, toolLabel, workStepsLabel } from '../../public/chat/turnView.js';
 
 describe('toolLabel', function () {
   it('names the search query while running and when done', function () {
@@ -41,6 +41,21 @@ describe('toolLabel', function () {
 
     assert.equal(toolLabel(item), 'Lese Skill: docsSearch');
     assert.equal(toolLabel({ ...item, status: 'completed' }), 'Skill gelesen: docsSearch');
+  });
+
+  it('names the vault of a vault tool from the vault list of the server', function () {
+    setVaults([{ toolPrefix: 'squeeze', name: 'Squeeze' }, { toolPrefix: 'otris', name: 'otris' }, { toolPrefix: 'breeze', name: 'Breeze Invoice' }, { toolPrefix: 'intex_regeln', name: 'Intex Regeln' }]);
+
+    assert.equal(toolLabel({ tool: 'squeeze_search', status: 'completed', arguments: { query: 'User Exit' } }), 'Suche in Squeeze: User Exit');
+    assert.equal(toolLabel({ tool: 'otris_read', arguments: { path: 'Handbücher/Gadgets/Aufbau eines Gadgets' } }), 'Lese in otris: Aufbau eines Gadgets');
+    assert.equal(toolLabel({ tool: 'otris_read', status: 'completed', arguments: { path: 'Handbücher/Gadgets/Aufbau eines Gadgets', locator: 'L12' } }), 'Gelesen in otris: Aufbau eines Gadgets');
+    assert.equal(toolLabel({ tool: 'squeeze_read', status: 'completed', arguments: { path: 'SQUEEZE/userexit.md' } }), 'Gelesen in Squeeze: userexit');
+    assert.equal(toolLabel({ tool: 'breeze_overview', status: 'completed', arguments: { section: 'Start' } }), 'Übersicht von Breeze Invoice');
+    assert.equal(toolLabel({ tool: 'breeze_overview', arguments: {} }), 'Lade Übersicht von Breeze Invoice');
+    assert.equal(toolLabel({ tool: 'intex_regeln_list', status: 'completed', arguments: { section: 'Regeln' } }), 'Verzeichnis von Intex Regeln');
+    assert.equal(toolLabel({ tool: 'workspace_read', status: 'completed', arguments: { path: 'a.js' } }), 'Datei gelesen: a.js');
+    assert.equal(toolLabel({ tool: 'bc_search', arguments: { query: 'Beleg' } }), 'Durchsuche Doku: Beleg');
+    setVaults([]);
   });
 
   it('falls back to the tool name and survives missing arguments', function () {

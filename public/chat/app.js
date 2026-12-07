@@ -1,7 +1,7 @@
 import { apiFetch, apiToken, setApiToken } from './api.js';
 import { getBrowserKey } from './browserKey.js';
 import { renderChatList } from './chatList.js';
-import { initTurnView, renderChat, addUserMessage, confirmUserMessage, removeUserMessage, startTurn, startItem, appendDelta, showToolProgress, completeItem, showFileChange, finishTurn, appendNotice, scrollToBottom } from './turnView.js';
+import { initTurnView, setVaults, renderChat, addUserMessage, confirmUserMessage, removeUserMessage, startTurn, startItem, appendDelta, showToolProgress, completeItem, showFileChange, finishTurn, appendNotice, scrollToBottom } from './turnView.js';
 import { showChatFiles, applyFileChange } from './filePanel.js';
 import { initUpload, takeAttachments, restoreAttachments, isUploading, clearAttachments } from './upload.js';
 import { makeResizable } from './panelResize.js';
@@ -528,6 +528,7 @@ function handleWelcome(msg) {
   if (msg.burnRate) {
     updateBurnRate(msg.burnRate);
   }
+  setVaults(msg.vaults);
   renderVaultCards(msg.vaults);
   if (msg.vaults.length === 0) {
     landingInputEl.placeholder = 'Keine Dokumentation verfügbar';
