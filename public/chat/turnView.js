@@ -1,4 +1,5 @@
 import { renderMarkdown } from './markdownRenderer.js';
+import { SVG_ALERT, SVG_CHECK, SVG_CHEVRON, SVG_CLOSE, SVG_COPY, SVG_FILE, SVG_SCROLL_DOWN, SVG_SPINNER } from './icons.js';
 
 var TOOL_LABELS = {
   search: 'Durchsuche Doku',
@@ -37,14 +38,6 @@ var SCROLLED_UP_PX = 40;
 var AT_BOTTOM_PX = 20;
 var COPY_FEEDBACK_MS = 1500;
 
-var SVG_SPINNER = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10" stroke-dasharray="20 44"/></svg>';
-var SVG_CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
-var SVG_CROSS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
-var SVG_CHEVRON = '<svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>';
-var SVG_FILE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/></svg>';
-var SVG_COPY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
-var SVG_ALERT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>';
-var SVG_SCROLL_DOWN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>';
 var COPY_BUTTON_HTML = SVG_COPY + '<span>Kopieren</span>';
 var THINKING_HTML = '<div class="thinking-indicator">'
   + '<span class="thinking-dots"><span></span><span></span><span></span></span>'
@@ -53,7 +46,7 @@ var THINKING_HTML = '<div class="thinking-indicator">'
 var TOOL_STATUS_ICONS = {
   inProgress: SVG_SPINNER,
   completed: SVG_CHECK,
-  failed: SVG_CROSS,
+  failed: SVG_CLOSE,
 };
 
 var messagesEl = null;
@@ -72,6 +65,7 @@ export function initTurnView(messagesElement) {
   scrollButtonEl.type = 'button';
   scrollButtonEl.className = 'scroll-to-bottom faded';
   scrollButtonEl.title = 'Nach unten';
+  scrollButtonEl.setAttribute('aria-label', 'Nach unten');
   scrollButtonEl.innerHTML = SVG_SCROLL_DOWN;
   messagesEl.parentNode.appendChild(scrollButtonEl);
 
@@ -311,10 +305,6 @@ export function showFileChange(change, turnId) {
 }
 
 export function finishTurn(entry) {
-  var openItemIds = Object.keys(liveItems);
-  for (var openItemIndex = 0; openItemIndex < openItemIds.length; openItemIndex++) {
-    finishOpenItem(liveItems[openItemIds[openItemIndex]]);
-  }
   liveItems = {};
   dirtyItemIds = [];
 
@@ -428,9 +418,6 @@ export function toolLabel(item) {
   }
   if (labelKey === 'docsvault_check' && item.result) {
     return label + ': ' + item.result.split('\n')[0];
-  }
-  if (labelKey === 'docsvault_check' && toolArguments.path) {
-    return label + ': ' + toolArguments.path;
   }
   if (labelKey !== 'list' && labelKey !== 'overview' && toolArguments.path) {
     return label + ': ' + toolArguments.path;
@@ -607,9 +594,7 @@ function createToolCard(item) {
   card.querySelector('summary').title = label;
   var argumentsCode = card.querySelector('code');
   argumentsCode.textContent = JSON.stringify(item.arguments || {}, null, 2);
-  if (window.hljs) {
-    hljs.highlightElement(argumentsCode);
-  }
+  hljs.highlightElement(argumentsCode);
   return card;
 }
 
@@ -670,7 +655,11 @@ function thoughtTitle(text) {
 
 function finishToolCard(card, entry) {
   card.dataset.status = entry.status;
-  card.querySelector('.tool-card-icon').innerHTML = TOOL_STATUS_ICONS[entry.status];
+  var statusIcon = SVG_ALERT;
+  if (Object.hasOwn(TOOL_STATUS_ICONS, entry.status)) {
+    statusIcon = TOOL_STATUS_ICONS[entry.status];
+  }
+  card.querySelector('.tool-card-icon').innerHTML = statusIcon;
   card.querySelector('.tool-card-progress').textContent = '';
 
   var label = toolLabel(entry);
@@ -702,9 +691,7 @@ function renderFinalMarkdown(element, text) {
   var preBlocks = element.querySelectorAll('pre');
   for (var blockIndex = 0; blockIndex < preBlocks.length; blockIndex++) {
     var pre = preBlocks[blockIndex];
-    if (window.hljs) {
-      hljs.highlightElement(pre.querySelector('code'));
-    }
+    hljs.highlightElement(pre.querySelector('code'));
 
     var copyButton = document.createElement('button');
     copyButton.className = 'code-copy-btn';
@@ -739,25 +726,6 @@ function createDiffBody(diff) {
     diffEl.appendChild(noteEl);
   }
   return diffEl;
-}
-
-function finishOpenItem(liveItem) {
-  if (liveItem.kind === 'tool') {
-    liveItem.element.dataset.status = 'failed';
-    liveItem.element.querySelector('.tool-card-icon').innerHTML = SVG_CROSS;
-    liveItem.element.querySelector('.tool-card-time').textContent = 'abgebrochen';
-    return;
-  }
-
-  if (liveItem.kind === 'reasoning') {
-    renderFinalMarkdown(liveItem.element.querySelector('.thought-text'), liveItem.text);
-    liveItem.element.open = false;
-    return;
-  }
-
-  if (liveItem.kind === 'agentText') {
-    renderFinalMarkdown(liveItem.element, liveItem.text);
-  }
 }
 
 function finishWorkSteps(block) {

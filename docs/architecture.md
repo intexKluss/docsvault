@@ -45,17 +45,20 @@ src/
     changeTracker.js        Änderungsverlauf mit Snapshot und Diffs in DATA_DIR
     lineDiff.js             Zeilendiff und Hunks für die Änderungsansicht
 public/
-  index.html                Startseite, Chat, Seitenleiste und Dateiviewer
+  index.html                Startseite, Chat, beide Seitenleisten und Dateiviewer
+  theme.js                  setzt Theme und gespeicherte Panelbreiten vor dem ersten Rendern
   chat/app.js               Hauptablauf: WebSocket Client, Chats, Senden, Status
-  chat/api.js               fetch mit Browser Schlüssel und API Token (apiFetch)
+  chat/api.js               hält den API Token, fetch mit Browser Schlüssel und Token (apiFetch)
   chat/browserKey.js        Browser Schlüssel in localStorage (getBrowserKey)
   chat/chatList.js          Chatliste in der Seitenleiste
   chat/turnView.js          Verlauf und Live Events einer Antwort
-  chat/filePanel.js         Dateiliste in der Seitenleiste
+  chat/filePanel.js         Dateibaum in der rechten Seitenleiste
   chat/fileViewer.js        Viewer und Editor für eine Datei
   chat/upload.js            Upload, Drag and Drop, Einfügen, Anhang Chips
   chat/fileApi.js           Datei URL, Fehlermeldungen und Größen für den Arbeitsordner
   chat/markdownRenderer.js  Markdown zu HTML (marked und DOMPurify)
+  chat/icons.js             alle SVG Icons, einheitlich mit Strichstärke 2
+  chat/panelResize.js       Ziehgriffe für die Breite von Seitenleisten und Viewer
   changes.html              Änderungsansicht, Code in changes/
   help/                     Hilfe zum Verbinden der Coding Agents, Kapitel in help/chapters/
   style.css                 gemeinsames Styling, hell und dunkel
@@ -429,55 +432,61 @@ Mit `DATA_DIR` vergleicht `src/vault/changeTracker.js` bei jedem Start die Markd
 
 ## Frontend
 
-`index.html` lädt nur `chat/app.js` als ES Modul, alle anderen Module sind Imports davon. Es gibt keinen Build, Bibliotheken kommen aus `public/vendor/`.
+`index.html` lädt nur `chat/app.js` als ES Modul, alle anderen Module sind Imports davon. Es gibt keinen Build, Bibliotheken kommen aus `public/vendor/`. Vorher setzt `theme.js` im `<head>` synchron `data-theme` aus `localStorage.theme`, damit nichts flackert. Das klappt ohne `'unsafe-inline'` in der CSP, `changes.html` und die Hilfe binden es genauso ein.
 
 - `app.js`: Hauptablauf mit Theme, API Token, Browser Schlüssel, Schlüsselhinweis, WebSocket, Chatliste, Senden, Steer, Abbruch, Status und Bug Report.
-- `chatList.js`: `renderChatList(listEl, chats, activeChatId, { onOpen, onRename, onDelete })` gruppiert nach Heute, Letzte 7 Tage und Älter, zeigt laufende Chats mit Spinner, benennt per `prompt()` um und löscht nach `confirm()`. Dazu `defaultVault(vaults, storedVault)`.
+- `chatList.js`: `renderChatList(listEl, chats, activeChatId, { onOpen, onRename, onDelete })` gruppiert nach Heute, Letzte 7 Tage und Älter, zeigt laufende Chats mit Spinner, benennt per `prompt()` um und löscht nach `confirm()`.
+- `icons.js`: alle Icons als `SVG_…` Konstanten. Buttons in `index.html` tragen nur `data-icon="SVG_…"`, `app.js` setzt beim Start das passende SVG ein. Wo ein Icon eindeutig ist, sind Buttons reine Iconbuttons (Neuer Chat, Bug melden, Bearbeiten, Speichern, Verwerfen, Herunterladen, Löschen, Umbenennen, Seitenleisten). Jeder hat `aria-label` und `title` auf Deutsch und mindestens 32 px Klickfläche, `:focus-visible` zeigt einen Rahmen in der Akzentfarbe. Installieren behält seinen Text, weil sein Icon wie Herunterladen aussieht.
 - `turnView.js`: rendert Verlauf und Live Events in `#messages`, kümmert sich ums Scrollen und um die Kopierbuttons.
 
 ### Ablauf im Browser
 
 1. Fehlt `localStorage.docsvaultKeyNotice`, erscheint unten der Schlüsselhinweis. "Verstanden" setzt das Flag.
-2. Nach dem Verbinden schickt der Browser `hello`. `welcome` liefert Vaults, Chats, KI Status und Kontingent. Steht `#chat/<id>` im Hash und gibt es den Chat, folgt `open_chat`, sonst die Startansicht.
+2. Nach dem Verbinden schickt der Browser `hello`. `welcome` liefert Vaults, Chats, KI Status und Kontingent. Steht `#chat/<id>` im Hash und gibt es den Chat, folgt `open_chat`, sonst die Startansicht. Ein kaputt kodierter Hash zählt wie keiner.
 3. Bricht die Verbindung ab, verbindet der Browser ohne Grenze neu, Abstand min(Versuch, 10) s. Nur `close(4001)` beendet das. Nach dem neuen `welcome` öffnet er den angezeigten Chat noch einmal und rendert ihn aus `chat_opened` neu.
 4. Ein neuer Chat beginnt auf der Startansicht mit Vaultwahl. Vorgewählt ist der zuletzt in diesem Browser gewählte Vault (`localStorage.docsvaultVault`), sonst `otris`, sonst der erste. Die erste Nachricht oder der erste Upload ruft `ensureChat()`: `create_chat` mit `requestId`, nach `chat_created` sofort `open_chat`. Parallele Aufrufe teilen sich dasselbe Promise. Ein `error` mit derselben `requestId` oder ein Chatwechsel vor `chat_created` lehnt es ab, der Text geht dann zurück ins Eingabefeld.
 5. `chat_opened` rendert Verlauf und `live`, lädt das Dateipanel und setzt den Hash. Ein Chat ohne Verlauf, etwa nach einem Upload, bleibt auf der Startansicht.
 6. Senden zeigt die Nutzerblase sofort, halb transparent bis `user_message` mit derselben `clientMessageId` kommt, darunter Denkpunkte bis zum ersten Item. Ein `error` mit `clientMessageId` entfernt beides und legt Text und Anhänge zurück ins Eingabefeld. Genauso kommen Nachrichten zurück, die vor einem Verbindungsabbruch rausgingen und danach nicht im Verlauf stehen.
-7. Während eine Antwort läuft, also ab `chat_updated` mit `running: true` oder ab `turn_started`, bleibt die Eingabe frei. Mit Text sendet der Button und der Server steert, ohne Text heißt er Stopp und schickt `cancel`, auch schon bevor die `turnId` bekannt ist.
+7. Während eine Antwort läuft, also ab `chat_updated` mit `running: true` oder ab `turn_started`, bleibt die Eingabe frei. Mit Text sendet der Button und der Server steert, ohne Text heißt er Stopp und schickt `cancel`, auch schon bevor die `turnId` bekannt ist. Bis zum Ende der Antwort ist er dann gesperrt, außer ein `error` mit der `chatId` des offenen Chats kommt, etwa weil der Abbruch scheiterte.
 8. Gesperrt ist das Senden ohne Verbindung, während Uploads laufen und bei `ai_status` `starting` oder `restarting`. Bei `error` bleibt Senden möglich, damit die Bridge die Anmeldung neu prüfen kann. Den Status zeigt die Startansicht über dem Eingabefeld, der Chat in `#chat-status`.
 9. Turn Events zählen nur, wenn ihre `chatId` der angezeigte Chat ist. Ein Socket bekommt nach dem Wechsel zur Startansicht weiter Events des alten Chats.
+10. Neben dem Kontingentbalken zeigt `#context-usage` im selben Stil den Kontext des offenen Chats, also den letzten `contextPercent` aus dem Verlauf oder aus `turn_completed`. Ohne Wert ist er ausgeblendet, ab 70 % gelb, ab 90 % rot.
+11. Der Bug Report schickt höchstens 5000 Zeichen Beschreibung und die letzten 10 Beiträge mit je 500 Zeichen, damit er unter den 64 KB pro WebSocket Nachricht bleibt.
 
 ### Turn Ansicht
 
 - Ein KI Block `.msg-ai[data-turn-id]` sammelt die Items eines Turns. Jeder Nutzerbeitrag, auch ein gesteerter, schließt den Block, das nächste Item öffnet einen neuen mit derselben `turnId`.
-- Reasoning, Toolaufrufe und `agentText` mit `phase: 'commentary'` landen oben im aufklappbaren Arbeitsblock. Ein Denkblock ist offen, solange er streamt, und trägt die erste fette Zeile als Titel. Eine Toolkarte zeigt Label, Dauer, Parameter als JSON und Ergebnis, bei `docsvault_check` färbt die erste Ergebniszeile grün oder rot.
+- Reasoning, Toolaufrufe und `agentText` mit `phase: 'commentary'` landen oben im aufklappbaren Arbeitsblock. Ein Denkblock ist offen, solange er streamt, und trägt die erste fette Zeile als Titel. Eine Toolkarte zeigt Statusicon (unbekannte Status bekommen das Warnsymbol), Label, Dauer, Parameter als JSON und Ergebnis, bei `docsvault_check` färbt die erste Ergebniszeile grün oder rot.
 - Alle anderen Texte landen in `.msg-content`. Beginnt die Antwort, klappt der Arbeitsblock zu. Erkennt erst `item_completed` einen Text als `commentary`, wandert er in den Arbeitsblock.
 - Deltas werden sofort angehängt und einmal pro `requestAnimationFrame` als Markdown gerendert. Bei `item_completed` kommt das endgültige Rendern mit highlight.js und Kopierbuttons.
 - `file_changed` geht immer an `applyFileChange`, mit `source: 'agent'` zusätzlich als Diffkarte in den Block, bis 40 Zeilen aufgeklappt.
 - Eine Kompaktierung zeigt erst "Der Chat wird zusammengefasst, damit Platz für mehr bleibt..." und danach "Ältere Teile des Chats wurden zusammengefasst." Ein `notice` aus `item_completed` oder dem Verlauf erscheint als Hinweis.
-- Bei `turn_completed` klappt der Arbeitsblock zu ("Arbeitsschritte: 2 Gedanken, 5 Toolaufrufe"), offene Items werden abgeschlossen und leere Blöcke entfernt. Dazu kommen "Abgebrochen" oder die Meldung von `interrupted`, eine Fehlerbox oder bei `kind: 'limit'` die Limitbox, und die Metazeile mit Dauer und Kontext.
+- Bei `turn_completed` klappt der Arbeitsblock zu ("Arbeitsschritte: 2 Gedanken, 5 Toolaufrufe") und leere Blöcke verschwinden. Offene Items hat der Server vorher per `item_completed` abgeschlossen. Dazu kommen "Abgebrochen" oder die Meldung von `interrupted`, eine Fehlerbox oder bei `kind: 'limit'` die Limitbox, und die Metazeile mit Dauer und Kontext.
 
 ### Layout
 
-- Die Seitenleiste ist auf breiten Fenstern eine Spalte und lässt sich zuklappen. Unter 800 px ist sie eine Schublade mit Abdunklung, ein Klick auf einen Chat schließt sie.
+- Die Seitenleiste ist auf breiten Fenstern eine Spalte und lässt sich zuklappen, sie gleitet dabei per `margin-left` heraus und der Chat wächst mit. Unter 800 px ist sie eine Schublade mit Abdunklung, die per `transform` hereinfährt, ein Klick auf einen Chat schließt sie. Animiert wird erst ab dem ersten Klick (`sidebar-animate`), damit der Startzustand nicht ins Bild fährt, und mit `prefers-reduced-motion` gar nicht.
 - `#btn-new-chat` im Chat Header bleibt, erscheint aber nur bei zugeklappter Seitenleiste. Sonst reicht `#sidebar-new-chat`.
+- Linke Seitenleiste, Dateileiste und Viewer haben am Rand einen Ziehgriff (`.resize-handle`, `role="separator"`). `makeResizable(handleEl, panel)` aus `panelResize.js` zieht per Pointer Events mit Pointer Capture oder per Pfeiltaste in 16 px Schritten am fokussierten Griff, begrenzt auf Min und Max (Chatliste 200 bis 480 px, Dateileiste 200 bis 520 px, Viewer 280 bis 1200 px) und setzt die CSS Variable am `<html>`. Beim Ziehen verhindert `body.resizing` die Textauswahl. Die Breite landet in `localStorage` (`docsvaultSidebarWidth`, `docsvaultFilesWidth`, `docsvaultViewerWidth`), `theme.js` setzt sie vor dem ersten Rendern wieder. Unter 800 px gibt es keine Griffe, für den Viewer unter 900 px.
+- Startansicht, Chat und Schlüsselhinweis liegen in `.main-column`. Der Hinweis steht dort unten mittig, also mittig zur Chatspalte und nicht zur ganzen Seite.
 - `.hidden` blendet in `style.css` jedes Element mit `display: none !important` aus. Ausblenden mit Übergang läuft über `.faded`, etwa beim Status der Startansicht und beim Scrollbutton.
 
 ## Dateipanel und Upload
 
 Vier Module in `public/chat/`, eingebunden über die Exporte aus `filePanel.js` und `upload.js`. Alle Dateizugriffe laufen per `apiFetch` über die REST Routen aus [REST Arbeitsordner](#rest-arbeitsordner). `fileApi.js` baut die Datei URL (jedes Pfadsegment einzeln kodiert), liest `{ error }` aus Fehlerantworten und formatiert Größen deutsch (`12,3 KB`). Bei 429 und 5xx zeigt es eine eigene deutsche Meldung, weil Rate Limit und Serverfehler englisch antworten.
 
-**Dateipanel** (`filePanel.js`): oben in der Seitenleiste, eingeklappt mit Anzahl, aufgeklappt flach nach Pfad sortiert mit Icon, Größe, Löschen und Belegung (`3,2 MB von 50 MB belegt`).
-- `showChatFiles(chatId)` lädt die Liste des Chats, `null` blendet das Panel aus. Beim Wechsel schließt der Viewer, außer er hat ungespeicherte Änderungen.
+**Dateipanel** (`filePanel.js`): eine eigene rechte Seitenleiste `#file-sidebar`. Links bleibt nur die Chatliste. Der Button `.files-toggle` oben rechts im Chat Header (und auf der Startansicht neben dem Theme) klappt sie auf und zeigt die Anzahl der Dateien. Darin steht ein Dateibaum: Ordner sind aufklappbare `<details>`, zugeklappte Ordner bleiben beim Neuladen der Liste zu. Dateien zeigen Icon, Namen, Größe und Löschen, ein Klick öffnet den Viewer. Oben gibt es einen Upload Button, unten die Belegung (`3,2 MB von 50 MB belegt`). Die Reihenfolge kommt vom Server (nach Pfad sortiert), im Baum stehen Ordner vor Dateien.
+- Auf und zu gleitet die Leiste über ihre Breite, der Inhalt bleibt dabei rechts verankert. So liegt sie zu nie außerhalb des Fensters, sonst ließe sich die Seite per Fokus seitlich scrollen. Beim Ziehen am Griff ist der Übergang aus. Unter 800 px ist sie eine Schublade von rechts mit Abdunklung, ein Klick auf eine Datei schließt sie dort.
+- `showChatFiles(chatId)` lädt die Liste des Chats, `null` blendet die Buttons aus und schließt die Leiste. Beim Wechsel schließt der Viewer, außer er hat ungespeicherte Änderungen.
 - `applyFileChange(chatId, fileChange)` nimmt jedes `file_changed` beider Quellen entgegen, also die Nachricht selbst mit `path`, `change` und `source`. Das Panel lädt die Liste neu und markiert den Eintrag 2 s mit `changed`. Kommt während eines Ladevorgangs eine weitere Änderung, folgt danach genau ein Neuladen, damit viele Änderungen hintereinander nicht ins `/api` Rate Limit laufen.
-- Löschen fragt per `confirm()` nach, schickt `DELETE` und lädt neu. Fehler stehen statt der Belegung unter der Liste.
+- Löschen fragt per `confirm()` nach, schickt `DELETE`, neu lädt das `file_changed` Echo des Servers. Fehler stehen statt der Belegung unter der Liste.
 
-**Viewer** (`fileViewer.js`): fest am rechten Rand, `#chat` bekommt dafür per `:has` rechts Platz, unter 900 px Breite liegt er über allem.
+**Viewer** (`fileViewer.js`): ab 1200 px Breite eine eigene Spalte zwischen Chat und rechter Seitenleiste, der Chat behält mindestens 320 px. Darunter liegt er als Overlay über dem Chatbereich, links neben der offenen Dateileiste, unter 900 px über die ganze Breite. Viewer und Dateileiste überdecken sich nie, nur die Schublade unter 800 px liegt über dem Viewer.
 - Text kommt als `<pre><code>`, highlight.js nimmt die Endung als Sprache (auch Aliase wie `js` oder `md`), unbekannte Endungen und Texte ab 1 MB bleiben ohne Highlighting. Ob eine Datei Text ist, entscheidet der `Content-Type` der Antwort.
 - Bilder laufen per Blob und `FileReader.readAsDataURL` in ein `<img>`, weil die CSP `data:`, aber kein `blob:` erlaubt. PDFs und Binärdateien bekommen einen Hinweis, Herunterladen geht immer.
-- Bearbeiten wechselt zu `<textarea class="file-editor">`, Speichern schickt `PUT` mit `text/plain; charset=utf-8` und zeigt danach wieder die Ansicht. Verwerfen lädt die Datei neu vom Server.
+- Bearbeiten wechselt zu `<textarea class="file-editor">`, Speichern schickt `PUT` mit `text/plain; charset=utf-8` und zeigt danach wieder die Ansicht. Verwerfen lädt die Datei neu vom Server. Die Textarea macht aus CRLF ein LF, deshalb vergleicht der Viewer mit LF und speichert eine Datei mit CRLF wieder mit CRLF.
 - Herunterladen holt `?download=1` per `apiFetch`, weil ein normaler Link den Schlüssel Header nicht mitschickt, und klickt einen `<a download>` mit Blob URL.
-- `file_changed` von der KI auf die offene Datei: ohne ungespeicherte Änderungen lädt der Viewer still neu, mit zeigt er „Die KI hat die Datei geändert.“ und „Neu laden“, bei Löschen „Speichern legt sie neu an“. Änderungen mit `source: 'user'` ignoriert er, sonst meldet das eigene Speichern einen Konflikt. Nur ein Löschen durch den Nutzer schließt den Viewer.
+- `file_changed` auf die offene Datei, von der KI oder aus einem anderen Tab mit demselben Schlüssel: ohne ungespeicherte Änderungen lädt der Viewer still neu, mit zeigt er „Die Datei wurde geändert.“ und „Neu laden“, bei Löschen „Speichern legt sie neu an“. Solange das eigene Speichern läuft, ignoriert er Änderungen mit `source: 'user'`, das ist das Echo des eigenen `PUT`. Ein Löschen durch den Nutzer schließt den Viewer, außer er hat ungespeicherte Änderungen.
 - Ungespeicherte Änderungen schützen `confirm()` beim Schließen und Wechseln der Datei und `beforeunload` beim Neuladen der Seite.
 
 **Upload** (`upload.js`): Büroklammer (`#file-input`), Drag and Drop auf die ganze Seite mit `#drop-overlay` und Einfügen in eines der beiden Eingabefelder.

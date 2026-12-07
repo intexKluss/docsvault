@@ -23,7 +23,9 @@ var bodyEl = document.getElementById('file-viewer-body');
 var viewedChatId = null;
 var viewedFile = null;
 var loadedText = null;
+var lineBreak = '\n';
 var editing = false;
+var saving = false;
 var editorEl = null;
 var loadRequestId = 0;
 var statusTimer = null;
@@ -78,15 +80,17 @@ export function noticeFileChange(chatId, fileChange) {
     return;
   }
 
-  if (fileChange.source === 'user') {
-    if (fileChange.change === 'deleted') {
-      hideViewer();
-    }
+  if (fileChange.source === 'user' && saving) {
     return;
   }
 
   if (isDirty()) {
     showConflict(fileChange.change);
+    return;
+  }
+
+  if (fileChange.source === 'user' && fileChange.change === 'deleted') {
+    hideViewer();
     return;
   }
 
@@ -152,7 +156,7 @@ function loadFile() {
     });
   }).catch(function () {
     return { error: LOAD_FAILED_MESSAGE };
-  }).then(function (content) {
+  }).then(function (loadResult) {
     if (requestId !== loadRequestId) {
       return;
     }
@@ -163,20 +167,24 @@ function loadFile() {
     }
 
     showStatus('', '');
-    if (content.error) {
-      showMessage(content.error, 'error');
+    if (loadResult.error) {
+      showMessage(loadResult.error, 'error');
       return;
     }
-    if (content.imageUrl) {
-      showImage(content.imageUrl);
+    if (loadResult.imageUrl) {
+      showImage(loadResult.imageUrl);
       return;
     }
-    if (content.binary) {
+    if (loadResult.binary) {
       showMessage(BINARY_HINT, '');
       return;
     }
 
-    loadedText = content.text;
+    lineBreak = '\n';
+    if (loadResult.text.includes('\r\n')) {
+      lineBreak = '\r\n';
+    }
+    loadedText = loadResult.text.replace(/\r\n?/g, '\n');
     if (editing) {
       editorEl.value = loadedText;
       return;
@@ -209,11 +217,11 @@ function showButtons(mode) {
 
 function showConflict(change) {
   if (change === 'deleted') {
-    showStatus('Die KI hat die Datei gelöscht. Speichern legt sie neu an.', 'conflict');
+    showStatus('Die Datei wurde gelöscht. Speichern legt sie neu an.', 'conflict');
     return;
   }
 
-  showStatus('Die KI hat die Datei geändert.', 'conflict');
+  showStatus('Die Datei wurde geändert.', 'conflict');
   var reloadButton = document.createElement('button');
   reloadButton.type = 'button';
   reloadButton.textContent = 'Neu laden';
@@ -271,10 +279,11 @@ function saveText() {
   saveButtonEl.disabled = true;
   cancelButtonEl.disabled = true;
   showStatus('Wird gespeichert...', '');
+  saving = true;
   apiFetch(fileUrl(chatId, file.path), {
     method: 'PUT',
     headers: { 'Content-Type': 'text/plain; charset=utf-8' },
-    body: text,
+    body: text.replaceAll('\n', lineBreak),
   }).then(function (response) {
     if (!response.ok) {
       return readErrorMessage(response);
@@ -283,6 +292,7 @@ function saveText() {
   }).catch(function () {
     return SAVE_FAILED_MESSAGE;
   }).then(function (errorMessage) {
+    saving = false;
     saveButtonEl.disabled = false;
     cancelButtonEl.disabled = false;
     if (file !== viewedFile) {

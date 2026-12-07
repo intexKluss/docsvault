@@ -1,5 +1,6 @@
 import { apiFetch } from './api.js';
 import { formatSize, readErrorMessage } from './fileApi.js';
+import { SVG_ALERT, SVG_CLOSE, SVG_FILE, SVG_SPINNER } from './icons.js';
 
 var MAX_FILE_BYTES = 10 * 1024 * 1024;
 var MAX_ATTACHMENTS = 10;
@@ -9,10 +10,6 @@ var TOO_MANY_MESSAGE = 'Höchstens 10 Anhänge pro Nachricht';
 var NO_CHAT_MESSAGE = 'Der Chat für den Upload konnte nicht angelegt werden.';
 var UPLOAD_FAILED_MESSAGE = 'Upload fehlgeschlagen. Prüf die Verbindung.';
 
-var SVG_FILE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/></svg>';
-var SVG_SPINNER = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10" stroke-dasharray="20 44"/></svg>';
-var SVG_ALERT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>';
-var SVG_CLOSE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
 var CHIP_ICONS = { uploading: SVG_SPINNER, done: SVG_FILE, error: SVG_ALERT };
 
 var attachments = [];
@@ -27,12 +24,12 @@ export function initUpload({ ensureChat, onStateChange }) {
   var fileInputEl = document.getElementById('file-input');
   var dropOverlayEl = document.getElementById('drop-overlay');
 
-  document.getElementById('landing-attach').addEventListener('click', function () {
-    fileInputEl.click();
-  });
-  document.getElementById('chat-attach').addEventListener('click', function () {
-    fileInputEl.click();
-  });
+  var pickButtonIds = ['landing-attach', 'chat-attach', 'file-upload'];
+  for (var pickIndex = 0; pickIndex < pickButtonIds.length; pickIndex++) {
+    document.getElementById(pickButtonIds[pickIndex]).addEventListener('click', function () {
+      fileInputEl.click();
+    });
+  }
   fileInputEl.addEventListener('change', function () {
     addFiles(fileInputEl.files);
     fileInputEl.value = '';
@@ -184,9 +181,6 @@ function createChip(attachment) {
   var chipEl = document.createElement('span');
   chipEl.className = 'attachment-chip';
   chipEl.dataset.state = attachment.state;
-  if (attachment.path) {
-    chipEl.dataset.path = attachment.path;
-  }
 
   var iconEl = document.createElement('span');
   iconEl.className = 'attachment-chip-icon';
