@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { WebSocketServer } from 'ws';
 import { requireToken, wsAuthOk } from './http/auth.js';
-import { apiRateLimit, createApiRouter } from './http/apiRoutes.js';
+import { createApiRouter, createRateLimit } from './http/apiRoutes.js';
 import { createWorkspaceRouter } from './http/workspaceRoutes.js';
 import { trackVaultChanges } from './vault/changeTracker.js';
 import { ChatService } from './chat/chatService.js';
@@ -104,6 +104,7 @@ export async function createServer(options = {}) {
   mkdirSync(codexCwd, { recursive: true });
   var bridge = options.bridge ?? new CodexBridge(vaultsByPrefix, { cwd: codexCwd });
   var rateLimiter = new RateLimiter(config);
+  var mcpRateLimit = createRateLimit(readIntEnv('MCP_RATE_LIMIT_PER_MIN', 300));
   var chatService = new ChatService({ bridge, chatStore, vaultsByPrefix, maxActiveTurns: config.maxSessions });
 
   var app = express();
@@ -133,11 +134,11 @@ export async function createServer(options = {}) {
 
   app.use(createApiRouter(vaultRegistry, dataDir));
   app.use(createWorkspaceRouter(chatStore, chatService));
-  app.get('/sse', apiRateLimit, catchRouteErrors('/sse', function (req, res) {
+  app.get('/sse', mcpRateLimit, catchRouteErrors('/sse', function (req, res) {
     return handleSseGet(req, res, vaultRegistry);
   }));
-  app.post('/messages', apiRateLimit, catchRouteErrors('/messages', handleSsePost));
-  app.post('/mcp', apiRateLimit, catchRouteErrors('/mcp', function (req, res) {
+  app.post('/messages', mcpRateLimit, catchRouteErrors('/messages', handleSsePost));
+  app.post('/mcp', mcpRateLimit, catchRouteErrors('/mcp', function (req, res) {
     return handleStreamablePost(req, res, vaultRegistry);
   }));
   app.get('/mcp', function (req, res) {

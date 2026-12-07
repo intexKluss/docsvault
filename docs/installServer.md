@@ -95,7 +95,8 @@ docker inspect --format='{{.State.Health.Status}}' docsvault
 | `MAX_SSE_SESSIONS` | `100` | Gleichzeitige MCP Verbindungen über SSE |
 | `MAX_MESSAGE_LENGTH` | `20000` | Zeichen pro Chat Nachricht. Der Web Chat selbst prüft fest auf 20000 |
 | `RATE_LIMIT_PER_MIN` | `10` | Nachrichten, neue, geöffnete, umbenannte und gelöschte Chats, Abbrüche und Bug Reports pro Minute und IP |
-| `API_RATE_LIMIT_PER_MIN` | `60` | Requests auf `/api`, `/mcp`, `/sse` und `/messages` pro Minute und IP, zusammen gezählt. Der Chat Endpunkt `/mcp/chat` zählt nicht |
+| `API_RATE_LIMIT_PER_MIN` | `60` | Requests auf `/api` pro Minute und IP |
+| `MCP_RATE_LIMIT_PER_MIN` | `300` | Requests auf `/mcp`, `/sse` und `/messages` pro Minute und IP, zusammen gezählt und getrennt von `/api`. Coding Agents rufen bei einer Recherche schnell viele Tools auf. Der Chat Endpunkt `/mcp/chat` zählt nicht |
 | `ALLOWED_ORIGINS` | kein | Weitere erlaubte WebSocket Origins, mit Komma getrennt. Same origin ist immer erlaubt |
 | `ALLOW_NO_ORIGIN` | kein | Jeder Wert erlaubt WebSocket Verbindungen ohne Origin Header, also Clients außerhalb des Browsers |
 | `TRUST_PROXY` | kein | Express `trust proxy` hinter einem Reverse Proxy, zum Beispiel `loopback` oder die Anzahl der Proxies. `true` wird zu `loopback`, eine reine Zahl geht als Zahl an Express. REST, MCP und WebSocket bestimmen die Client IP damit gleich |

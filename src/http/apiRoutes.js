@@ -2,19 +2,9 @@ import { Router } from 'express';
 import { readChangeHistory, readChangeEntry } from '../vault/changeTracker.js';
 import { readIntEnv } from './env.js';
 
-var API_RATE_LIMIT = readIntEnv('API_RATE_LIMIT_PER_MIN', 60);
 var RATE_LIMIT_WINDOW_MS = 60000;
 
-var apiRateCounts = new Map();
-
-setInterval(function () {
-  var now = Date.now();
-  for (var [ip, entry] of apiRateCounts) {
-    if (now > entry.resetAt) {
-      apiRateCounts.delete(ip);
-    }
-  }
-}, RATE_LIMIT_WINDOW_MS).unref();
+var apiRateLimit = createRateLimit(readIntEnv('API_RATE_LIMIT_PER_MIN', 60));
 
 export function createApiRouter(vaultRegistry, dataDir) {
   var router = Router();
@@ -43,21 +33,33 @@ export function createApiRouter(vaultRegistry, dataDir) {
   return router;
 }
 
-export function apiRateLimit(req, res, next) {
-  var ip = req.ip || req.socket.remoteAddress || 'unknown';
-  var now = Date.now();
-  var entry = apiRateCounts.get(ip);
-  if (!entry || now > entry.resetAt) {
-    entry = { count: 0, resetAt: now + RATE_LIMIT_WINDOW_MS };
-    apiRateCounts.set(ip, entry);
-  }
+export function createRateLimit(limitPerMinute) {
+  var rateCounts = new Map();
+  setInterval(function () {
+    var now = Date.now();
+    for (var [ip, entry] of rateCounts) {
+      if (now > entry.resetAt) {
+        rateCounts.delete(ip);
+      }
+    }
+  }, RATE_LIMIT_WINDOW_MS).unref();
 
-  entry.count++;
-  if (entry.count > API_RATE_LIMIT) {
-    return res.status(429).json({ error: 'Rate limit exceeded. Try again later.' });
-  }
+  return function (req, res, next) {
+    var ip = req.ip || req.socket.remoteAddress || 'unknown';
+    var now = Date.now();
+    var entry = rateCounts.get(ip);
+    if (!entry || now > entry.resetAt) {
+      entry = { count: 0, resetAt: now + RATE_LIMIT_WINDOW_MS };
+      rateCounts.set(ip, entry);
+    }
 
-  next();
+    entry.count++;
+    if (entry.count > limitPerMinute) {
+      return res.status(429).json({ error: 'Rate limit exceeded. Try again later.' });
+    }
+
+    next();
+  };
 }
 
 function registerVaultRoutes(router, vault, dataDir) {
