@@ -32,3 +32,16 @@ export class RateLimiter {
     }
   }
 }
+
+export function createRateLimit(limitPerMinute) {
+  var rateLimiter = new RateLimiter(limitPerMinute);
+  return function (req, res, next) {
+    try {
+      rateLimiter.checkRateLimit(req.ip || req.socket.remoteAddress || 'unknown');
+    } catch {
+      return res.status(429).json({ error: 'Rate limit exceeded. Try again later.' });
+    }
+
+    next();
+  };
+}

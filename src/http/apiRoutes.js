@@ -1,8 +1,8 @@
 import { Router } from 'express';
+import { createRateLimit } from '../chat/rateLimiter.js';
 import { readChangeHistory, readChangeEntry } from '../vault/changeTracker.js';
 import { readIntEnv } from './env.js';
 
-var RATE_LIMIT_WINDOW_MS = 60000;
 var FILE_LIST_PATH = /^\/chats\/[^/]+\/files$/;
 
 var apiRateLimit = createRateLimit(readIntEnv('API_RATE_LIMIT_PER_MIN', 60));
@@ -39,35 +39,6 @@ export function createApiRouter(vaultRegistry, dataDir, fileListRateLimit) {
   });
 
   return router;
-}
-
-export function createRateLimit(limitPerMinute) {
-  var rateCounts = new Map();
-  setInterval(function () {
-    var now = Date.now();
-    for (var [ip, entry] of rateCounts) {
-      if (now > entry.resetAt) {
-        rateCounts.delete(ip);
-      }
-    }
-  }, RATE_LIMIT_WINDOW_MS).unref();
-
-  return function (req, res, next) {
-    var ip = req.ip || req.socket.remoteAddress || 'unknown';
-    var now = Date.now();
-    var entry = rateCounts.get(ip);
-    if (!entry || now > entry.resetAt) {
-      entry = { count: 0, resetAt: now + RATE_LIMIT_WINDOW_MS };
-      rateCounts.set(ip, entry);
-    }
-
-    entry.count++;
-    if (entry.count > limitPerMinute) {
-      return res.status(429).json({ error: 'Rate limit exceeded. Try again later.' });
-    }
-
-    next();
-  };
 }
 
 function registerVaultRoutes(router, vault, dataDir) {
