@@ -281,10 +281,6 @@ export function completeItem(entry) {
 
   var liveItem = liveItems[entry.id];
   delete liveItems[entry.id];
-  var dirtyIndex = dirtyItemIds.indexOf(entry.id);
-  if (dirtyIndex > -1) {
-    dirtyItemIds.splice(dirtyIndex, 1);
-  }
 
   if (entry.kind === 'tool') {
     finishToolCard(liveItem.element, entry);
