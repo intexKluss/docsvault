@@ -299,7 +299,7 @@ Ist `part` eines Reasoning Deltas größer als der letzte Teil, steht vor dem De
 | `GET /api/chats/:chatId/files` | | `200 { files: [{ path, size, modifiedAt, type: 'image'\|'pdf'\|'file' }], usedBytes, maxBytes, maxFileBytes }` |
 | `GET /api/chats/:chatId/files/*path` | | Rohbytes, Content Types siehe unten |
 | `PUT /api/chats/:chatId/files/*path` | Rohbytes, der Editor schickt `text/plain; charset=utf-8` | `200 { change }`, danach `notifyFileChange(..., 'user')` |
-| `POST /api/chats/:chatId/uploads?name=<Dateiname>` | Rohbytes | `201 { file: { path, size, type } }`, Name bereinigt und eindeutig (`bericht (2).pdf`), danach `notifyFileChange` |
+| `POST /api/chats/:chatId/uploads?name=<Dateiname>` | Rohbytes | `201 { file: { path, size, type } }`, Name bereinigt, auf 90 Zeichen gekürzt, ohne ein Zeichen außerhalb der BMP zu teilen, und eindeutig (`bericht (2).pdf`), danach `notifyFileChange` |
 | `DELETE /api/chats/:chatId/files/*path` | | `200 { change }`, danach `notifyFileChange` |
 
 - Ungültiger Schlüssel: `401 { error: 'Kein gültiger Schlüssel.' }`. Fremder oder unbekannter Chat: `404`.

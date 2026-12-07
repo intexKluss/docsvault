@@ -373,6 +373,14 @@ describe('workspace', function () {
       assert.equal(uniqueWorkspaceName(workspaceDir, 'z'.repeat(89) + ' .' + 'q'.repeat(20)), 'z'.repeat(89));
     });
 
+    it('never cuts a letter outside the basic plane in half', function () {
+      var cleanName = uniqueWorkspaceName(workspaceDir, 'a'.repeat(85) + '𝐀𝐀𝐀.txt');
+
+      assert.equal(cleanName, 'a'.repeat(85) + '.txt');
+      assert.equal(uniqueWorkspaceName(workspaceDir, 'a' + '𠀀'.repeat(60)), 'a' + '𠀀'.repeat(44));
+      assert.equal(resolveWorkspacePath(workspaceDir, cleanName), resolve(workspaceDir, cleanName));
+    });
+
     it('produces names that pass the path jail', function () {
       var names = ['..\\..\\evil:name?.js', 'a\u0000b', 'con', '  .  ', 'x'.repeat(150) + '.pdf', 'Bericht 2026|final*.docx'];
       for (var nameIndex = 0; nameIndex < names.length; nameIndex++) {

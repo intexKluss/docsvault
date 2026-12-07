@@ -153,7 +153,11 @@ export function uniqueWorkspaceName(workspaceDir, fileName) {
     if (keptExtension.length > MAX_KEPT_EXTENSION_LENGTH) {
       keptExtension = '';
     }
-    cleanName = cleanName.slice(0, MAX_UPLOAD_NAME_LENGTH - keptExtension.length) + keptExtension;
+    var keptLength = MAX_UPLOAD_NAME_LENGTH - keptExtension.length;
+    if (cleanName.codePointAt(keptLength - 1) > 0xffff) {
+      keptLength--;
+    }
+    cleanName = cleanName.slice(0, keptLength) + keptExtension;
   }
   cleanName = cleanName.trim().replace(/[. ]+$/, '');
   if (!cleanName) {
