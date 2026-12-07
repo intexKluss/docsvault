@@ -145,9 +145,7 @@ export class ChatService {
       throw workspaceError(404, CHAT_MISSING_MESSAGE);
     }
 
-    var chat = this.#summarize(meta);
-    this.#emit(keyHash, { type: 'chat_updated', chat });
-    return chat;
+    this.#emit(keyHash, { type: 'chat_updated', chat: this.#summarize(meta) });
   }
 
   async deleteChat(keyHash, chatId) {
