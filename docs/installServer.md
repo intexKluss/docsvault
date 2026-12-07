@@ -95,7 +95,7 @@ docker inspect --format='{{.State.Health.Status}}' docsvault
 | `MAX_SSE_SESSIONS` | `100` | Gleichzeitige MCP Verbindungen über SSE |
 | `MAX_MESSAGE_LENGTH` | `20000` | Zeichen pro Chat Nachricht. Der Web Chat selbst prüft fest auf 20000 |
 | `RATE_LIMIT_PER_MIN` | `10` | Nachrichten, neue, umbenannte und gelöschte Chats sowie Bug Reports pro Minute und IP. Chats öffnen und Abbrechen zählen getrennt, fest 120 pro Minute und IP |
-| `API_RATE_LIMIT_PER_MIN` | `60` | Requests auf `/api` pro Minute und IP |
+| `API_RATE_LIMIT_PER_MIN` | `60` | Requests auf `/api` pro Minute und IP. Die Dateiliste eines Chats zählt getrennt, fest 120 pro Minute und IP |
 | `MCP_RATE_LIMIT_PER_MIN` | `300` | Requests auf `/mcp`, `/sse` und `/messages` pro Minute und IP, zusammen gezählt und getrennt von `/api`. Coding Agents rufen bei einer Recherche schnell viele Tools auf. Der Chat Endpunkt `/mcp/chat` zählt nicht |
 | `ALLOWED_ORIGINS` | kein | Weitere erlaubte WebSocket Origins, mit Komma getrennt. Same origin ist immer erlaubt |
 | `ALLOW_NO_ORIGIN` | kein | Jeder Wert erlaubt WebSocket Verbindungen ohne Origin Header, also Clients außerhalb des Browsers |

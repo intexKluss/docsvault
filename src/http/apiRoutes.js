@@ -3,12 +3,20 @@ import { readChangeHistory, readChangeEntry } from '../vault/changeTracker.js';
 import { readIntEnv } from './env.js';
 
 var RATE_LIMIT_WINDOW_MS = 60000;
+var FILE_LIST_PATH = /^\/chats\/[^/]+\/files$/;
 
 var apiRateLimit = createRateLimit(readIntEnv('API_RATE_LIMIT_PER_MIN', 60));
 
-export function createApiRouter(vaultRegistry, dataDir) {
+export function createApiRouter(vaultRegistry, dataDir, fileListRateLimit) {
   var router = Router();
-  router.use('/api', apiRateLimit);
+  router.use('/api', function (req, res, next) {
+    if (req.method === 'GET' && FILE_LIST_PATH.test(req.path)) {
+      fileListRateLimit(req, res, next);
+      return;
+    }
+
+    apiRateLimit(req, res, next);
+  });
 
   router.get('/api/health', function (req, res) {
     res.json({ status: 'ok', vaults: vaultRegistry.length });

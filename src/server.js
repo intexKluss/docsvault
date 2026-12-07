@@ -132,7 +132,7 @@ export async function createServer(options = {}) {
     requireToken(req, res, next);
   });
 
-  app.use(createApiRouter(vaultRegistry, dataDir));
+  app.use(createApiRouter(vaultRegistry, dataDir, createRateLimit(FLOOD_LIMIT_PER_MIN)));
   app.use(createWorkspaceRouter(chatStore, chatService));
   app.get('/sse', mcpRateLimit, catchRouteErrors('/sse', function (req, res) {
     return handleSseGet(req, res, vaultRegistry);
