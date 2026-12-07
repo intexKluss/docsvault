@@ -70,14 +70,12 @@ export function takeAttachments() {
 
   attachments = [];
   renderChips();
-  updateSendButtons();
   return taken;
 }
 
 export function restoreAttachments(restored) {
   attachments = restored.concat(attachments);
   renderChips();
-  updateSendButtons();
 }
 
 export function isUploading() {
@@ -92,7 +90,6 @@ export function isUploading() {
 export function clearAttachments() {
   attachments = [];
   renderChips();
-  updateSendButtons();
 }
 
 function pasteFiles(event) {
@@ -135,7 +132,6 @@ function addFiles(fileList) {
   }
 
   renderChips();
-  updateSendButtons();
   if (uploads.length === 0) {
     return;
   }
@@ -149,7 +145,6 @@ function addFiles(fileList) {
       failAttachment(uploads[uploadIndex].attachment, NO_CHAT_MESSAGE);
     }
     renderChips();
-    updateSendButtons();
   });
 }
 
@@ -175,6 +170,7 @@ function renderChips() {
       containerEl.appendChild(createChip(attachments[attachmentIndex]));
     }
   }
+  updateSendButtons();
 }
 
 function createChip(attachment) {
@@ -212,7 +208,6 @@ function createChip(attachment) {
   removeButton.addEventListener('click', function () {
     attachments.splice(attachments.indexOf(attachment), 1);
     renderChips();
-    updateSendButtons();
   });
 
   chipEl.append(iconEl, textEl, removeButton);
@@ -238,6 +233,5 @@ function uploadFile(chatId, attachment, file) {
     failAttachment(attachment, UPLOAD_FAILED_MESSAGE);
   }).then(function () {
     renderChips();
-    updateSendButtons();
   });
 }
