@@ -182,12 +182,14 @@ describe('docsvault_check', function () {
 
     assert.equal(result.isError, undefined);
     assert.equal(result.content[0].text, '1 Fehler in code.js\nZeile 2, Spalte 6: Property \'getFieldValu\' does not exist on type \'DocFile\'. Did you mean \'getFieldValue\'? (TS2551)');
+    assert.deepEqual(result.structuredContent, { errorCount: 1 });
   });
 
   it('says when the code is clean', async function () {
     var result = await externalClient.callTool({ name: 'docsvault_check', arguments: { code: 'return context.file.getFieldValue(\'refid\');\n' } });
 
     assert.equal(result.content[0].text, 'Keine Fehler in code.js.');
+    assert.deepEqual(result.structuredContent, { errorCount: 0 });
   });
 
   it('lists at most 50 errors', async function () {
