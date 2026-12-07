@@ -54,7 +54,8 @@ export function registerWorkspaceTools(server, chat) {
         }
         try {
           var pdf = await readWorkspacePdf(file.buffer, startIndex, endLine, MAX_READ_CHARS);
-        } catch {
+        } catch (err) {
+          console.warn(`[workspace] ${chat.id} ${file.path} pdf not readable: ${err.message}`);
           throw new Error('Das PDF ist nicht lesbar.');
         }
 

@@ -162,6 +162,16 @@ describe('workspace tools', function () {
       assert.ok(longestPause < 200, `event loop paused for ${longestPause}ms`);
     });
 
+    it('logs why a pdf is not readable', async function (testContext) {
+      var warn = testContext.mock.method(console, 'warn', function () {});
+      writeFileSync(join(workspaceDir, 'kaputt.pdf'), 'kein pdf');
+
+      await callTool('workspace_read', { path: 'kaputt.pdf' });
+
+      assert.equal(warn.mock.callCount(), 1);
+      assert.match(warn.mock.calls[0].arguments[0], /^\[workspace\] chat-1 kaputt\.pdf pdf not readable: \S/);
+    });
+
     it('stops a pdf that unpacks into too much memory', async function () {
       writeFileSync(join(workspaceDir, 'bombe.pdf'), createInflatingPdf(1024));
 
