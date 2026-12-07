@@ -43,7 +43,7 @@ src/
     lineDiff.js             Zeilendiff und Hunks für die Änderungsansicht
 public/
   index.html                Startseite, Chat, beide Seitenleisten und Dateiviewer
-  theme.js                  setzt das Theme vor dem ersten Rendern, auf allen Seiten
+  theme.js                  setzt Theme und gespeicherte Panelbreiten vor dem ersten Rendern
   chat/app.js               Hauptablauf: WebSocket Client, Chats, Senden, Status
   chat/api.js               hält den API Token, fetch mit Browser Schlüssel und Token (apiFetch)
   chat/browserKey.js        Browser Schlüssel in localStorage (getBrowserKey)
@@ -55,6 +55,7 @@ public/
   chat/fileApi.js           Datei URL, Fehlermeldungen und Größen für den Arbeitsordner
   chat/markdownRenderer.js  Markdown zu HTML (marked und DOMPurify)
   chat/icons.js             SVG Icons, die mehrere Module brauchen
+  chat/panelResize.js       Ziehgriffe für die Breite von Seitenleisten und Viewer
   changes.html              Änderungsansicht, Code in changes/
   help/                     Hilfe zum Verbinden der Coding Agents, Kapitel in help/chapters/
   style.css                 gemeinsames Styling, hell und dunkel
@@ -450,6 +451,7 @@ Mit `DATA_DIR` vergleicht `src/vault/changeTracker.js` bei jedem Start die Markd
 
 - Die Seitenleiste ist auf breiten Fenstern eine Spalte und lässt sich zuklappen, sie gleitet dabei per `margin-left` heraus und der Chat wächst mit. Unter 800 px ist sie eine Schublade mit Abdunklung, die per `transform` hereinfährt, ein Klick auf einen Chat schließt sie. Animiert wird erst ab dem ersten Klick (`sidebar-animate`), damit der Startzustand nicht ins Bild fährt, und mit `prefers-reduced-motion` gar nicht.
 - `#btn-new-chat` im Chat Header bleibt, erscheint aber nur bei zugeklappter Seitenleiste. Sonst reicht `#sidebar-new-chat`.
+- Linke Seitenleiste, Dateileiste und Viewer haben am Rand einen Ziehgriff (`.resize-handle`, `role="separator"`). `makeResizable(handleEl, panel)` aus `panelResize.js` zieht per Pointer Events mit Pointer Capture oder per Pfeiltaste in 16 px Schritten am fokussierten Griff, begrenzt auf Min und Max (Chatliste 200 bis 480 px, Dateileiste 200 bis 520 px, Viewer 280 bis 1200 px) und setzt die CSS Variable am `<html>`. Beim Ziehen verhindert `body.resizing` die Textauswahl. Die Breite landet in `localStorage` (`docsvaultSidebarWidth`, `docsvaultFilesWidth`, `docsvaultViewerWidth`), `theme.js` setzt sie vor dem ersten Rendern wieder. Unter 800 px gibt es keine Griffe, für den Viewer unter 900 px.
 - Startansicht, Chat und Schlüsselhinweis liegen in `.main-column`. Der Hinweis steht dort unten mittig, also mittig zur Chatspalte und nicht zur ganzen Seite.
 - `.hidden` blendet in `style.css` jedes Element mit `display: none !important` aus. Ausblenden mit Übergang läuft über `.faded`, etwa beim Status der Startansicht und beim Scrollbutton.
 

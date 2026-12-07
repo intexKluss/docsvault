@@ -4,6 +4,7 @@ import { renderChatList } from './chatList.js';
 import { initTurnView, renderChat, addUserMessage, confirmUserMessage, removeUserMessage, startTurn, startItem, appendDelta, showToolProgress, completeItem, showFileChange, finishTurn, appendNotice, scrollToBottom } from './turnView.js';
 import { showChatFiles, applyFileChange } from './filePanel.js';
 import { initUpload, takeAttachments, restoreAttachments, isUploading, clearAttachments } from './upload.js';
+import { makeResizable } from './panelResize.js';
 import { SVG_SPINNER, SVG_CHECK, SVG_ALERT } from './icons.js';
 
 var PLACEHOLDERS = [
@@ -131,6 +132,9 @@ try {
 }
 
 initTurnView(messagesEl);
+makeResizable(document.getElementById('sidebar-resize'), { cssVar: '--sidebar-width', storageKey: 'docsvaultSidebarWidth', min: 200, max: 480, growsTo: 'right' });
+makeResizable(document.getElementById('files-resize'), { cssVar: '--files-width', storageKey: 'docsvaultFilesWidth', min: 200, max: 520, growsTo: 'left' });
+makeResizable(document.getElementById('viewer-resize'), { cssVar: '--file-viewer-width', storageKey: 'docsvaultViewerWidth', min: 280, max: 1200, growsTo: 'left' });
 initUpload({ ensureChat, onStateChange: updateSendButtons });
 updateThemeButtons();
 try {

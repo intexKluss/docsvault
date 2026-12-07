@@ -135,6 +135,7 @@ body.chat {
 }
 
 .sidebar {
+  position: relative;
   width: var(--sidebar-width);
   flex-shrink: 0;
   display: flex;
@@ -322,6 +323,45 @@ body.chat:not(.sidebar-hidden) #btn-new-chat {
 
 .sidebar-backdrop {
   display: none;
+}
+
+.resize-handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 5;
+  width: 8px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.resize-handle::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 3px;
+  width: 2px;
+  transition: background var(--dur-fast) var(--ease-out);
+}
+
+.resize-handle:hover::after,
+.resize-handle:active::after,
+.resize-handle:focus-visible::after {
+  background: var(--accent);
+}
+
+.resize-handle:focus-visible {
+  outline: none;
+}
+
+#sidebar-resize {
+  right: -4px;
+}
+
+body.resizing {
+  cursor: col-resize;
+  user-select: none;
 }
 
 .key-notice {
@@ -1577,6 +1617,10 @@ body.landing #chat {
 
   .sidebar-open-btn {
     display: flex;
+  }
+
+  .resize-handle {
+    display: none;
   }
 
   body.sidebar-hidden .sidebar {
