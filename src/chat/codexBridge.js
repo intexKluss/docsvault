@@ -423,13 +423,7 @@ export class CodexBridge {
 
     var error = null;
     if (turn.status === 'failed') {
-      if (mcpFailed) {
-        error = { message: DOCS_UNREACHABLE_MESSAGE };
-      } else if (turnError) {
-        error = describeTurnError(turnError, this.#rateLimits);
-      } else {
-        error = { message: GENERIC_MESSAGE };
-      }
+      error = describeTurnError(turnError, mcpFailed, this.#rateLimits);
     }
 
     console.log(`[codex] thread ${threadId} turn ${turn.id} ${turn.status} in ${turn.durationMs} ms`);
@@ -641,7 +635,14 @@ function logIgnored(method, params) {
   console.log(`[codex] ${method} ${JSON.stringify(params).slice(0, 500)}`);
 }
 
-function describeTurnError(turnError, rateLimits) {
+function describeTurnError(turnError, mcpFailed, rateLimits) {
+  if (mcpFailed) {
+    return { message: DOCS_UNREACHABLE_MESSAGE };
+  }
+  if (!turnError) {
+    return { message: GENERIC_MESSAGE };
+  }
+
   var errorKind = turnError.codexErrorInfo;
   if (errorKind && typeof errorKind === 'object') {
     errorKind = Object.keys(errorKind)[0];
