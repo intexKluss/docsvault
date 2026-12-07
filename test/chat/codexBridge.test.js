@@ -11,10 +11,10 @@ var PROJECT_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 var CODEX_CWD = join(PROJECT_ROOT, 'data', 'codexCwd');
 var PACKAGE_VERSION = JSON.parse(readFileSync(join(PROJECT_ROOT, 'package.json'), 'utf8')).version;
 var ENV_NAMES = ['CODEX_MODEL', 'CODEX_PATH', 'CODEX_AUTO_COMPACT_TOKENS', 'API_TOKEN', 'NO_PROXY', 'no_proxy'];
-var REGISTRY = [
-  { name: 'otris DOCUMENTS API', description: 'otris Doku.', toolPrefix: 'otris', path: '/x' },
-  { name: 'Intex Regeln', description: 'Firmenrichtlinien.', toolPrefix: 'intex_regeln', path: '/y' },
-];
+var REGISTRY = new Map([
+  ['otris', { name: 'otris DOCUMENTS API', description: 'otris Doku.', toolPrefix: 'otris', path: '/x' }],
+  ['intex_regeln', { name: 'Intex Regeln', description: 'Firmenrichtlinien.', toolPrefix: 'intex_regeln', path: '/y' }],
+]);
 var CHAT = { id: 'chat-1', threadId: null, vault: 'otris', mcpToken: 'token1' };
 var FAST_PREFIX = '[SCHNELL] Der Nutzer will eine zügige Antwort. Recherchiere gezielt und vermeide unnötige Toolaufrufe, aber kürze nie auf Kosten von Vollständigkeit oder fachlicher Präzision.\n\n';
 var THOROUGH_PREFIX = '[GRÜNDLICH] Recherchiere gründlich. Lies alle nach dem Rechercheprotokoll relevanten Dokumente vollständig. Prüfe Voraussetzungen, Versionshinweise und Konsistenz, bevor du antwortest.\n\n';

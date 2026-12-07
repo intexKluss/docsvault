@@ -79,8 +79,12 @@ export async function createServer(options = {}) {
     console.log(`[server] loaded ${vaultRegistry.length} vault(s): ${toolPrefixes}`);
   }
 
+  var vaultsByPrefix = new Map();
+  var vaultSummaries = [];
   for (var registryIndex = 0; registryIndex < vaultRegistry.length; registryIndex++) {
     var vault = vaultRegistry[registryIndex];
+    vaultsByPrefix.set(vault.toolPrefix, vault);
+    vaultSummaries.push({ toolPrefix: vault.toolPrefix, name: vault.name, description: vault.description });
     try {
       var pdfs = await loadPdfTexts(vault.path, dataDir);
       console.log(`[server] ${vault.toolPrefix}: ${pdfs.pdfCount} pdfs, ${pdfs.extracted} read anew`);
@@ -98,9 +102,9 @@ export async function createServer(options = {}) {
   chatStore.loadIndex();
   var codexCwd = join(chatDataDir, 'codexCwd');
   mkdirSync(codexCwd, { recursive: true });
-  var bridge = options.bridge ?? new CodexBridge(vaultRegistry, { cwd: codexCwd });
+  var bridge = options.bridge ?? new CodexBridge(vaultsByPrefix, { cwd: codexCwd });
   var rateLimiter = new RateLimiter(config);
-  var chatService = new ChatService({ bridge, chatStore, vaultRegistry, maxActiveTurns: config.maxSessions });
+  var chatService = new ChatService({ bridge, chatStore, vaultsByPrefix, maxActiveTurns: config.maxSessions });
 
   var app = express();
   var trustProxy = process.env.TRUST_PROXY;
@@ -188,7 +192,7 @@ export async function createServer(options = {}) {
       ws.isAlive = true;
     });
 
-    handleChatSocket(ws, req, { chatService, rateLimiter, vaultRegistry, config });
+    handleChatSocket(ws, req, { chatService, chatStore, bridge, rateLimiter, vaultSummaries });
   });
 
   return new Promise(function (resolve) {

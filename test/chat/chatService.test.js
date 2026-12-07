@@ -10,7 +10,7 @@ import { fakeBridge } from '../helpers/fakeBridge.js';
 
 var VALID_KEY = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJ0123-_x';
 var OTHER_KEY = 'ZYXWVUTSRQPONMLKJIHGFEDCBAzyxwvutsrqponmlkj';
-var VAULTS = [{ toolPrefix: 'otris', name: 'otris', description: 'Test' }];
+var VAULTS = new Map([['otris', { toolPrefix: 'otris', name: 'otris', description: 'Test' }]]);
 var DAY_MS = 24 * 60 * 60 * 1000;
 var MINUTE_MS = 60 * 1000;
 var WAIT_TIMEOUT_MS = 2000;
@@ -44,7 +44,7 @@ describe('ChatService', function () {
 
   function startService(bridgeOptions = {}, maxActiveTurns = 5) {
     var bridge = fakeBridge(bridgeOptions);
-    var service = new ChatService({ bridge, chatStore, vaultRegistry: VAULTS, maxActiveTurns });
+    var service = new ChatService({ bridge, chatStore, vaultsByPrefix: VAULTS, maxActiveTurns });
     var watcher = watchEvents(service);
     service.start();
     runningServices.push(service);

@@ -40,7 +40,7 @@ var TURN_ERROR_MESSAGES = {
 };
 
 export class CodexBridge {
-  #vaultRegistry;
+  #vaultsByPrefix;
   #cwd;
   #spawnProcess;
   #restartDelaysMs;
@@ -64,8 +64,8 @@ export class CodexBridge {
   #mcpFailedThreads = new Set();
   #foreignConfigLogged = false;
 
-  constructor(vaultRegistry, options = {}) {
-    this.#vaultRegistry = vaultRegistry;
+  constructor(vaultsByPrefix, options = {}) {
+    this.#vaultsByPrefix = vaultsByPrefix;
     this.#cwd = options.cwd;
     this.#spawnProcess = options.spawnProcess;
     this.#restartDelaysMs = options.restartDelaysMs || RESTART_DELAYS_MS;
@@ -133,12 +133,6 @@ export class CodexBridge {
       return chat.threadId;
     }
 
-    var chatVaults = [];
-    for (var vaultIndex = 0; vaultIndex < this.#vaultRegistry.length; vaultIndex++) {
-      if (this.#vaultRegistry[vaultIndex].toolPrefix === chat.vault) {
-        chatVaults.push(this.#vaultRegistry[vaultIndex]);
-      }
-    }
     var mcpServer = { url: 'http://127.0.0.1:' + this.#port + '/mcp/chat/' + chat.mcpToken, required: true };
     if (this.#apiToken) {
       mcpServer.bearer_token_env_var = 'API_TOKEN';
@@ -149,7 +143,7 @@ export class CodexBridge {
       approvalPolicy: 'on-request',
       approvalsReviewer: 'user',
       sandbox: 'read-only',
-      developerInstructions: buildSystemPrompt(chatVaults),
+      developerInstructions: buildSystemPrompt([this.#vaultsByPrefix.get(chat.vault)]),
       config: { mcp_servers: { [MCP_SERVER_NAME]: mcpServer } },
     };
 

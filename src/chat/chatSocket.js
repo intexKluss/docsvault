@@ -108,7 +108,7 @@ async function handleMessage(ws, req, rawMessage, services) {
       return;
     }
 
-    await handleReport(ws, msg, services.chatService);
+    await handleReport(ws, msg, services.chatStore);
     return;
   }
 
@@ -159,7 +159,7 @@ async function handleMessage(ws, req, rawMessage, services) {
   }
 }
 
-function handleHello(ws, msg, { chatService, vaultRegistry }) {
+function handleHello(ws, msg, { chatService, bridge, vaultSummaries }) {
   if (msg.protocol !== PROTOCOL_VERSION) {
     sendJson(ws, { type: 'error', message: 'Bitte lade die Seite neu, der Server wurde aktualisiert.' });
     return;
@@ -172,20 +172,14 @@ function handleHello(ws, msg, { chatService, vaultRegistry }) {
     return;
   }
 
-  var vaults = [];
-  for (var vaultIndex = 0; vaultIndex < vaultRegistry.length; vaultIndex++) {
-    var vault = vaultRegistry[vaultIndex];
-    vaults.push({ toolPrefix: vault.toolPrefix, name: vault.name, description: vault.description });
-  }
-
   ws.keyHash = keyHash;
   sendJson(ws, {
     type: 'welcome',
     protocol: PROTOCOL_VERSION,
-    vaults,
+    vaults: vaultSummaries,
     chats: chatService.listChats(keyHash),
-    aiStatus: chatService.bridge.status,
-    burnRate: chatService.bridge.burnRate,
+    aiStatus: bridge.status,
+    burnRate: bridge.burnRate,
   });
   ws.unsubscribe = chatService.subscribe(function (eventKeyHash, event) {
     deliverEvent(ws, eventKeyHash, event);
@@ -210,7 +204,7 @@ function sendReportError(ws, message) {
   sendJson(ws, { type: 'error', source: 'report', message });
 }
 
-async function handleReport(ws, msg, chatService) {
+async function handleReport(ws, msg, chatStore) {
   var description = '';
   if (typeof msg.description === 'string') {
     description = msg.description.trim();
@@ -220,7 +214,7 @@ async function handleReport(ws, msg, chatService) {
     return;
   }
 
-  var chat = chatService.chatStore.getChat(ws.keyHash, msg.chatId);
+  var chat = chatStore.getChat(ws.keyHash, msg.chatId);
   var chatId = null;
   var logIds = [];
   if (chat) {
