@@ -84,6 +84,12 @@ describe('workspace tools', function () {
       assert.equal(await callText('workspace_read', { path: 'a.txt', offset: 3 }), 'drei\nvier\n');
     });
 
+    it('takes a limit beyond 5000 lines instead of rejecting the call', async function () {
+      writeFileSync(join(workspaceDir, 'a.txt'), 'eins\nzwei\n');
+
+      assert.equal(await callText('workspace_read', { path: 'a.txt', limit: 20000 }), 'eins\nzwei\n');
+    });
+
     it('cuts long files at a line and names the line to go on with', async function () {
       writeFileSync(join(workspaceDir, 'long.txt'), ('x'.repeat(49) + '\n').repeat(1999) + 'x'.repeat(49));
 

@@ -35,7 +35,7 @@ export function registerWorkspaceTools(server, chat) {
     {
       path: PATH_SCHEMA,
       offset: z.number().int().min(1).optional().describe('First line, default 1.'),
-      limit: z.number().int().min(1).max(5000).optional().describe('Number of lines.'),
+      limit: z.number().int().min(1).optional().describe('Number of lines, output stops at 60000 characters.'),
     },
     READONLY_TOOL,
     async function (params) {
