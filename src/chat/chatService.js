@@ -20,6 +20,7 @@ export class ChatService {
   #listeners = new Set();
   #vaultPrefixes = new Set();
   #turns = new Map();
+  #deletingChats = new Set();
   #threadLastUsed = new Map();
   #changedFiles = new Map();
   #cleanupTimer = null;
@@ -91,6 +92,10 @@ export class ChatService {
   }
 
   openChat(keyHash, chatId) {
+    if (!this.#findChat(keyHash, chatId)) {
+      throw chatError(404, CHAT_MISSING_MESSAGE);
+    }
+
     var history = this.chatStore.readHistory(keyHash, chatId);
     if (!history) {
       throw chatError(404, CHAT_MISSING_MESSAGE);
@@ -157,7 +162,7 @@ export class ChatService {
   }
 
   async deleteChat(keyHash, chatId) {
-    if (!this.chatStore.getChat(keyHash, chatId)) {
+    if (!this.#findChat(keyHash, chatId)) {
       throw chatError(404, CHAT_MISSING_MESSAGE);
     }
 
@@ -167,14 +172,18 @@ export class ChatService {
     }
 
     if (turn) {
+      this.#deletingChats.add(chatId);
       try {
         await this.bridge.interruptTurn(turn.threadId, turn.turnId);
       } catch (err) {
         console.warn(`[chat] ${chatId} interrupt of ${turn.turnId} failed: ${err.message}`);
       }
+      this.#deletingChats.delete(chatId);
     }
 
-    this.#turns.delete(chatId);
+    if (this.#turns.get(chatId) === turn) {
+      this.#turns.delete(chatId);
+    }
     this.#changedFiles.delete(chatId);
     var meta = this.chatStore.deleteChat(keyHash, chatId);
     if (!meta) {
@@ -195,7 +204,7 @@ export class ChatService {
   }
 
   async sendMessage(keyHash, chatId, { clientMessageId, text, mode, attachments }) {
-    var chat = this.chatStore.getChat(keyHash, chatId);
+    var chat = this.#findChat(keyHash, chatId);
     if (!chat) {
       throw chatError(404, CHAT_MISSING_MESSAGE);
     }
@@ -258,7 +267,7 @@ export class ChatService {
         }
       }
 
-      chat = this.chatStore.getChat(keyHash, chatId);
+      chat = this.#findChat(keyHash, chatId);
       if (!chat) {
         throw chatError(404, CHAT_MISSING_MESSAGE);
       }
@@ -412,6 +421,14 @@ export class ChatService {
     }
   }
 
+  #findChat(keyHash, chatId) {
+    if (this.#deletingChats.has(chatId)) {
+      return null;
+    }
+
+    return this.chatStore.getChat(keyHash, chatId);
+  }
+
   #removeInactiveChats() {
     var removedChats = this.chatStore.removeInactiveChats(Date.now(), INACTIVE_CHAT_MS);
     for (var removedIndex = 0; removedIndex < removedChats.length; removedIndex++) {
@@ -476,6 +493,10 @@ export class ChatService {
         var notice = { kind: 'notice', id: randomUUID(), text: 'Der bisherige Gesprächskontext ist verloren gegangen.', at: new Date().toISOString() };
         this.chatStore.appendHistory(turn.keyHash, turn.chatId, notice);
         this.#emit(turn.keyHash, { type: 'item_completed', chatId: turn.chatId, entry: notice });
+      }
+
+      if (this.#turns.get(turn.chatId) !== turn) {
+        return;
       }
 
       var turnId = await this.bridge.startTurn(threadId, { ...input, changedFiles: this.#changedFiles.get(turn.chatId) || [] });

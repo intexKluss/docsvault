@@ -288,14 +288,12 @@ describe('ChatService', function () {
     it('leaves no turn behind when storing the message fails', async function (testContext) {
       var { bridge, service, watcher } = startService();
       var chat = service.createChat(keyHash, 'otris', 'request-1');
-      var appendHistory = chatStore.appendHistory;
       var appendMock = testContext.mock.method(chatStore, 'appendHistory', function () {
         throw new Error('ENOSPC: no space left on device');
       });
 
       await assert.rejects(service.sendMessage(keyHash, chat.id, message('m1', 'Frage')), /ENOSPC/);
       appendMock.mock.restore();
-      assert.equal(chatStore.appendHistory, appendHistory);
       assert.equal(service.listChats(keyHash)[0].running, false);
 
       await service.sendMessage(keyHash, chat.id, message('m2', 'Nochmal'));
@@ -662,6 +660,75 @@ describe('ChatService', function () {
       assert.deepEqual(callsOf(bridge, 'deleteThread')[0].args, ['thread-1']);
       assert.equal(chatStore.getChat(keyHash, chat.id), null);
       assert.equal(service.listChats(keyHash).length, 0);
+    });
+
+    it('rejects messages and open_chat while a running chat is being deleted', async function () {
+      var { bridge, service, watcher } = startService({ holdTurns: true });
+      var chat = service.createChat(keyHash, 'otris', 'request-1');
+      await service.sendMessage(keyHash, chat.id, message('m1', 'Frage'));
+      await waitForEvent(watcher, 'turn_started');
+      var interrupt = deferred();
+      bridge.interruptTurn = function (threadId, turnId) {
+        bridge.emit({ type: 'turnCompleted', threadId, turnId, status: 'interrupted', durationMs: 1, error: null });
+        return interrupt.promise;
+      };
+
+      var deleted = service.deleteChat(keyHash, chat.id);
+      await assert.rejects(service.sendMessage(keyHash, chat.id, message('m2', 'Schnell noch')), { status: 404 });
+      assert.throws(function () {
+        service.openChat(keyHash, chat.id);
+      }, { status: 404 });
+      await assert.rejects(service.deleteChat(keyHash, chat.id), { status: 404 });
+      interrupt.resolve();
+      await deleted;
+
+      assert.equal(callsOf(bridge, 'startTurn').length, 1);
+      assert.equal(chatStore.getChat(keyHash, chat.id), null);
+      assert.equal(service.listChats(keyHash).length, 0);
+    });
+
+    it('rejects a steered message whose turn ended while the chat is being deleted', async function () {
+      var { bridge, service, watcher } = startService({ holdTurns: true });
+      var chat = service.createChat(keyHash, 'otris', 'request-1');
+      await service.sendMessage(keyHash, chat.id, message('m1', 'Frage'));
+      await waitForEvent(watcher, 'turn_started');
+      var steer = deferred();
+      var interrupt = deferred();
+      bridge.steerTurn = function () {
+        return steer.promise;
+      };
+      bridge.interruptTurn = function () {
+        return interrupt.promise;
+      };
+
+      var steered = service.sendMessage(keyHash, chat.id, message('m2', 'Noch was'));
+      var deleted = service.deleteChat(keyHash, chat.id);
+      bridge.emit({ type: 'turnCompleted', threadId: 'thread-1', turnId: 'turn-1', status: 'interrupted', durationMs: 1, error: null });
+      steer.reject(bridgeError(STEER_FAILED_MESSAGE, 'no active turn', { stillActive: false }));
+
+      await assert.rejects(steered, { status: 404 });
+      interrupt.resolve();
+      await deleted;
+      assert.equal(callsOf(bridge, 'startTurn').length, 1);
+      assert.equal(chatStore.getChat(keyHash, chat.id), null);
+    });
+
+    it('does not start a turn that ended while its thread was loading', async function () {
+      var { bridge, service, watcher } = startService({ holdTurns: true });
+      var chat = service.createChat(keyHash, 'otris', 'request-1');
+      var threadStart = deferred();
+      bridge.ensureThread = function () {
+        return threadStart.promise;
+      };
+      await service.sendMessage(keyHash, chat.id, message('m1', 'Frage'));
+
+      bridge.emit({ type: 'status', state: 'restarting', message: 'Die KI wird neu gestartet. Bitte warte einen Moment.' });
+      await waitForEvent(watcher, 'turn_completed');
+      threadStart.resolve('thread-1');
+      await waitForEventLoop();
+
+      assert.equal(callsOf(bridge, 'startTurn').length, 0);
+      assert.equal(eventsOfType(watcher, 'turn_completed').length, 1);
     });
 
     it('lists only the chats of the key with their running state', async function () {
