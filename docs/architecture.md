@@ -297,7 +297,7 @@ Ist `part` eines Reasoning Deltas größer als der letzte Teil, steht vor dem De
 
 | Methode und Pfad | Body | Antwort |
 |---|---|---|
-| `GET /api/chats/:chatId/files` | | `200 { files: [{ path, size, modifiedAt, type: 'image'\|'pdf'\|'file' }], usedBytes, maxBytes, maxFileBytes }` |
+| `GET /api/chats/:chatId/files` | | `200 { files: [{ path, size, type: 'image'\|'pdf'\|'file' }], usedBytes, maxBytes }` |
 | `GET /api/chats/:chatId/files/*path` | | Rohbytes, Content Types siehe unten |
 | `PUT /api/chats/:chatId/files/*path` | Rohbytes, der Editor schickt `text/plain; charset=utf-8` | `200 { change }`, danach `notifyFileChange(..., 'user')` |
 | `POST /api/chats/:chatId/uploads?name=<Dateiname>` | Rohbytes | `201 { file: { path, size, type } }`, Name bereinigt, auf 90 Zeichen gekürzt, ohne ein Zeichen außerhalb der BMP zu teilen, und eindeutig (`bericht (2).pdf`), danach `notifyFileChange` |
@@ -325,7 +325,7 @@ Content Types bei `GET .../files/*path`:
 3. Die Registry auf den Vault des Chats einschränken.
 4. Zustandslos wie `/mcp`. `GET` und `DELETE` liefern 405.
 
-`createMcpServer(vaultRegistry, chat)` registriert die Vault Tools pro Vault und immer `docsvault_check`. `chat` fehlt bei `/mcp` und `/sse`, sonst ist es `{ id, keyHash, workspaceDir, notifyFileChange(change) }`, und dann kommen die `workspace_*` Tools dazu.
+`createMcpServer(vaultRegistry, chat)` registriert die Vault Tools pro Vault und immer `docsvault_check`. `chat` fehlt bei `/mcp` und `/sse`, sonst ist es `{ id, workspaceDir, notifyFileChange(change) }`, und dann kommen die `workspace_*` Tools dazu.
 
 Die Bridge gibt jedem Thread genau einen MCP Server mit: `docsvault_chat` mit der URL `http://127.0.0.1:<PORT>/mcp/chat/<mcpToken>` und `required: true`, bei gesetztem `API_TOKEN` zusätzlich `bearer_token_env_var: 'API_TOKEN'`. Der Token steckt im Pfad, nicht in einem Header. `127.0.0.1` und `localhost` stehen immer in `NO_PROXY`, damit ein gesetzter `HTTP_PROXY` den Aufruf samt Token nicht umleitet.
 

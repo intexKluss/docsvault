@@ -19,7 +19,6 @@ describe('workspace tools', function () {
     workspaceDir = join(workDir, 'files');
     var chat = {
       id: 'chat-1',
-      keyHash: 'key',
       workspaceDir,
       notifyFileChange: function (change) {
         changes.push(change);

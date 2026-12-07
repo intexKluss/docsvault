@@ -88,12 +88,8 @@ describe('workspace routes', function () {
       writeFileSync(join(workspaceDir, 'a.js'), 'var a;');
       var listing = await (await request('GET', `/api/chats/${chat.id}/files`)).json();
 
-      assert.deepEqual(await empty.json(), { files: [], usedBytes: 0, maxBytes: MAX_WORKSPACE_BYTES, maxFileBytes: MAX_FILE_BYTES });
-      assert.equal(listing.files.length, 1);
-      assert.equal(listing.files[0].path, 'a.js');
-      assert.equal(listing.files[0].size, 6);
-      assert.equal(listing.files[0].type, 'file');
-      assert.match(listing.files[0].modifiedAt, /^\d{4}-\d{2}-\d{2}T/);
+      assert.deepEqual(await empty.json(), { files: [], usedBytes: 0, maxBytes: MAX_WORKSPACE_BYTES });
+      assert.deepEqual(listing.files, [{ path: 'a.js', size: 6, type: 'file' }]);
       assert.equal(listing.usedBytes, 6);
     });
 

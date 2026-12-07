@@ -30,7 +30,7 @@ export function createWorkspaceRouter(chatStore, chatService) {
 
   router.get('/api/chats/:chatId/files', function (req, res) {
     var workspace = listWorkspace(res.locals.workspaceDir);
-    res.json({ files: workspace.files, usedBytes: workspace.usedBytes, maxBytes: MAX_WORKSPACE_BYTES, maxFileBytes: MAX_FILE_BYTES });
+    res.json({ files: workspace.files, usedBytes: workspace.usedBytes, maxBytes: MAX_WORKSPACE_BYTES });
   });
 
   router.get('/api/chats/:chatId/files/*path', function (req, res) {

@@ -100,7 +100,6 @@ export async function handleChatMcpPost(req, res, vaultRegistry, chatStore, chat
 
   var chat = {
     id: entry.meta.id,
-    keyHash: entry.keyHash,
     workspaceDir: chatStore.workspaceDir(entry.keyHash, entry.meta.id),
     notifyFileChange: function (change) {
       chatService.notifyFileChange(entry.keyHash, entry.meta.id, change, 'agent');

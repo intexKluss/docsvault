@@ -165,20 +165,18 @@ describe('workspace', function () {
   });
 
   describe('listWorkspace', function () {
-    it('lists nested files sorted with size, date, type and used bytes', function () {
+    it('lists nested files sorted with size, type and used bytes', function () {
       mkdirSync(join(workspaceDir, 'sub'));
       writeFileSync(join(workspaceDir, 'sub', 'b.png'), 'png');
       writeFileSync(join(workspaceDir, 'a.js'), 'var a;');
 
-      var listing = listWorkspace(workspaceDir);
-      assert.equal(listing.usedBytes, 9);
-      assert.equal(listing.files.length, 2);
-      assert.equal(listing.files[0].path, 'a.js');
-      assert.equal(listing.files[0].size, 6);
-      assert.equal(listing.files[0].type, 'file');
-      assert.equal(listing.files[1].path, 'sub/b.png');
-      assert.equal(listing.files[1].type, 'image');
-      assert.ok(!Number.isNaN(Date.parse(listing.files[1].modifiedAt)));
+      assert.deepEqual(listWorkspace(workspaceDir), {
+        files: [
+          { path: 'a.js', size: 6, type: 'file' },
+          { path: 'sub/b.png', size: 3, type: 'image' },
+        ],
+        usedBytes: 9,
+      });
     });
 
     it('returns an empty listing when the folder does not exist yet', function () {

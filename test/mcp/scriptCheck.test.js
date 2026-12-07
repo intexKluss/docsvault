@@ -159,7 +159,7 @@ describe('docsvault_check', function () {
     writeFileSync(join(workspaceDir, 'rechnung.js'), 'var file = context.file;\nfile.getFieldValu(\'refid\');\n');
     writeFileSync(join(workspaceDir, 'bild.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x00, 0x01]));
     externalClient = await connectClient(createMcpServer([]));
-    chatClient = await connectClient(createMcpServer([], { id: 'chat', keyHash: 'key', workspaceDir, notifyFileChange: function () {} }));
+    chatClient = await connectClient(createMcpServer([], { id: 'chat', workspaceDir, notifyFileChange: function () {} }));
   });
 
   after(async function () {

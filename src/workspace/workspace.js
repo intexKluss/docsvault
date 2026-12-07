@@ -208,7 +208,7 @@ function collectFiles(directory, prefix, listing) {
     }
 
     var stats = statSync(entryPath);
-    listing.files.push({ path: prefix + entry.name, size: stats.size, modifiedAt: stats.mtime.toISOString(), type: fileType(entry.name) });
+    listing.files.push({ path: prefix + entry.name, size: stats.size, type: fileType(entry.name) });
     listing.usedBytes += stats.size;
   }
 }
