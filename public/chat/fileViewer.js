@@ -51,10 +51,8 @@ window.addEventListener('beforeunload', function (event) {
 
 export function openFileView(chatId, file) {
   var isSameFile = viewedFile && viewedChatId === chatId && viewedFile.path === file.path;
-  if (isDirty()) {
-    if (isSameFile || !confirm('Deine Änderungen an ' + viewedFile.path + ' sind nicht gespeichert. Verwerfen?')) {
-      return;
-    }
+  if (isDirty() && (isSameFile || !confirm('Deine Änderungen an ' + viewedFile.path + ' sind nicht gespeichert. Verwerfen?'))) {
+    return;
   }
 
   viewedChatId = chatId;
