@@ -124,7 +124,7 @@ Als Seite zählt überall dasselbe: Dateien mit kleiner Endung `.md`, keine Syml
 
 item = { id, kind: 'agentText', phase, text }
      | { id, kind: 'reasoning', text }                // Summary Teile mit Leerzeile verbunden
-     | { id, kind: 'tool', server, tool, arguments, status, result, error, durationMs }   // result: Texte aus content, error: Meldung
+     | { id, kind: 'tool', server, tool, arguments, status, result, structuredContent, error, durationMs }   // result: Texte aus content, structuredContent: wie vom Tool oder null, error: Meldung
      | { id, kind: 'compaction' }
 ```
 
@@ -197,7 +197,7 @@ Eine Zeile pro Eintrag. Dieselben Einträge (HistoryEntry) gehen auch über den 
 user        { kind, id: clientMessageId, text, attachments: [{ path, isImage }], steered, at }
 agentText   { kind, id: itemId, turnId, phase: 'commentary'|'final_answer'|null, text, at }
 reasoning   { kind, id, turnId, text, at }
-tool        { kind, id, turnId, server, tool, arguments, status: 'completed'|'failed', result, error, durationMs, at }
+tool        { kind, id, turnId, server, tool, arguments, status: 'completed'|'failed', result, structuredContent, error, durationMs, at }
 fileChange  { kind, id, turnId, path, change: 'created'|'updated'|'deleted', size, diff, at }
 compaction  { kind, id, turnId, at }
 notice      { kind, id, text, at }
@@ -353,7 +353,7 @@ Warum über HTTP im selben Prozess:
 | `workspace_write` | `path`, `content` bis 1000000 Zeichen | "Gespeichert: a.js (neu, 1234 Bytes)" oder "Gespeichert: a.js (+3 −1 Zeilen)", meldet die Änderung per `notifyFileChange` |
 | `workspace_delete` | `path` | "Gelöscht: a.js", meldet die Änderung per `notifyFileChange` |
 | `docsvault_skill` | `name` bis 100 Zeichen, die Beschreibung nennt die gültigen Namen | Text der `SKILL.md` ohne Frontmatter. Sonst `Unbekannter Skill "x". Gültig sind: docsSearch, otrisGadgets.` Die Skills liest `skillTool.js` einmal beim Start aus `codexSkills/*/SKILL.md`, ein neuer Skill braucht einen Neustart. |
-| `docsvault_check` | extern `code` bis 200000 Zeichen, im Chat genau eins von `code` und `path` | `2 Fehler in rechnung.js` plus höchstens 50 Zeilen wie `Zeile 12, Spalte 9: <TS Meldung> (TS2551)`, danach `… und N weitere`. Sonst "Keine Fehler in rechnung.js." Ohne Typings: "Keine DOCUMENTS Typings eingebunden (TYPINGS_DIR fehlt)." |
+| `docsvault_check` | extern `code` bis 200000 Zeichen, im Chat genau eins von `code` und `path` | `2 Fehler in rechnung.js` plus höchstens 50 Zeilen wie `Zeile 12, Spalte 9: <TS Meldung> (TS2551)`, danach `… und N weitere`. Sonst "Keine Fehler in rechnung.js." Dazu `structuredContent: { errorCount }`. Ohne Typings: "Keine DOCUMENTS Typings eingebunden (TYPINGS_DIR fehlt)." |
 
 Die Beschreibungen sind englisch und kurz, die Ausgaben deutscher Klartext. `workspace_list`, `workspace_read`, `docsvault_skill` und `docsvault_check` tragen `readOnlyHint: true` und `openWorldHint: false`. `workspace_write` und `workspace_delete` tragen ehrlich `readOnlyHint: false`, `destructiveHint: true` und `openWorldHint: false`, Codex verlangt dafür eine Freigabe. Die Threads laufen deshalb mit `approvalPolicy: 'on-request'` und `approvalsReviewer: 'user'`, auch bei `thread/resume`. Die Freigabe kommt als Server Request `mcpServer/elicitation/request`. Die Bridge antwortet `{ action: 'accept', content: null, _meta: null }` nur bei `serverName === 'docsvault_chat'` und `_meta.codex_approval_kind === 'mcp_tool_call'`, alles andere lehnt sie ab.
 
@@ -440,7 +440,7 @@ Mit `DATA_DIR` vergleicht `src/vault/changeTracker.js` bei jedem Start die Markd
 `index.html` lädt nur `chat/app.js` als ES Modul, alle anderen Module sind Imports davon. Es gibt keinen Build, Bibliotheken kommen aus `public/vendor/`. Vorher setzt `theme.js` im `<head>` synchron `data-theme` aus `localStorage.theme`, damit nichts flackert. Das klappt ohne `'unsafe-inline'` in der CSP, `changes.html` und die Hilfe binden es genauso ein.
 
 - `app.js`: Hauptablauf mit Theme, API Token, Browser Schlüssel, Schlüsselhinweis, WebSocket, Chatliste, Senden, Steer, Abbruch, Status und Bug Report.
-- `chatList.js`: `renderChatList(listEl, chats, activeChatId, { onOpen, onRename, onDelete })` gruppiert nach Heute, Letzte 7 Tage und Älter, zeigt laufende Chats mit Spinner, benennt per `prompt()` um und löscht nach `confirm()`.
+- `chatList.js`: `renderChatList(listEl, chats, activeChatId)` gruppiert nach Heute, Letzte 7 Tage und Älter und zeigt laufende Chats mit Spinner. Die Klicks behandelt `app.js` mit einem Listener auf `#chat-list`: öffnen, per `prompt()` umbenennen und nach `confirm()` löschen.
 - `icons.js`: alle Icons als `SVG_…` Konstanten. Buttons in `index.html` tragen nur `data-icon="SVG_…"`, `app.js` setzt beim Start das passende SVG ein. Wo ein Icon eindeutig ist, sind Buttons reine Iconbuttons (Neuer Chat, Bug melden, Bearbeiten, Speichern, Verwerfen, Herunterladen, Löschen, Umbenennen, Seitenleisten). Jeder hat `aria-label` und `title` auf Deutsch und mindestens 32 px Klickfläche, `:focus-visible` zeigt einen Rahmen in der Akzentfarbe. Installieren behält seinen Text, weil sein Icon wie Herunterladen aussieht.
 - `turnView.js`: rendert Verlauf und Live Events in `#messages`, kümmert sich ums Scrollen und um die Kopierbuttons.
 
@@ -461,7 +461,7 @@ Mit `DATA_DIR` vergleicht `src/vault/changeTracker.js` bei jedem Start die Markd
 ### Turn Ansicht
 
 - Ein KI Block `.msg-ai[data-turn-id]` sammelt die Items eines Turns. Jeder Nutzerbeitrag, auch ein gesteerter, schließt den Block, das nächste Item öffnet einen neuen mit derselben `turnId`.
-- Reasoning, Toolaufrufe und `agentText` mit `phase: 'commentary'` landen oben im aufklappbaren Arbeitsblock. Ein Denkblock ist offen, solange er streamt, und trägt die erste fette Zeile als Titel. Eine Toolkarte zeigt Statusicon (unbekannte Status bekommen das Warnsymbol), Label, Dauer, Parameter als JSON und Ergebnis, bei `docsvault_check` färbt die erste Ergebniszeile grün oder rot. Vault Tools nennen die Doku mit ihrem Namen aus der Vaultliste: "Suche in Squeeze: User Exit", "Gelesen in otris: Aufbau eines Gadgets" (letzter Teil des Pfads ohne `.md`), "Übersicht von Breeze Invoice: Start" und "Verzeichnis von …: <section>/<subfolder>". Aufeinanderfolgende Aufrufe desselben Tools fasst eine zugeklappte Gruppe `.tool-group` zusammen ("12× Verzeichnis von DEXPRO Business Central", fehlgeschlagene rot mitgezählt), aufgeklappt stehen darin die einzelnen Karten. Ein Gedanke trägt die erste fette Zeile als Titel und zeigt sie im Text nicht noch einmal. Besteht er nur aus dieser Zeile, ist er nicht aufklappbar (`.thought.empty`). Ein unbekannter Präfix bekommt die allgemeinen Labels wie "Doku durchsucht". Ein gelesener Skill (`docsvault_skill`) zeigt statt des Hakens ein Buch und als Label "Skill gelesen: docsSearch", so sieht der Nutzer, welche Anleitung die KI geholt hat.
+- Reasoning, Toolaufrufe und `agentText` mit `phase: 'commentary'` landen oben im aufklappbaren Arbeitsblock. Ein Denkblock ist offen, solange er streamt, und trägt die erste fette Zeile als Titel. Eine Toolkarte zeigt Statusicon, Label, Dauer, Parameter als JSON und Ergebnis, bei `docsvault_check` färbt `structuredContent.errorCount` die Karte grün oder rot. Vault Tools nennen die Doku mit ihrem Namen aus der Vaultliste: "Suche in Squeeze: User Exit", "Gelesen in otris: Aufbau eines Gadgets" (letzter Teil des Pfads ohne `.md`), "Übersicht von Breeze Invoice: Start" und "Verzeichnis von …: <section>/<subfolder>". Aufeinanderfolgende Aufrufe desselben Tools fasst eine zugeklappte Gruppe `.tool-group` zusammen ("12× Verzeichnis von DEXPRO Business Central", fehlgeschlagene rot mitgezählt), aufgeklappt stehen darin die einzelnen Karten. Ein Gedanke trägt die erste fette Zeile als Titel und zeigt sie im Text nicht noch einmal. Besteht er nur aus dieser Zeile, ist er nicht aufklappbar (`.thought.empty`). Ein unbekannter Präfix bekommt die allgemeinen Labels wie "Doku durchsucht". Ein gelesener Skill (`docsvault_skill`) zeigt statt des Hakens ein Buch und als Label "Skill gelesen: docsSearch", so sieht der Nutzer, welche Anleitung die KI geholt hat.
 - Alle anderen Texte landen in `.msg-content`. Beginnt die Antwort, klappt der Arbeitsblock zu. Erkennt erst `item_completed` einen Text als `commentary`, wandert er in den Arbeitsblock.
 - Deltas werden sofort angehängt und einmal pro `requestAnimationFrame` als Markdown gerendert. Bei `item_completed` kommt das endgültige Rendern mit highlight.js und Kopierbuttons.
 - `file_changed` geht immer an `applyFileChange`, mit `source: 'agent'` zusätzlich als Diffkarte in den Block, bis 40 Zeilen aufgeklappt.
@@ -498,8 +498,8 @@ Vier Module in `public/chat/`, eingebunden über die Exporte aus `filePanel.js` 
 - Einfügen lädt nur hoch, wenn die Zwischenablage Dateien und keinen Klartext enthält. Office legt beim Kopieren von Zellen oder Text zusätzlich ein Bild ab, das soll als Text ankommen.
 - Vor dem Upload prüft der Client 10 MB pro Datei und 10 Anhänge pro Nachricht, alles andere entscheidet der Server. Jede Datei geht einzeln per `POST /api/chats/:id/uploads?name=…`, das Ziel liefert `ensureChat()` einmal pro Auswahl.
 - Chips stehen in `#landing-chips` und `#chat-chips` gleichzeitig, mit Icon oder Vorschaubild, Name (nach dem Upload der eindeutige Name vom Server), Größe oder Fehlermeldung und Entfernen. Entfernen löst nur den Anhang, die Datei bleibt im Arbeitsordner.
-- `initUpload({ ensureChat, onStateChange })`: `ensureChat()` liefert ein Promise mit der `chatId` und muss bei parallelen Aufrufen denselben Chat liefern. `onStateChange()` kommt ohne Argumente nach jeder Änderung an Chips oder Uploadstand.
-- `takeAttachments()` liefert die fertigen Anhänge als `{ path, name, isImage, … }` und leert alle Chips, auch die fehlerhaften. `restoreAttachments(list)` erwartet genau diese Objekte zurück und stellt sie vor die vorhandenen Chips. `isUploading()` ist wahr, solange ein Chip hochlädt, `clearAttachments()` leert alles.
+- `initUpload({ ensureChat, updateSendButtons })`: `ensureChat()` liefert ein Promise mit der `chatId` und muss bei parallelen Aufrufen denselben Chat liefern. `updateSendButtons()` kommt ohne Argumente nach jedem Neuzeichnen der Chips.
+- `takeAttachments()` liefert die fertigen Anhänge als `{ path, name, size, … }` und leert alle Chips, auch die fehlerhaften. `restoreAttachments(list)` erwartet genau diese Objekte zurück und stellt sie vor die vorhandenen Chips. `isUploading()` ist wahr, solange ein Chip hochlädt, `clearAttachments()` leert alles.
 
 ## Sicherheit
 

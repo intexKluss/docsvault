@@ -1,14 +1,9 @@
 import { SVG_PENCIL, SVG_SPINNER, SVG_TRASH } from './icons.js';
 
 var WEEK_DAYS = 7;
-var MAX_TITLE_LENGTH = 80;
 
-export function renderChatList(listEl, chats, activeChatId, handlers) {
+export function renderChatList(listEl, chats, activeChatId) {
   listEl.textContent = '';
-  listEl.onclick = function (event) {
-    handleChatListClick(event, handlers);
-  };
-
   if (chats.length === 0) {
     var emptyNote = document.createElement('p');
     emptyNote.className = 'chat-list-empty';
@@ -30,21 +25,21 @@ export function renderChatList(listEl, chats, activeChatId, handlers) {
       currentGroup = group;
     }
 
-    var item = document.createElement('div');
-    item.className = 'chat-item';
-    item.classList.toggle('active', chat.id === activeChatId);
-    item.dataset.chatId = chat.id;
-    item.innerHTML = '<button type="button" class="chat-item-open" data-action="open"><span class="chat-item-title"></span></button>'
+    var chatItemEl = document.createElement('div');
+    chatItemEl.className = 'chat-item';
+    chatItemEl.classList.toggle('active', chat.id === activeChatId);
+    chatItemEl.dataset.chatId = chat.id;
+    chatItemEl.innerHTML = '<button type="button" class="chat-item-open" data-action="open"><span class="chat-item-title"></span></button>'
       + '<button type="button" class="chat-item-action" data-action="rename" title="Umbenennen" aria-label="Chat umbenennen">' + SVG_PENCIL + '</button>'
       + '<button type="button" class="chat-item-action" data-action="delete" title="Löschen" aria-label="Chat löschen">' + SVG_TRASH + '</button>';
 
-    var openButton = item.querySelector('.chat-item-open');
+    var openButton = chatItemEl.querySelector('.chat-item-open');
     openButton.title = chat.title;
     openButton.querySelector('.chat-item-title').textContent = chat.title;
     if (chat.running) {
       openButton.insertAdjacentHTML('afterbegin', '<span class="chat-item-spinner" title="Antwortet gerade">' + SVG_SPINNER + '</span>');
     }
-    listEl.appendChild(item);
+    listEl.appendChild(chatItemEl);
   }
 }
 
@@ -61,40 +56,4 @@ export function chatGroupLabel(lastActiveAt, now) {
   }
 
   return 'Älter';
-}
-
-function handleChatListClick(event, handlers) {
-  var button = event.target.closest('button[data-action]');
-  if (!button) {
-    return;
-  }
-
-  var item = button.closest('.chat-item');
-  var chatId = item.dataset.chatId;
-  var title = item.querySelector('.chat-item-title').textContent;
-  if (button.dataset.action === 'open') {
-    handlers.onOpen(chatId);
-    return;
-  }
-
-  if (button.dataset.action === 'rename') {
-    var enteredTitle = prompt('Neuer Name für den Chat:', title);
-    if (enteredTitle === null) {
-      return;
-    }
-
-    var newTitle = enteredTitle.trim().slice(0, MAX_TITLE_LENGTH);
-    if (!newTitle || newTitle === title) {
-      return;
-    }
-
-    handlers.onRename(chatId, newTitle);
-    return;
-  }
-
-  if (!confirm('Chat „' + title + '“ löschen? Verlauf und Dateien im Arbeitsordner gehen dabei verloren.')) {
-    return;
-  }
-
-  handlers.onDelete(chatId);
 }

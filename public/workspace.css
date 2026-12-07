@@ -4,12 +4,6 @@
   --warn: #e0a23a;
 }
 
-.file-viewer.hidden,
-.drop-overlay.hidden,
-.file-viewer-header > button.hidden {
-  display: none;
-}
-
 .file-sidebar {
   position: relative;
   width: var(--files-width);
@@ -53,10 +47,6 @@ body.resizing .file-sidebar {
   font-size: 13px;
   font-weight: 600;
   color: var(--text-header);
-}
-
-.file-sidebar-backdrop {
-  display: none;
 }
 
 .header-btn.files-toggle {
@@ -656,17 +646,6 @@ body.resizing .file-sidebar {
 
   body.files-animate .file-sidebar {
     transition: transform var(--dur) var(--ease-out), visibility var(--dur);
-  }
-
-  .file-sidebar-backdrop {
-    display: block;
-    position: fixed;
-    inset: 0;
-    z-index: 55;
-    background: var(--overlay-bg);
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity var(--dur) var(--ease-out);
   }
 
   body.files-open .file-sidebar-backdrop {

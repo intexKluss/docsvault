@@ -63,7 +63,7 @@ async function describeCheck(code, fileName) {
   var diagnostics = await queuedCheck;
   console.log(`[check] ${fileName} ${diagnostics.length} Fehler in ${Date.now() - startedAt}ms`);
   if (diagnostics.length === 0) {
-    return textContent(`Keine Fehler in ${fileName}.`);
+    return { ...textContent(`Keine Fehler in ${fileName}.`), structuredContent: { errorCount: 0 } };
   }
 
   var text = `${diagnostics.length} Fehler in ${fileName}`;
@@ -74,7 +74,7 @@ async function describeCheck(code, fileName) {
   if (diagnostics.length > MAX_LISTED_DIAGNOSTICS) {
     text += `\n… und ${diagnostics.length - MAX_LISTED_DIAGNOSTICS} weitere`;
   }
-  return textContent(text);
+  return { ...textContent(text), structuredContent: { errorCount: diagnostics.length } };
 }
 
 async function checkInWorker(code) {

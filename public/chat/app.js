@@ -5,7 +5,6 @@ import { initTurnView, setVaults, renderChat, addUserMessage, confirmUserMessage
 import { showChatFiles, applyFileChange } from './filePanel.js';
 import { initUpload, takeAttachments, restoreAttachments, isUploading, clearAttachments } from './upload.js';
 import { makeResizable } from './panelResize.js';
-import { SVG_ALERT, SVG_CHECK, SVG_LIGHTNING, SVG_MOON, SVG_SEARCH, SVG_SEND, SVG_SPINNER, SVG_STOP, SVG_SUN } from './icons.js';
 import * as icons from './icons.js';
 
 var PLACEHOLDERS = [
@@ -62,13 +61,14 @@ var INPUT_MAX_HEIGHT_PX = 200;
 var MAX_MESSAGE_LENGTH = 20000;
 var CONTEXT_WARN_PERCENT = 70;
 var CONTEXT_FULL_PERCENT = 90;
+var MAX_TITLE_LENGTH = 80;
 var KEY_NOTICE_STORAGE_KEY = 'docsvaultKeyNotice';
 var VAULT_PREFIX_PATTERN = /^In [^:\n]+: /;
 
 var STATUS_ICONS = {
-  loading: SVG_SPINNER,
-  ready: SVG_CHECK,
-  error: SVG_ALERT,
+  loading: icons.SVG_SPINNER,
+  ready: icons.SVG_CHECK,
+  error: icons.SVG_ALERT,
 };
 
 var messagesEl = document.getElementById('messages');
@@ -102,7 +102,6 @@ var chatThemeButtonEl = document.getElementById('btn-theme');
 var landingThemeButtonEl = document.getElementById('landing-theme');
 var vaultCardsEl = document.getElementById('vault-cards');
 var mobileQuery = matchMedia('(max-width: 800px)');
-var chatListHandlers = { onOpen: openChat, onRename: renameChat, onDelete: deleteChat };
 
 var ws = null;
 var connected = false;
@@ -127,7 +126,7 @@ initTurnView(messagesEl);
 makeResizable(document.getElementById('sidebar-resize'), { cssVar: '--sidebar-width', storageKey: 'docsvaultSidebarWidth', min: 240, max: 480, growsTo: 'right' });
 makeResizable(document.getElementById('files-resize'), { cssVar: '--files-width', storageKey: 'docsvaultFilesWidth', min: 200, max: 520, growsTo: 'left' });
 makeResizable(document.getElementById('viewer-resize'), { cssVar: '--file-viewer-width', storageKey: 'docsvaultViewerWidth', min: 280, max: 1200, growsTo: 'left' });
-initUpload({ ensureChat, onStateChange: updateSendButtons });
+initUpload({ ensureChat, updateSendButtons });
 updateThemeButtons();
 try {
   keyNoticeEl.classList.toggle('hidden', Boolean(localStorage.getItem(KEY_NOTICE_STORAGE_KEY)));
@@ -164,8 +163,13 @@ chatSpeedButtonEl.addEventListener('click', toggleSpeed);
 landingSendButtonEl.addEventListener('click', sendMessage);
 
 chatSendButtonEl.addEventListener('click', function () {
-  if (isTurnRunning() && !chatInputEl.value.trim()) {
-    cancelTurn();
+  var chatIndex = findChatIndex(activeChatId);
+  var isTurnRunning = Boolean(runningTurnId) || (chatIndex > -1 && chats[chatIndex].running);
+  if (isTurnRunning && !chatInputEl.value.trim()) {
+    cancelRequested = true;
+    sendJson({ type: 'cancel', chatId: activeChatId });
+    logClient('abbrechen');
+    updateSendButtons();
     return;
   }
 
@@ -182,6 +186,7 @@ sidebarCloseButtonEl.addEventListener('click', closeSidebar);
 sidebarBackdropEl.addEventListener('click', closeSidebar);
 landingSidebarOpenButtonEl.addEventListener('click', openSidebar);
 chatSidebarOpenButtonEl.addEventListener('click', openSidebar);
+chatListEl.addEventListener('click', handleChatListClick);
 chatThemeButtonEl.addEventListener('click', toggleTheme);
 landingThemeButtonEl.addEventListener('click', toggleTheme);
 
@@ -208,13 +213,46 @@ reportOverlayEl.addEventListener('click', function (event) {
   }
 });
 
-function isTurnRunning() {
-  var chatIndex = findChatIndex(activeChatId);
-  return Boolean(runningTurnId) || (chatIndex > -1 && chats[chatIndex].running);
+function handleChatListClick(event) {
+  var button = event.target.closest('button[data-action]');
+  if (!button) {
+    return;
+  }
+
+  var chatItemEl = button.closest('.chat-item');
+  var chatId = chatItemEl.dataset.chatId;
+  if (button.dataset.action === 'open') {
+    openChat(chatId);
+    return;
+  }
+
+  var title = chatItemEl.querySelector('.chat-item-title').textContent;
+  if (button.dataset.action === 'rename') {
+    var enteredTitle = prompt('Neuer Name für den Chat:', title);
+    if (enteredTitle === null) {
+      return;
+    }
+
+    var newTitle = enteredTitle.trim().slice(0, MAX_TITLE_LENGTH);
+    if (!newTitle || newTitle === title) {
+      return;
+    }
+
+    sendJson({ type: 'rename_chat', chatId, title: newTitle });
+    return;
+  }
+
+  if (!confirm('Chat „' + title + '“ löschen? Verlauf und Dateien im Arbeitsordner gehen dabei verloren.')) {
+    return;
+  }
+
+  sendJson({ type: 'delete_chat', chatId });
 }
 
 function openChat(chatId) {
-  closeSidebarOnMobile();
+  if (mobileQuery.matches) {
+    closeSidebar();
+  }
   if (chatId === activeChatId) {
     return;
   }
@@ -230,14 +268,6 @@ function openChat(chatId) {
   sendJson({ type: 'open_chat', chatId });
   renderChats();
   updateSendButtons();
-}
-
-function renameChat(chatId, title) {
-  sendJson({ type: 'rename_chat', chatId, title });
-}
-
-function deleteChat(chatId) {
-  sendJson({ type: 'delete_chat', chatId });
 }
 
 function ensureChat() {
@@ -273,10 +303,13 @@ function failChatCreation() {
 }
 
 function updateSendButtons() {
-  var sendable = canSend();
+  var aiStarting = aiStatus.state === 'starting' || aiStatus.state === 'restarting';
+  var sendable = connected && !aiStarting && !isUploading();
   landingSendButtonEl.disabled = !sendable || !landingInputEl.value.trim();
-  if (isTurnRunning() && !chatInputEl.value.trim()) {
-    chatSendButtonEl.innerHTML = SVG_STOP;
+  var chatIndex = findChatIndex(activeChatId);
+  var isTurnRunning = Boolean(runningTurnId) || (chatIndex > -1 && chats[chatIndex].running);
+  if (isTurnRunning && !chatInputEl.value.trim()) {
+    chatSendButtonEl.innerHTML = icons.SVG_STOP;
     chatSendButtonEl.classList.add('stop-btn');
     chatSendButtonEl.title = 'Antwort stoppen';
     chatSendButtonEl.setAttribute('aria-label', 'Antwort stoppen');
@@ -284,23 +317,18 @@ function updateSendButtons() {
     return;
   }
 
-  chatSendButtonEl.innerHTML = SVG_SEND;
+  chatSendButtonEl.innerHTML = icons.SVG_SEND;
   chatSendButtonEl.classList.remove('stop-btn');
   chatSendButtonEl.title = 'Senden';
   chatSendButtonEl.setAttribute('aria-label', 'Senden');
   chatSendButtonEl.disabled = !sendable || !chatInputEl.value.trim();
 }
 
-function canSend() {
-  var aiStarting = aiStatus.state === 'starting' || aiStatus.state === 'restarting';
-  return connected && !aiStarting && !isUploading();
-}
-
 function updateThemeButtons() {
-  var icon = SVG_SUN;
+  var icon = icons.SVG_SUN;
   var title = 'Helles Design';
   if (document.documentElement.getAttribute('data-theme') === 'light') {
-    icon = SVG_MOON;
+    icon = icons.SVG_MOON;
     title = 'Dunkles Design';
   }
 
@@ -534,42 +562,9 @@ function handleWelcome(msg) {
     updateBurnRate(msg.burnRate);
   }
   setVaults(msg.vaults);
-  renderVaultCards(msg.vaults);
-  if (msg.vaults.length === 0) {
-    landingInputEl.placeholder = 'Keine Dokumentation verfügbar';
-    setStatus('error', 'Keine Dokumentation verfügbar. Bitte den Administrator kontaktieren.');
-    renderChats();
-    return;
-  }
-
-  renderChats();
-  landingInputEl.disabled = false;
-  landingInputEl.placeholder = randomFrom(PLACEHOLDERS);
-  showAiStatus();
-  updateSendButtons();
-
-  var chatId = activeChatId;
-  if (!chatId) {
-    chatId = chatIdFromHash();
-  }
-  if (chatId && findChatIndex(chatId) > -1) {
-    activeChatId = chatId;
-    sendJson({ type: 'open_chat', chatId });
-    renderChats();
-    return;
-  }
-
-  if (activeChatId) {
-    startNewChat();
-    return;
-  }
-  landingInputEl.focus();
-}
-
-function renderVaultCards(vaults) {
   vaultCardsEl.textContent = '';
-  for (var vaultIndex = 0; vaultIndex < vaults.length; vaultIndex++) {
-    var vault = vaults[vaultIndex];
+  for (var vaultIndex = 0; vaultIndex < msg.vaults.length; vaultIndex++) {
+    var vault = msg.vaults[vaultIndex];
     var card = document.createElement('button');
     card.type = 'button';
     card.className = 'vault-card';
@@ -584,6 +579,39 @@ function renderVaultCards(vaults) {
     card.addEventListener('click', askInVault);
     vaultCardsEl.appendChild(card);
   }
+  if (msg.vaults.length === 0) {
+    landingInputEl.placeholder = 'Keine Dokumentation verfügbar';
+    setStatus('error', 'Keine Dokumentation verfügbar. Bitte den Administrator kontaktieren.');
+    renderChats();
+    return;
+  }
+
+  renderChats();
+  landingInputEl.disabled = false;
+  landingInputEl.placeholder = randomFrom(PLACEHOLDERS);
+  showAiStatus();
+  updateSendButtons();
+
+  var chatId = activeChatId;
+  var hashMatch = location.hash.match(/^#chat\/(.+)$/);
+  if (!chatId && hashMatch) {
+    try {
+      chatId = decodeURIComponent(hashMatch[1]);
+    } catch {
+    }
+  }
+  if (chatId && findChatIndex(chatId) > -1) {
+    activeChatId = chatId;
+    sendJson({ type: 'open_chat', chatId });
+    renderChats();
+    return;
+  }
+
+  if (activeChatId) {
+    startNewChat();
+    return;
+  }
+  landingInputEl.focus();
 }
 
 function askInVault(event) {
@@ -686,11 +714,13 @@ function renderChats() {
   chats.sort(function (left, right) {
     return Date.parse(right.lastActiveAt) - Date.parse(left.lastActiveAt);
   });
-  renderChatList(chatListEl, chats, activeChatId, chatListHandlers);
+  renderChatList(chatListEl, chats, activeChatId);
 }
 
 function startNewChat() {
-  closeSidebarOnMobile();
+  if (mobileQuery.matches) {
+    closeSidebar();
+  }
   failChatCreation();
   activeChatId = null;
   runningTurnId = null;
@@ -739,16 +769,25 @@ function handleChatOpened(msg) {
     var pending = sentMessages[pendingIndex];
     if (pending.socket === ws) {
       pendingMessages.push(pending);
-      addUserMessage({ id: pending.clientMessageId, text: pending.text, attachments: pending.attachments }, true);
+      addUserMessage(pending, true);
       continue;
     }
 
-    if (!historyHasEntry(msg.history, pending.clientMessageId)) {
-      messageLost = true;
-      showChatView();
-      restoreMessage(pending);
-      appendNotice('msg-error', 'Deine Nachricht kam wegen der unterbrochenen Verbindung nicht an. Sende sie bitte noch einmal.');
+    var delivered = false;
+    for (var historyIndex = 0; historyIndex < msg.history.length; historyIndex++) {
+      if (msg.history[historyIndex].kind === 'user' && msg.history[historyIndex].id === pending.id) {
+        delivered = true;
+        break;
+      }
     }
+    if (delivered) {
+      continue;
+    }
+
+    messageLost = true;
+    showChatView();
+    restoreMessage(pending);
+    appendNotice('msg-error', 'Deine Nachricht kam wegen der unterbrochenen Verbindung nicht an. Sende sie bitte noch einmal.');
   }
 
   showChatFiles(chat.id);
@@ -763,23 +802,17 @@ function handleChatOpened(msg) {
   updateSendButtons();
 }
 
-function historyHasEntry(history, entryId) {
-  for (var entryIndex = 0; entryIndex < history.length; entryIndex++) {
-    if (history[entryIndex].kind === 'user' && history[entryIndex].id === entryId) {
-      return true;
-    }
-  }
-  return false;
-}
-
 function restoreMessage(pending) {
   var pendingIndex = pendingMessages.indexOf(pending);
   if (pendingIndex > -1) {
     pendingMessages.splice(pendingIndex, 1);
   }
-  removeUserMessage(pending.clientMessageId);
+  removeUserMessage(pending.id);
 
-  var inputEl = currentInputEl();
+  var inputEl = landingInputEl;
+  if (isChat) {
+    inputEl = chatInputEl;
+  }
   if (inputEl.value) {
     inputEl.value = pending.text + '\n\n' + inputEl.value;
   } else {
@@ -790,13 +823,6 @@ function restoreMessage(pending) {
     restoreAttachments(pending.attachments);
   }
   updateSendButtons();
-}
-
-function currentInputEl() {
-  if (isChat) {
-    return chatInputEl;
-  }
-  return landingInputEl;
 }
 
 function autoResize(textarea) {
@@ -829,10 +855,10 @@ function enterChatLayout() {
 
 function updateSpeedDisplay(speedButton) {
   if (speedButton.dataset.mode === 'fast') {
-    speedButton.innerHTML = SVG_LIGHTNING + '<span>Schnell</span>';
+    speedButton.innerHTML = icons.SVG_LIGHTNING + '<span>Schnell</span>';
     speedButton.title = 'Schnell';
   } else {
-    speedButton.innerHTML = SVG_SEARCH + '<span>Gründlich</span>';
+    speedButton.innerHTML = icons.SVG_SEARCH + '<span>Gründlich</span>';
     speedButton.title = 'Gründlich';
   }
 }
@@ -859,9 +885,9 @@ function handleUserMessage(entry) {
   confirmUserMessage(entry.id);
 }
 
-function findPendingIndex(clientMessageId) {
+function findPendingIndex(messageId) {
   for (var pendingIndex = 0; pendingIndex < pendingMessages.length; pendingIndex++) {
-    if (pendingMessages[pendingIndex].clientMessageId === clientMessageId) {
+    if (pendingMessages[pendingIndex].id === messageId) {
       return pendingIndex;
     }
   }
@@ -903,19 +929,6 @@ function handleError(msg) {
   appendNotice('msg-error', msg.message);
 }
 
-function chatIdFromHash() {
-  var hashMatch = location.hash.match(/^#chat\/(.+)$/);
-  if (!hashMatch) {
-    return null;
-  }
-
-  try {
-    return decodeURIComponent(hashMatch[1]);
-  } catch {
-    return null;
-  }
-}
-
 function sendJson(payload) {
   if (!ws || ws.readyState !== WebSocket.OPEN) {
     return false;
@@ -951,9 +964,15 @@ function sendOnEnter(event) {
 }
 
 function sendMessage() {
-  var inputEl = currentInputEl();
+  var inputEl = landingInputEl;
+  var speedButton = landingSpeedButtonEl;
+  if (isChat) {
+    inputEl = chatInputEl;
+    speedButton = chatSpeedButtonEl;
+  }
   var text = inputEl.value.trim();
-  if (!text || !canSend()) {
+  var aiStarting = aiStatus.state === 'starting' || aiStatus.state === 'restarting';
+  if (!text || !connected || aiStarting || isUploading()) {
     return;
   }
 
@@ -963,13 +982,9 @@ function sendMessage() {
   }
 
   clearLengthHint();
-  var speedButton = landingSpeedButtonEl;
-  if (isChat) {
-    speedButton = chatSpeedButtonEl;
-  }
   var mode = speedButton.dataset.mode;
   var pending = {
-    clientMessageId: Date.now().toString(36) + Math.random().toString(36).slice(2),
+    id: Date.now().toString(36) + Math.random().toString(36).slice(2),
     text,
     attachments: takeAttachments(),
     socket: null,
@@ -978,7 +993,7 @@ function sendMessage() {
   inputEl.value = '';
   autoResize(inputEl);
   showChatView();
-  addUserMessage({ id: pending.clientMessageId, text, attachments: pending.attachments }, true);
+  addUserMessage(pending, true);
   updateSendButtons();
   logClient('frage senden (mode=' + mode + '): ' + text.slice(0, LOG_QUESTION_MAX));
 
@@ -988,7 +1003,7 @@ function sendMessage() {
       attachmentPaths.push(pending.attachments[attachmentIndex].path);
     }
     pending.socket = ws;
-    sendJson({ type: 'message', chatId, clientMessageId: pending.clientMessageId, text, mode, attachments: attachmentPaths });
+    sendJson({ type: 'message', chatId, clientMessageId: pending.id, text, mode, attachments: attachmentPaths });
   }, function () {
     restoreMessage(pending);
   });
@@ -1003,13 +1018,6 @@ function showLengthHint(inputEl, length) {
     inputBox.appendChild(hint);
   }
   hint.textContent = 'Nachricht zu lang: ' + length + ' / ' + MAX_MESSAGE_LENGTH + ' Zeichen';
-}
-
-function cancelTurn() {
-  cancelRequested = true;
-  sendJson({ type: 'cancel', chatId: activeChatId });
-  logClient('abbrechen');
-  updateSendButtons();
 }
 
 function toggleSpeed(event) {
@@ -1029,12 +1037,6 @@ function closeSidebar() {
 function openSidebar() {
   document.body.classList.add('sidebar-animate');
   document.body.classList.remove('sidebar-hidden');
-}
-
-function closeSidebarOnMobile() {
-  if (mobileQuery.matches) {
-    closeSidebar();
-  }
 }
 
 function toggleTheme() {

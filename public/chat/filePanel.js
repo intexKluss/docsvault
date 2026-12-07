@@ -25,9 +25,7 @@ var changedUntil = {};
 var collapsedFolders = {};
 
 for (var toggleIndex = 0; toggleIndex < toggleButtons.length; toggleIndex++) {
-  toggleButtons[toggleIndex].addEventListener('click', function () {
-    setSidebarOpen(!document.body.classList.contains('files-open'));
-  });
+  toggleButtons[toggleIndex].addEventListener('click', toggleSidebar);
 }
 
 closeButtonEl.addEventListener('click', function () {
@@ -70,6 +68,10 @@ export function applyFileChange(chatId, fileChange) {
   }
   noticeFileChange(chatId, fileChange);
   loadFiles();
+}
+
+function toggleSidebar() {
+  setSidebarOpen(!document.body.classList.contains('files-open'));
 }
 
 function setSidebarOpen(open) {
@@ -118,56 +120,46 @@ function loadFiles() {
       showPanelError(listing.error);
       return;
     }
-    renderFiles(listing);
+
+    var root = { folders: [], files: [] };
+    var foldersByPath = {};
+    for (var fileIndex = 0; fileIndex < listing.files.length; fileIndex++) {
+      var file = listing.files[fileIndex];
+      var parts = file.path.split('/');
+      var folder = root;
+      var folderPath = '';
+      for (var partIndex = 0; partIndex < parts.length - 1; partIndex++) {
+        folderPath += parts[partIndex] + '/';
+        if (!foldersByPath[folderPath]) {
+          foldersByPath[folderPath] = { name: parts[partIndex], path: folderPath, folders: [], files: [] };
+          folder.folders.push(foldersByPath[folderPath]);
+        }
+        folder = foldersByPath[folderPath];
+      }
+      folder.files.push(file);
+    }
+
+    fileListEl.replaceChildren();
+    renderFolderContent(root, fileListEl);
+    if (listing.files.length === 0) {
+      var emptyEl = document.createElement('li');
+      emptyEl.className = 'file-list-empty';
+      emptyEl.textContent = EMPTY_LIST_TEXT;
+      fileListEl.appendChild(emptyEl);
+    }
+
+    showCount('');
+    if (listing.files.length > 0) {
+      showCount(String(listing.files.length));
+    }
+    usageEl.textContent = formatSize(listing.usedBytes) + ' von ' + formatSize(listing.maxBytes) + ' belegt';
+    usageEl.dataset.kind = '';
   });
 }
 
 function showPanelError(message) {
   usageEl.textContent = message;
   usageEl.dataset.kind = 'error';
-}
-
-function renderFiles(listing) {
-  var root = { folders: [], files: [] };
-  for (var fileIndex = 0; fileIndex < listing.files.length; fileIndex++) {
-    var file = listing.files[fileIndex];
-    var parts = file.path.split('/');
-    var folder = root;
-    var folderPath = '';
-    for (var partIndex = 0; partIndex < parts.length - 1; partIndex++) {
-      folderPath += parts[partIndex] + '/';
-      folder = childFolder(folder, parts[partIndex], folderPath);
-    }
-    folder.files.push(file);
-  }
-
-  fileListEl.replaceChildren();
-  renderFolderContent(root, fileListEl);
-  if (listing.files.length === 0) {
-    var emptyEl = document.createElement('li');
-    emptyEl.className = 'file-list-empty';
-    emptyEl.textContent = EMPTY_LIST_TEXT;
-    fileListEl.appendChild(emptyEl);
-  }
-
-  showCount('');
-  if (listing.files.length > 0) {
-    showCount(String(listing.files.length));
-  }
-  usageEl.textContent = formatSize(listing.usedBytes) + ' von ' + formatSize(listing.maxBytes) + ' belegt';
-  usageEl.dataset.kind = '';
-}
-
-function childFolder(parent, name, path) {
-  for (var folderIndex = 0; folderIndex < parent.folders.length; folderIndex++) {
-    if (parent.folders[folderIndex].name === name) {
-      return parent.folders[folderIndex];
-    }
-  }
-
-  var folder = { name, path, folders: [], files: [] };
-  parent.folders.push(folder);
-  return folder;
 }
 
 function renderFolderContent(folder, listEl) {
@@ -225,7 +217,17 @@ function createEntry(file) {
   deleteButton.setAttribute('aria-label', file.path + ' löschen');
   deleteButton.innerHTML = SVG_TRASH;
   deleteButton.addEventListener('click', function () {
-    deleteFile(file.path);
+    if (!confirm(file.path + ' aus dem Arbeitsordner löschen?')) {
+      return;
+    }
+
+    apiFetch(fileUrl(currentChatId, file.path), { method: 'DELETE' }).then(function (response) {
+      if (!response.ok) {
+        return readErrorMessage(response).then(showPanelError);
+      }
+    }).catch(function () {
+      showPanelError(DELETE_FAILED_MESSAGE);
+    });
   });
 
   entryEl.append(openButton, deleteButton);
@@ -238,19 +240,4 @@ function createEntry(file) {
     }, highlightMs);
   }
   return entryEl;
-}
-
-function deleteFile(path) {
-  if (!confirm(path + ' aus dem Arbeitsordner löschen?')) {
-    return;
-  }
-
-  var chatId = currentChatId;
-  apiFetch(fileUrl(chatId, path), { method: 'DELETE' }).then(function (response) {
-    if (!response.ok) {
-      return readErrorMessage(response).then(showPanelError);
-    }
-  }).catch(function () {
-    showPanelError(DELETE_FAILED_MESSAGE);
-  });
 }
