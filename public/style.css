@@ -1548,20 +1548,6 @@ body.landing #chat {
   padding: 8px 0;
 }
 
-.msg-system.reconnecting {
-  color: var(--text-muted);
-  animation: reconnect-pulse 1.2s ease-in-out infinite;
-}
-
-@keyframes reconnect-pulse {
-  0%, 100% {
-    opacity: 0.5;
-  }
-  50% {
-    opacity: 1;
-  }
-}
-
 #messages::-webkit-scrollbar {
   width: 6px;
 }

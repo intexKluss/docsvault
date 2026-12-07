@@ -129,7 +129,6 @@ function renderFiles(listing) {
 function createEntry(file) {
   var entryEl = document.createElement('li');
   entryEl.className = 'file-entry';
-  entryEl.dataset.path = file.path;
 
   var openButton = document.createElement('button');
   openButton.type = 'button';

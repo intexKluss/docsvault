@@ -182,9 +182,6 @@ function createChip(attachment) {
   var chipEl = document.createElement('span');
   chipEl.className = 'attachment-chip';
   chipEl.dataset.state = attachment.state;
-  if (attachment.path) {
-    chipEl.dataset.path = attachment.path;
-  }
 
   var iconEl = document.createElement('span');
   iconEl.className = 'attachment-chip-icon';
