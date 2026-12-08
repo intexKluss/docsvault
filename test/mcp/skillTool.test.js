@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
@@ -31,7 +33,7 @@ describe('docsvault_skill', function () {
     }
 
     assert.deepEqual(skillTool.annotations, { readOnlyHint: true, openWorldHint: false });
-    assert.equal(skillTool.inputSchema.properties.name.description, 'One of docsSearch, otrisGadgets.');
+    assert.equal(skillTool.inputSchema.properties.name.description, 'One of docsSearch.');
   });
 
   it('returns the skill text without the frontmatter', async function () {
@@ -45,9 +47,31 @@ describe('docsvault_skill', function () {
   });
 
   it('answers an unknown name in German with the valid names', async function () {
-    var result = await client.callTool({ name: 'docsvault_skill', arguments: { name: 'otris-gadgets' } });
+    var result = await client.callTool({ name: 'docsvault_skill', arguments: { name: 'gibtEsNicht' } });
 
     assert.equal(result.isError, true);
-    assert.equal(result.content[0].text, 'Unbekannter Skill "otris-gadgets". Gültig sind: docsSearch, otrisGadgets.');
+    assert.equal(result.content[0].text, 'Unbekannter Skill "gibtEsNicht". Gültig sind: docsSearch.');
+  });
+});
+
+describe('SKILLS_DIR', function () {
+  it('adds the skills of a deployment folder after the built in ones', async function () {
+    var skillsDir = mkdtempSync(join(tmpdir(), 'docsvault-skills-'));
+    mkdirSync(join(skillsDir, 'widgets'));
+    writeFileSync(join(skillsDir, 'widgets', 'SKILL.md'), '---\nname: widgets\ndescription: Widgets bauen.\n---\n\n# Widgets\n\nText\n');
+    process.env.SKILLS_DIR = skillsDir;
+    try {
+      var { CODEX_SKILLS } = await import('../../src/mcp/skillTool.js?skillsDir');
+      var names = [];
+      for (var skillIndex = 0; skillIndex < CODEX_SKILLS.length; skillIndex++) {
+        names.push(CODEX_SKILLS[skillIndex].name);
+      }
+
+      assert.deepEqual(names, ['docsSearch', 'widgets']);
+      assert.equal(CODEX_SKILLS[1].text, '# Widgets\n\nText');
+    } finally {
+      delete process.env.SKILLS_DIR;
+      rmSync(skillsDir, { recursive: true, force: true });
+    }
   });
 });

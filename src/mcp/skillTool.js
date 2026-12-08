@@ -1,26 +1,33 @@
 import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { readFrontmatter } from '../vault/searchIndex.js';
 import { READONLY_TOOL, textContent } from './toolShared.js';
 
-var SKILLS_DIR = new URL('../../codexSkills/', import.meta.url);
+var SKILL_DIRS = [fileURLToPath(new URL('../../codexSkills/', import.meta.url))];
+if (process.env.SKILLS_DIR) {
+  SKILL_DIRS.push(process.env.SKILLS_DIR);
+}
 
 export var CODEX_SKILLS = [];
 var skillNames = '';
-var folderNames = readdirSync(SKILLS_DIR).sort();
-for (var folderIndex = 0; folderIndex < folderNames.length; folderIndex++) {
-  var raw = readFileSync(new URL(`${folderNames[folderIndex]}/SKILL.md`, SKILLS_DIR), 'utf8');
-  var lines = raw.split('\n');
-  var frontmatter = readFrontmatter(lines);
-  var bodyOffset = 0;
-  for (var lineIndex = 0; lineIndex < frontmatter.bodyStart; lineIndex++) {
-    bodyOffset += lines[lineIndex].length + 1;
+for (var dirIndex = 0; dirIndex < SKILL_DIRS.length; dirIndex++) {
+  var folderNames = readdirSync(SKILL_DIRS[dirIndex]).sort();
+  for (var folderIndex = 0; folderIndex < folderNames.length; folderIndex++) {
+    var raw = readFileSync(join(SKILL_DIRS[dirIndex], folderNames[folderIndex], 'SKILL.md'), 'utf8');
+    var lines = raw.split('\n');
+    var frontmatter = readFrontmatter(lines);
+    var bodyOffset = 0;
+    for (var lineIndex = 0; lineIndex < frontmatter.bodyStart; lineIndex++) {
+      bodyOffset += lines[lineIndex].length + 1;
+    }
+    CODEX_SKILLS.push({ name: frontmatter.fields.name, description: frontmatter.fields.description, text: raw.slice(bodyOffset).trim() });
+    if (skillNames) {
+      skillNames += ', ';
+    }
+    skillNames += frontmatter.fields.name;
   }
-  CODEX_SKILLS.push({ name: frontmatter.fields.name, description: frontmatter.fields.description, text: raw.slice(bodyOffset).trim() });
-  if (folderIndex > 0) {
-    skillNames += ', ';
-  }
-  skillNames += frontmatter.fields.name;
 }
 
 export function registerSkillTool(server) {
