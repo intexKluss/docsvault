@@ -70,6 +70,15 @@ describe('buildSystemPrompt', function () {
     assert.doesNotMatch(prompt, /Gib Code-Beispiele wenn möglich/);
   });
 
+  it('asks for missing context up front but works right away when the user does not want questions', function () {
+    var prompt = buildSystemPrompt(REGISTRY);
+
+    assert.match(prompt, /RÜCKFRAGEN:\n- Fehlt dir für eine Umsetzung wichtiger Kontext, frag gleich zu Beginn gezielt nach, höchstens drei Fragen\./);
+    assert.match(prompt, /etwa das bestehende Script, ein Beispiel aus dem Projekt, ein Log oder ein Screenshot/);
+    assert.match(prompt, /verweist er auf die Doku, dann arbeite sofort/);
+    assert.match(prompt, /Widersprich nicht und frag nicht erneut\./);
+  });
+
   it('builds requested code from the docs even without a complete example, without inventing api', function () {
     var prompt = buildSystemPrompt(REGISTRY);
 
