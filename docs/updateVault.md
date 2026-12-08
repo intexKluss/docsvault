@@ -26,7 +26,7 @@ Jeder Vault sollte im Root eine `_meta.json` haben:
 
 Ohne `_meta.json` läuft der Vault mit den Defaults, das Modell weiß dann aber nicht, worum es darin geht. Einen Vault mit ungültigem oder schon vergebenem `toolPrefix` überspringt der Server mit einer Warnung im Log. Bringt dein Vault Repo die Datei schon mit, musst du nichts anlegen.
 
-Liegt im Vault Root zusätzlich eine `manifest.json` mit `crawledAt` (ISO Datum), zeigt `<prefix>_overview` das Datum als Stand der Doku an, etwa `# Handbuch (Stand 03.12.2026)`, und `/api/vaults` sowie `welcome` liefern es als `crawledAt`, ohne Manifest `null`. Der OtrisDokuCrawler schreibt sie bei jedem `promote`.
+Liegt im Vault Root zusätzlich eine `manifest.json` mit `crawledAt` (ISO Datum), zeigt `<prefix>_overview` das Datum als Stand der Doku an, etwa `# Handbuch (Stand 03.12.2026)`, und `/api/vaults` sowie `welcome` liefern es als `crawledAt`, ohne Manifest `null`. Ein Crawler schreibt sie am besten bei jedem Lauf mit.
 
 ## Vault anlegen
 
@@ -73,6 +73,6 @@ docker restart docsvault
 
 ## Inhalte erzeugen
 
-Wie die Dateien entstehen, ist docsvault egal: von Hand geschrieben, aus einer bestehenden Doku exportiert oder von einem eigenen Crawler erzeugt. Den Ablauf beschreibt dann das README des Vault Repos. Liegt die Doku dort in einem Unterordner, ist nur dieser Ordner der Vault. Beispiel otris: Das Repo `OtrisDokuCrawler` crawlt nach `doku/`, sein `Dockerfile.vault` baut daraus ein reines Datenimage, und dessen Inhalt landet auf dem Server unter `vaults/otris`.
+Wie die Dateien entstehen, ist docsvault egal: von Hand geschrieben, aus einer bestehenden Doku exportiert oder von einem eigenen Crawler erzeugt. Den Ablauf beschreibt dann das README des Vault Repos. Liegt die Doku dort in einem Unterordner, ist nur dieser Ordner der Vault. Beispiel: Ein Crawler Repo schreibt nach `doku/`, sein `Dockerfile.vault` baut daraus ein reines Datenimage, und dessen Inhalt landet auf dem Server unter `vaults/<name>`.
 
 Nach dem Erzeugen committen und pushen, auf dem Server dann `git pull` und Neustart wie oben.
