@@ -2,8 +2,11 @@ import { Router } from 'express';
 import { createRateLimit } from '../chat/rateLimiter.js';
 import { readChangeHistory, readChangeEntry } from '../vault/changeTracker.js';
 import { readIntEnv } from './env.js';
+import { GENERIC_ERROR_MESSAGE } from './httpError.js';
 
 var FILE_LIST_PATH = /^\/chats\/[^/]+\/files$/;
+var TRACKING_DISABLED_MESSAGE = 'Der Änderungsverlauf ist abgeschaltet.';
+var UNKNOWN_CHANGE_MESSAGE = 'Diesen Eintrag im Änderungsverlauf gibt es nicht.';
 
 var apiRateLimit = createRateLimit(readIntEnv('API_RATE_LIMIT_PER_MIN', 60));
 
@@ -35,7 +38,7 @@ export function createApiRouter(vaultRegistry, dataDir, fileListRateLimit) {
 
   router.use('/api', function (err, req, res, next) {
     console.error(`[api] error: ${err.message}`);
-    res.status(500).json({ error: 'Internal server error' });
+    res.status(500).json({ error: GENERIC_ERROR_MESSAGE });
   });
 
   return router;
@@ -54,12 +57,12 @@ function registerVaultRoutes(router, vault, dataDir) {
 
   router.get(`${base}/changes/:id`, function (req, res) {
     if (!dataDir) {
-      return res.status(404).json({ error: 'change tracking is disabled' });
+      return res.status(404).json({ error: TRACKING_DISABLED_MESSAGE });
     }
 
     var entry = readChangeEntry(dataDir, vault.toolPrefix, req.params.id);
     if (!entry) {
-      return res.status(404).json({ error: 'unknown change entry' });
+      return res.status(404).json({ error: UNKNOWN_CHANGE_MESSAGE });
     }
 
     res.json(entry);

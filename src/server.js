@@ -13,6 +13,7 @@ import { handleChatSocket } from './chat/chatSocket.js';
 import { ChatStore } from './chat/chatStore.js';
 import { CodexBridge } from './chat/codexBridge.js';
 import { readIntEnv } from './http/env.js';
+import { GENERIC_ERROR_MESSAGE } from './http/httpError.js';
 import { installLogCapture } from './chat/logBuffer.js';
 import { handleChatMcpPost, handleSseGet, handleSsePost, handleStreamablePost } from './mcp/mcpHandler.js';
 import { createRateLimit, RateLimiter } from './chat/rateLimiter.js';
@@ -226,7 +227,7 @@ function catchRouteErrors(route, handler) {
     } catch (err) {
       console.error(`[server] ${route} error: ${err.message}`);
       if (!res.headersSent) {
-        res.status(500).json({ error: 'Internal error' });
+        res.status(500).json({ error: GENERIC_ERROR_MESSAGE });
       }
     }
   };

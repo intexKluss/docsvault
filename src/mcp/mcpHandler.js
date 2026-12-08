@@ -18,6 +18,9 @@ var require = createRequire(import.meta.url);
 var PACKAGE_VERSION = require('../../package.json').version;
 var MAX_SSE_SESSIONS = readIntEnv('MAX_SSE_SESSIONS', 100);
 var LOOPBACK_ADDRESSES = ['127.0.0.1', '::1', '::ffff:127.0.0.1'];
+var TOO_MANY_SSE_SESSIONS_MESSAGE = 'Zu viele offene SSE Verbindungen. Versuch es später noch einmal.';
+var MISSING_SESSION_ID_MESSAGE = 'Der Parameter sessionId fehlt.';
+var UNKNOWN_SSE_SESSION_MESSAGE = 'Diese SSE Sitzung gibt es nicht.';
 var BASE_INSTRUCTIONS = `Read-only documentation. Every vault has its own tool prefix.
 <prefix>_overview lists the sections, <prefix>_search finds sections, <prefix>_read opens one.
 A search hit is two lines: the path, then locator, heading and snippet. Pass path and locator verbatim to _read.
@@ -45,7 +48,7 @@ export function createMcpServer(vaultRegistry, chat) {
 
 export async function handleSseGet(req, res, vaultRegistry) {
   if (sseSessions.size >= MAX_SSE_SESSIONS) {
-    res.status(503).json({ error: 'Too many active SSE sessions. Try again later.' });
+    res.status(503).json({ error: TOO_MANY_SSE_SESSIONS_MESSAGE });
     return;
   }
 
@@ -64,13 +67,13 @@ export async function handleSseGet(req, res, vaultRegistry) {
 export async function handleSsePost(req, res) {
   var sessionId = req.query.sessionId;
   if (!sessionId || typeof sessionId !== 'string') {
-    res.status(400).json({ error: 'Missing sessionId parameter' });
+    res.status(400).json({ error: MISSING_SESSION_ID_MESSAGE });
     return;
   }
 
   var transport = sseSessions.get(sessionId);
   if (!transport) {
-    res.status(400).json({ error: 'No active SSE session' });
+    res.status(400).json({ error: UNKNOWN_SSE_SESSION_MESSAGE });
     return;
   }
 

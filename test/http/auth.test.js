@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { test } from 'node:test';
-import { wsAuthOk } from '../../src/http/auth.js';
+import { requireToken, wsAuthOk } from '../../src/http/auth.js';
 
 test('accepts the token when API_TOKEN ends with whitespace', function (testContext) {
   useApiToken(testContext, 'secret \n');
@@ -23,6 +23,26 @@ test('compares tokens of any length in constant time', function (testContext) {
   assert.equal(wsAuthOk({ headers: { authorization: 'Bearer a-much-longer-secret' } }), false);
   assert.equal(wsAuthOk({ headers: { authorization: 'Bearer s' } }), false);
   assert.equal(compareMock.mock.callCount(), 2);
+});
+
+test('rejects a wrong token with 401 and a German message', function (testContext) {
+  useApiToken(testContext, 'secret');
+  var reply = {};
+  var res = {
+    status: function (status) {
+      reply.status = status;
+      return res;
+    },
+    json: function (body) {
+      reply.body = body;
+    },
+  };
+
+  requireToken({ headers: { authorization: 'Bearer other' }, url: '/api/vaults' }, res, function () {
+    reply.passed = true;
+  });
+
+  assert.deepEqual(reply, { status: 401, body: { error: 'Kein gültiger API Token.' } });
 });
 
 function useApiToken(testContext, token) {

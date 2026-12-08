@@ -1,4 +1,7 @@
+import { httpError } from '../http/httpError.js';
+
 var RATE_LIMIT_WINDOW_MS = 60000;
+var RATE_LIMIT_MESSAGE = 'Du bist gerade etwas zu schnell unterwegs. Warte einen Moment.';
 
 export class RateLimiter {
   #rateCounts = new Map();
@@ -28,7 +31,7 @@ export class RateLimiter {
 
     entry.count++;
     if (entry.count > this.#limitPerMinute) {
-      throw new Error('Du bist gerade etwas zu schnell unterwegs. Warte einen Moment.');
+      throw httpError(429, RATE_LIMIT_MESSAGE);
     }
   }
 }
@@ -38,8 +41,8 @@ export function createRateLimit(limitPerMinute) {
   return function (req, res, next) {
     try {
       rateLimiter.checkRateLimit(req.ip || req.socket.remoteAddress || 'unknown');
-    } catch {
-      return res.status(429).json({ error: 'Rate limit exceeded. Try again later.' });
+    } catch (err) {
+      return res.status(err.status).json({ error: err.message });
     }
 
     next();

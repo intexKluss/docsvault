@@ -160,7 +160,9 @@ describe('changes API', function () {
     await startApi(null);
     var response = await fetch(`${baseUrl}/api/docs/changes`);
     assert.deepEqual(await response.json(), { enabled: false, entries: [] });
-    assert.equal((await fetch(`${baseUrl}/api/docs/changes/x`)).status, 404);
+    var entryResponse = await fetch(`${baseUrl}/api/docs/changes/x`);
+    assert.equal(entryResponse.status, 404);
+    assert.deepEqual(await entryResponse.json(), { error: 'Der Änderungsverlauf ist abgeschaltet.' });
   });
 
   it('lists entries and serves one entry with its diffs', async function () {
@@ -177,7 +179,9 @@ describe('changes API', function () {
     var detail = await (await fetch(`${baseUrl}/api/docs/changes/${entry.id}`)).json();
     assert.ok(detail.diffs['a.md'].lines.includes('+two'));
 
-    assert.equal((await fetch(`${baseUrl}/api/docs/changes/unknown`)).status, 404);
+    var unknownResponse = await fetch(`${baseUrl}/api/docs/changes/unknown`);
+    assert.equal(unknownResponse.status, 404);
+    assert.deepEqual(await unknownResponse.json(), { error: 'Diesen Eintrag im Änderungsverlauf gibt es nicht.' });
   });
 
   async function startApi(dataDirOption) {

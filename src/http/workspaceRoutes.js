@@ -2,12 +2,12 @@ import { basename, extname } from 'node:path';
 import express, { Router } from 'express';
 import { hashBrowserKey } from '../chat/chatStore.js';
 import { CHAT_NOT_FOUND_MESSAGE, FILE_TOO_LARGE_MESSAGE, IMAGE_CONTENT_TYPES, MAX_FILE_BYTES, MAX_WORKSPACE_BYTES, deleteWorkspaceFile, fileType, listWorkspace, readWorkspaceFile, uniqueWorkspaceName, writeWorkspaceFile } from '../workspace/workspace.js';
+import { GENERIC_ERROR_MESSAGE } from './httpError.js';
 
 var INVALID_KEY_MESSAGE = 'Kein gültiger Schlüssel.';
 var MISSING_NAME_MESSAGE = 'Dateiname fehlt.';
 var UNSUPPORTED_ENCODING_MESSAGE = 'Diese Kodierung des Uploads wird nicht unterstützt.';
 var INVALID_URL_MESSAGE = 'Ungültige Zeichen in der Adresse.';
-var INTERNAL_ERROR_MESSAGE = 'Interner Fehler.';
 
 export function createWorkspaceRouter(chatStore, chatService) {
   var router = Router();
@@ -96,7 +96,7 @@ export function createWorkspaceRouter(chatStore, chatService) {
     }
     if (!err.status || err.status >= 500) {
       console.error(`[workspace] error: ${err.message}`);
-      return res.status(500).json({ error: INTERNAL_ERROR_MESSAGE });
+      return res.status(500).json({ error: GENERIC_ERROR_MESSAGE });
     }
 
     res.status(err.status).json({ error: err.message });

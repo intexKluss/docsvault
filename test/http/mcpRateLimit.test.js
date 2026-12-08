@@ -33,6 +33,7 @@ describe('rate limit on the mcp endpoints', function () {
     assert.notEqual(statuses[2], 429);
     assert.equal(statuses[3], 429);
     assert.equal(sseResponse.status, 429);
+    assert.deepEqual(await sseResponse.json(), { error: 'Du bist gerade etwas zu schnell unterwegs. Warte einen Moment.' });
     assert.equal(messagesResponse.status, 429);
     assert.notEqual(chatResponse.status, 429);
     assert.equal(healthResponse.status, 200);

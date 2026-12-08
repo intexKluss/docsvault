@@ -1,5 +1,7 @@
 import crypto from 'node:crypto';
 
+var INVALID_TOKEN_MESSAGE = 'Kein gültiger API Token.';
+
 export function wsAuthOk(req) {
   var expectedToken = (process.env.API_TOKEN || '').trim();
   if (!expectedToken) {
@@ -14,7 +16,7 @@ export function requireToken(req, res, next) {
     return next();
   }
 
-  res.status(401).json({ error: 'Unauthorized' });
+  res.status(401).json({ error: INVALID_TOKEN_MESSAGE });
 }
 
 function extractToken(req) {

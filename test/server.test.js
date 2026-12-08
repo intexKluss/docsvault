@@ -151,5 +151,15 @@ describe('Server', function () {
       assert.equal(getResponse.status, 405);
       assert.equal(deleteResponse.status, 405);
     });
+
+    it('answers a missing or unknown sse session in German', async function () {
+      var missingResponse = await fetch(`${baseUrl}/messages`, { method: 'POST', body: '{}' });
+      var unknownResponse = await fetch(`${baseUrl}/messages?sessionId=x`, { method: 'POST', body: '{}' });
+
+      assert.equal(missingResponse.status, 400);
+      assert.deepEqual(await missingResponse.json(), { error: 'Der Parameter sessionId fehlt.' });
+      assert.equal(unknownResponse.status, 400);
+      assert.deepEqual(await unknownResponse.json(), { error: 'Diese SSE Sitzung gibt es nicht.' });
+    });
   });
 });
