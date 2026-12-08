@@ -20,7 +20,7 @@ describe('Server bug report', function () {
     reportsFile = join(reportsDir, 'reports.json');
     testServer = await startTestServer({
       otris: { meta: { name: 'otris', description: 'Test', toolPrefix: 'otris' }, files: { 'howtos/x.md': '# X\n\ninhalt' } },
-    }, fakeBridge(), { REPORTS_PATH: reportsFile, RATE_LIMIT_PER_MIN: '8' });
+    }, fakeBridge(), { REPORTS_PATH: reportsFile, RATE_LIMIT_PER_MIN: '10' });
   });
 
   after(function () {
@@ -87,6 +87,28 @@ describe('Server bug report', function () {
       }
     }
     assert.equal(chatLines, 1);
+  });
+
+  it('adds the log lines of the reporting client', async function () {
+    var ws = await connect();
+    try {
+      var firstWait = waitForType(ws, ['report_saved']);
+      ws.send(JSON.stringify({ type: 'report', description: 'erster' }));
+      await firstWait;
+      var clientId = readLastReport().clientId;
+      console.error(`[ws] client ${clientId} open_chat failed: EACCES`);
+      console.error('[ws] client other-client open_chat failed: EACCES');
+
+      var secondWait = waitForType(ws, ['report_saved']);
+      ws.send(JSON.stringify({ type: 'report', description: 'zweiter' }));
+      await secondWait;
+    } finally {
+      ws.close();
+    }
+
+    var serverLog = JSON.stringify(readLastReport().serverLog);
+    assert.equal(serverLog.includes(`[ws] client ${clientId} open_chat failed: EACCES`), true);
+    assert.equal(serverLog.includes('other-client'), false);
   });
 
   it('ignores a chat id of another key and adds no log lines of other chats', async function () {
