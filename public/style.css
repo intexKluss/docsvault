@@ -843,28 +843,7 @@ body.resizing {
   color: var(--red);
 }
 
-.speed-toggle {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  padding: 4px 10px;
-  border-radius: var(--radius-lg);
-  font-size: var(--font-sm);
-  color: var(--text-muted);
-  transition: color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out);
-}
-
-.speed-toggle:hover {
-  color: var(--text);
-  background: var(--bg-hover);
-}
-
-.speed-toggle svg {
-  width: 14px;
-  height: 14px;
-}
-
-.speed-toggle[data-mode='thorough'] {
+.speed-toggle[aria-pressed='true'] {
   color: var(--accent);
 }
 

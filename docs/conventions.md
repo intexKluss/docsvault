@@ -8,6 +8,6 @@
 - **Buttons:** entweder `.icon-btn` mit Icon, `aria-label` und gleichem `title` oder ein Primärbutton `.overlay-btn.primary`, höchstens einer pro Ansicht. Der Statusring zeigt statt `title` sein Popover.
 - **Icons:** nur die `SVG_` Konstanten aus `public/chat/icons.js`, in HTML per `data-icon`, eingesetzt von `initPage()` aus `public/chat/page.js`. Fehlt ein Icon, kommt es dort dazu. Keine eigenen Icon SVGs in HTML oder anderen Modulen, nur der Statusring zeichnet seine Bögen selbst.
 - **API:** Requests auf `/api` nur über `apiFetch` und den Token nur über `setApiToken` aus `public/chat/api.js`. Kein eigenes `fetch` mit Token und kein eigener Zugriff auf `sessionStorage`.
-- **Auswahl:** per `<select class="select">` oder als Liste. Keine Pills und keine Segmentleisten.
+- **Auswahl:** Zwei Zustände sind ein Toggle `.icon-btn` mit `aria-pressed`, festem `aria-label` und einem `title`, der den aktuellen Zustand nennt, etwa Schnell und Gründlich. Ab drei Werten ein `<select class="select">` oder eine Liste. Keine Pills und keine Segmentleisten.
 - **Theme:** Hell und dunkel nur über die Variablen in `:root` und `:root[data-theme='light']`, dort steht auch `color-scheme`. Keine Farbwerte in Regeln und keine Regeln nur für ein Theme. Den Theme Button verdrahtet `initPage()`.
 - **Doppeltes:** Was mehrere Seiten brauchen, steht einmal in `style.css` oder in einem Modul unter `public/chat/`. Seiten CSS enthält nur, was es nur auf dieser Seite gibt.

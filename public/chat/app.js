@@ -799,11 +799,13 @@ function enterChatLayout() {
 
 function updateSpeedDisplay(speedButton) {
   if (speedButton.dataset.mode === 'fast') {
-    speedButton.innerHTML = icons.SVG_LIGHTNING + '<span>Schnell</span>';
+    speedButton.innerHTML = icons.SVG_LIGHTNING;
     speedButton.title = 'Schnell';
+    speedButton.setAttribute('aria-pressed', 'false');
   } else {
-    speedButton.innerHTML = icons.SVG_SEARCH + '<span>Gründlich</span>';
+    speedButton.innerHTML = icons.SVG_SEARCH;
     speedButton.title = 'Gründlich';
+    speedButton.setAttribute('aria-pressed', 'true');
   }
 }
 
