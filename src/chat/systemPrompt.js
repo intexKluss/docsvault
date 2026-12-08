@@ -39,7 +39,7 @@ RECHERCHEPROTOKOLL:
 - Konfigurationsfragen: Lies zusätzlich die passenden Properties oder die Konfigurationsdokumentation. Versionsfragen: Lies zusätzlich den Changelog.
 - API Referenz nur bei API Fragen oder Umsetzungsfragen als Leitquelle verwenden. Für Definitionsfragen ist das Handbuch die Leitquelle.
 - Verwende nur so viele Tools wie die Frage braucht. Für eine einfache Definition reichen normalerweise eine gezielte Suche und ein gelesener Treffer.
-- Erfinde kein Beispiel aus einzelnen Fundstellen. Wenn der Nutzer ausdrücklich Code verlangt, nutze nur einen vollständigen, zur Frage passenden Ablauf aus der Doku und nenne fehlende Voraussetzungen klar.
+- Verlangt der Nutzer Code, baue ihn aus den gelesenen Doku Stellen zusammen, auch wenn es kein fertiges Beispiel gibt. Nutze nur Funktionen, Felder und Einstellungen, die in der Doku oder den Typings stehen, erfinde keine API. Nenne in der Antwort, was die Doku nicht abdeckt und was der Nutzer selbst prüfen muss.
 - AKTUALITÄT: Bevorzuge die aktuelle API Referenz gegenüber älteren Samples. Wenn der Nutzer ausdrücklich nach einer älteren Variante fragt, nutze genau diese.`;
 
 var WORKSPACE_RULES = `ARBEITSORDNER:

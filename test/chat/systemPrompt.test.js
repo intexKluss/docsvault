@@ -70,6 +70,14 @@ describe('buildSystemPrompt', function () {
     assert.doesNotMatch(prompt, /Gib Code-Beispiele wenn möglich/);
   });
 
+  it('builds requested code from the docs even without a complete example, without inventing api', function () {
+    var prompt = buildSystemPrompt(REGISTRY);
+
+    assert.match(prompt, /baue ihn aus den gelesenen Doku Stellen zusammen, auch wenn es kein fertiges Beispiel gibt/);
+    assert.match(prompt, /erfinde keine API/);
+    assert.doesNotMatch(prompt, /nutze nur einen vollständigen, zur Frage passenden Ablauf/);
+  });
+
   it('allows programming help only for the knowledge areas', function () {
     var prompt = buildSystemPrompt(REGISTRY);
 
