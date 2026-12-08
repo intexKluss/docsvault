@@ -21,6 +21,7 @@ var LOOPBACK_ADDRESSES = ['127.0.0.1', '::1', '::ffff:127.0.0.1'];
 var TOO_MANY_SSE_SESSIONS_MESSAGE = 'Zu viele offene SSE Verbindungen. Versuch es später noch einmal.';
 var MISSING_SESSION_ID_MESSAGE = 'Der Parameter sessionId fehlt.';
 var UNKNOWN_SSE_SESSION_MESSAGE = 'Diese SSE Sitzung gibt es nicht.';
+var NO_HITS_MESSAGE = 'Keine Treffer.';
 var BASE_INSTRUCTIONS = `Read-only documentation. Every vault has its own tool prefix.
 <prefix>_overview lists the sections, <prefix>_search finds sections, <prefix>_read opens one.
 A search hit is two lines: the path, then locator, heading and snippet. Pass path and locator verbatim to _read.
@@ -161,7 +162,7 @@ function registerVaultTools(server, vault) {
       }
 
       if (results.length === 0) {
-        return textContent('Keine Treffer.');
+        return textContent(NO_HITS_MESSAGE);
       }
 
       var text = '';

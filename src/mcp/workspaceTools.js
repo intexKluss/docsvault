@@ -7,6 +7,7 @@ import { READONLY_TOOL, textContent } from './toolShared.js';
 var MAX_READ_CHARS = 60000;
 var WRITING_TOOL = { readOnlyHint: false, destructiveHint: true, openWorldHint: false };
 var PATH_SCHEMA = z.string().describe('Relative path like ordner/datei.js.');
+var EMPTY_WORKSPACE_MESSAGE = 'Der Arbeitsordner ist leer.';
 var IMAGE_MESSAGE = 'Bilder sehe ich nur, wenn der Nutzer sie an eine Nachricht anhängt.';
 export var BINARY_FILE_MESSAGE = 'Binärdatei, nicht lesbar.';
 var PDF_UNREADABLE_MESSAGE = 'Das PDF ist nicht lesbar.';
@@ -21,7 +22,7 @@ export function registerWorkspaceTools(server, chat) {
     async function () {
       var workspace = listWorkspace(chat.workspaceDir);
       if (workspace.files.length === 0) {
-        return textContent('Der Arbeitsordner ist leer.');
+        return textContent(EMPTY_WORKSPACE_MESSAGE);
       }
 
       var text = '';
