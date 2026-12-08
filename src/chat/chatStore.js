@@ -5,6 +5,7 @@ import { httpError } from '../http/httpError.js';
 
 var BROWSER_KEY_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 var MAX_CHATS_PER_KEY = 200;
+var TOO_MANY_CHATS_MESSAGE = `Du hast schon ${MAX_CHATS_PER_KEY} Chats. Lösche alte Chats, um neue anzulegen.`;
 
 export var DEFAULT_TITLE = 'Neuer Chat';
 
@@ -96,7 +97,7 @@ export class ChatStore {
 
   createChat(keyHash) {
     if (this.listChats(keyHash).length >= MAX_CHATS_PER_KEY) {
-      throw httpError(409, `Du hast schon ${MAX_CHATS_PER_KEY} Chats. Lösche alte Chats, um neue anzulegen.`);
+      throw httpError(409, TOO_MANY_CHATS_MESSAGE);
     }
 
     var now = new Date().toISOString();

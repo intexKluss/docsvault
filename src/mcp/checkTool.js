@@ -3,6 +3,7 @@ import { SHARE_ENV, Worker } from 'node:worker_threads';
 import { z } from 'zod';
 import { readWorkspaceFile } from '../workspace/workspace.js';
 import { READONLY_TOOL, textContent } from './toolShared.js';
+import { BINARY_FILE_MESSAGE } from './workspaceTools.js';
 
 var MAX_CODE_LENGTH = 200000;
 var MAX_LISTED_DIAGNOSTICS = 50;
@@ -10,6 +11,9 @@ var CHECK_TIMEOUT_MS = 5000;
 var CHECK_WORKER_HEAP_MB = 512;
 var CHECK_WORKER_URL = new URL('./checkWorker.js', import.meta.url);
 var CODE_FILE_NAME = 'code.js';
+var CODE_OR_PATH_MESSAGE = 'Gib genau eins an: code oder path.';
+var CODE_TOO_LARGE_MESSAGE = `Die Datei ist zu groß für die Prüfung (max. ${MAX_CODE_LENGTH} Zeichen).`;
+var CHECK_ABORTED_MESSAGE = 'Die Prüfung brauchte zu lange oder zu viel Speicher und wurde abgebrochen.';
 
 var checkWorker = null;
 var checkQueue = Promise.resolve();
@@ -34,7 +38,7 @@ export function registerCheckTool(server, chat) {
       var hasCode = params.code !== undefined;
       var hasPath = params.path !== undefined;
       if (hasCode === hasPath) {
-        throw new Error('Gib genau eins an: code oder path.');
+        throw new Error(CODE_OR_PATH_MESSAGE);
       }
       if (hasCode) {
         return describeCheck(params.code, CODE_FILE_NAME);
@@ -42,12 +46,12 @@ export function registerCheckTool(server, chat) {
 
       var file = readWorkspaceFile(chat.workspaceDir, params.path);
       if (!file.isText) {
-        throw new Error('Binärdatei, nicht lesbar.');
+        throw new Error(BINARY_FILE_MESSAGE);
       }
 
       var code = file.buffer.toString('utf8');
       if (code.length > MAX_CODE_LENGTH) {
-        throw new Error(`Die Datei ist zu groß für die Prüfung (max. ${MAX_CODE_LENGTH} Zeichen).`);
+        throw new Error(CODE_TOO_LARGE_MESSAGE);
       }
       return describeCheck(code, file.path);
     }
@@ -95,7 +99,7 @@ async function checkInWorker(code) {
     checkWorker = null;
     worker.terminate();
     console.warn(`[check] worker stopped: ${err.message}`);
-    throw new Error('Die Prüfung brauchte zu lange oder zu viel Speicher und wurde abgebrochen.');
+    throw new Error(CHECK_ABORTED_MESSAGE);
   } finally {
     clearTimeout(timer);
     worker.unref();

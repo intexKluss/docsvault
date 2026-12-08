@@ -21,6 +21,12 @@ var MAX_CONTEXT_TEXT_LENGTH = 600;
 var MAX_CLIENT_LOG_ENTRIES = 200;
 var MAX_CLIENT_LOG_TIMESTAMP_LENGTH = 30;
 var MAX_CLIENT_LOG_MESSAGE_LENGTH = 500;
+var QUEUE_FULL_MESSAGE = 'Zu viele Nachrichten auf einmal. Warte kurz.';
+var INVALID_JSON_MESSAGE = 'Ungültiges JSON';
+var RELOAD_MESSAGE = 'Bitte lade die Seite neu, der Server wurde aktualisiert.';
+var INVALID_KEY_MESSAGE = 'Ungültiger Schlüssel. Bitte lade die Seite neu.';
+var INVALID_REPORT_MESSAGE = 'Ungültiger Bugreport.';
+var REPORT_SAVE_FAILED_MESSAGE = 'Report konnte nicht gespeichert werden.';
 
 export function handleChatSocket(ws, req, services) {
   ws.clientId = randomUUID();
@@ -29,7 +35,7 @@ export function handleChatSocket(ws, req, services) {
 
   ws.on('message', function (rawMessage) {
     if (ws.messageQueue.length >= MAX_QUEUED_MESSAGES) {
-      sendJson(ws, { type: 'error', message: 'Zu viele Nachrichten auf einmal. Warte kurz.' });
+      sendJson(ws, { type: 'error', message: QUEUE_FULL_MESSAGE });
       return;
     }
 
@@ -94,7 +100,7 @@ async function handleMessage(ws, req, rawMessage, services) {
   }
 
   if (typeof msg?.type !== 'string') {
-    sendJson(ws, { type: 'error', message: 'Ungültiges JSON' });
+    sendJson(ws, { type: 'error', message: INVALID_JSON_MESSAGE });
     return;
   }
 
@@ -157,13 +163,13 @@ async function handleMessage(ws, req, rawMessage, services) {
 
 function handleHello(ws, msg, { chatService, bridge, vaultSummaries }) {
   if (msg.protocol !== PROTOCOL_VERSION) {
-    sendJson(ws, { type: 'error', message: 'Bitte lade die Seite neu, der Server wurde aktualisiert.' });
+    sendJson(ws, { type: 'error', message: RELOAD_MESSAGE });
     return;
   }
 
   var keyHash = hashBrowserKey(msg.key);
   if (!keyHash) {
-    sendJson(ws, { type: 'error', message: 'Ungültiger Schlüssel. Bitte lade die Seite neu.' });
+    sendJson(ws, { type: 'error', message: INVALID_KEY_MESSAGE });
     ws.close(INVALID_KEY_CLOSE_CODE);
     return;
   }
@@ -202,7 +208,7 @@ async function handleReport(ws, msg, chatStore) {
     description = msg.description.trim();
   }
   if (!description || description.length > MAX_REPORT_DESCRIPTION_LENGTH) {
-    sendReportError(ws, 'Ungültiger Bugreport.');
+    sendReportError(ws, INVALID_REPORT_MESSAGE);
     return;
   }
 
@@ -236,7 +242,7 @@ async function handleReport(ws, msg, chatStore) {
     sendJson(ws, { type: 'report_saved' });
   } catch (err) {
     console.error(`[server] report save error: ${err.message}`);
-    sendReportError(ws, 'Report konnte nicht gespeichert werden.');
+    sendReportError(ws, REPORT_SAVE_FAILED_MESSAGE);
   }
 }
 

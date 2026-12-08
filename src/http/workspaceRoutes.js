@@ -1,7 +1,13 @@
 import { basename, extname } from 'node:path';
 import express, { Router } from 'express';
 import { hashBrowserKey } from '../chat/chatStore.js';
-import { FILE_TOO_LARGE_MESSAGE, IMAGE_CONTENT_TYPES, MAX_FILE_BYTES, MAX_WORKSPACE_BYTES, deleteWorkspaceFile, fileType, listWorkspace, readWorkspaceFile, uniqueWorkspaceName, writeWorkspaceFile } from '../workspace/workspace.js';
+import { CHAT_NOT_FOUND_MESSAGE, FILE_TOO_LARGE_MESSAGE, IMAGE_CONTENT_TYPES, MAX_FILE_BYTES, MAX_WORKSPACE_BYTES, deleteWorkspaceFile, fileType, listWorkspace, readWorkspaceFile, uniqueWorkspaceName, writeWorkspaceFile } from '../workspace/workspace.js';
+
+var INVALID_KEY_MESSAGE = 'Kein gültiger Schlüssel.';
+var MISSING_NAME_MESSAGE = 'Dateiname fehlt.';
+var UNSUPPORTED_ENCODING_MESSAGE = 'Diese Kodierung des Uploads wird nicht unterstützt.';
+var INVALID_URL_MESSAGE = 'Ungültige Zeichen in der Adresse.';
+var INTERNAL_ERROR_MESSAGE = 'Interner Fehler.';
 
 export function createWorkspaceRouter(chatStore, chatService) {
   var router = Router();
@@ -15,12 +21,12 @@ export function createWorkspaceRouter(chatStore, chatService) {
   router.use('/api/chats/:chatId', function (req, res, next) {
     var keyHash = hashBrowserKey(req.get('X-Docsvault-Key'));
     if (!keyHash) {
-      return res.status(401).json({ error: 'Kein gültiger Schlüssel.' });
+      return res.status(401).json({ error: INVALID_KEY_MESSAGE });
     }
 
     var workspaceDir = chatStore.workspaceDir(keyHash, req.params.chatId);
     if (!workspaceDir) {
-      return res.status(404).json({ error: 'Chat nicht gefunden.' });
+      return res.status(404).json({ error: CHAT_NOT_FOUND_MESSAGE });
     }
 
     res.locals.keyHash = keyHash;
@@ -63,7 +69,7 @@ export function createWorkspaceRouter(chatStore, chatService) {
   router.post('/api/chats/:chatId/uploads', readBody, function (req, res) {
     var fileName = req.query.name;
     if (typeof fileName !== 'string' || !fileName) {
-      return res.status(400).json({ error: 'Dateiname fehlt.' });
+      return res.status(400).json({ error: MISSING_NAME_MESSAGE });
     }
 
     var uploadPath = uniqueWorkspaceName(res.locals.workspaceDir, fileName);
@@ -83,14 +89,14 @@ export function createWorkspaceRouter(chatStore, chatService) {
       return res.status(413).json({ error: FILE_TOO_LARGE_MESSAGE });
     }
     if (err.type === 'encoding.unsupported') {
-      return res.status(415).json({ error: 'Diese Kodierung des Uploads wird nicht unterstützt.' });
+      return res.status(415).json({ error: UNSUPPORTED_ENCODING_MESSAGE });
     }
     if (err instanceof URIError) {
-      return res.status(400).json({ error: 'Ungültige Zeichen in der Adresse.' });
+      return res.status(400).json({ error: INVALID_URL_MESSAGE });
     }
     if (!err.status || err.status >= 500) {
       console.error(`[workspace] error: ${err.message}`);
-      return res.status(500).json({ error: 'Interner Fehler.' });
+      return res.status(500).json({ error: INTERNAL_ERROR_MESSAGE });
     }
 
     res.status(err.status).json({ error: err.message });

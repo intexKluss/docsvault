@@ -19,6 +19,10 @@ var DISALLOWED_NAME_CHARACTERS = /[^\p{L}\p{N} ._()\[\]+@,'&=!#$%~-]/gu;
 var RESERVED_NAME_PATTERN = /^(con|prn|aux|nul|conin\$|conout\$|com[0-9¹²³]|lpt[0-9¹²³]) *(\.|$)/i;
 export var IMAGE_CONTENT_TYPES = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp' };
 var INVALID_PATH_MESSAGE = 'Ungültiger Pfad. Erwartet wird ein relativer Pfad wie ordner/datei.js.';
+var SYMLINK_MESSAGE = 'Ungültiger Pfad: Verknüpfungen im Arbeitsordner werden nicht verfolgt.';
+var WORKSPACE_BYTES_FULL_MESSAGE = `Arbeitsordner voll (max. ${MAX_WORKSPACE_BYTES / 1024 / 1024} MB pro Chat)`;
+var WORKSPACE_FILES_FULL_MESSAGE = `Arbeitsordner voll (max. ${MAX_FILES} Dateien pro Chat)`;
+export var CHAT_NOT_FOUND_MESSAGE = 'Chat nicht gefunden.';
 
 export function resolveWorkspacePath(workspaceDir, relativePath) {
   if (typeof relativePath !== 'string' || relativePath.length < 1 || relativePath.length > MAX_PATH_LENGTH) {
@@ -51,7 +55,7 @@ export function resolveWorkspacePath(workspaceDir, relativePath) {
       break;
     }
     if (stats.isSymbolicLink()) {
-      throw httpError(400, 'Ungültiger Pfad: Verknüpfungen im Arbeitsordner werden nicht verfolgt.');
+      throw httpError(400, SYMLINK_MESSAGE);
     }
     if (levelIndex < segments.length - 1 && !stats.isDirectory()) {
       throw httpError(400, `Ungültiger Pfad: ${segments[levelIndex]} ist kein Ordner.`);
@@ -113,10 +117,10 @@ export function writeWorkspaceFile(workspaceDir, relativePath, buffer) {
     oldBuffer = readFileSync(absolutePath);
   }
   if (workspace.usedBytes - oldBuffer.length + buffer.length > MAX_WORKSPACE_BYTES) {
-    throw httpError(413, `Arbeitsordner voll (max. ${MAX_WORKSPACE_BYTES / 1024 / 1024} MB pro Chat)`);
+    throw httpError(413, WORKSPACE_BYTES_FULL_MESSAGE);
   }
   if (!stats && workspace.files.length >= MAX_FILES) {
-    throw httpError(413, `Arbeitsordner voll (max. ${MAX_FILES} Dateien pro Chat)`);
+    throw httpError(413, WORKSPACE_FILES_FULL_MESSAGE);
   }
 
   if (isTextBuffer(oldBuffer) && isTextBuffer(buffer)) {
@@ -124,7 +128,7 @@ export function writeWorkspaceFile(workspaceDir, relativePath, buffer) {
   }
 
   if (!existsSync(dirname(workspaceDir))) {
-    throw httpError(404, 'Chat nicht gefunden.');
+    throw httpError(404, CHAT_NOT_FOUND_MESSAGE);
   }
   mkdirSync(dirname(absolutePath), { recursive: true });
   writeFileSync(absolutePath, buffer);

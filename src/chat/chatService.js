@@ -17,6 +17,14 @@ var IDLE_THREAD_MS = 30 * 60 * 1000;
 var IDLE_CHECK_INTERVAL_MS = 5 * 60 * 1000;
 var CHAT_MISSING_MESSAGE = 'Diesen Chat gibt es nicht mehr.';
 var TURN_STARTING_MESSAGE = 'Einen Moment, die Antwort startet gerade.';
+var SERVER_RESTART_MESSAGE = 'Die Antwort wurde durch einen Neustart des Servers unterbrochen.';
+var TITLE_LENGTH_MESSAGE = `Der Titel muss 1 bis ${MAX_TITLE_LENGTH} Zeichen lang sein.`;
+var INVALID_INPUT_MESSAGE = 'Ungültige Nachricht.';
+var EMPTY_TEXT_MESSAGE = 'Nachricht darf nicht leer sein';
+var TEXT_NOT_STRING_MESSAGE = 'Nachricht muss ein String sein';
+var TOO_MANY_ATTACHMENTS_MESSAGE = `Höchstens ${MAX_ATTACHMENTS} Anhänge pro Nachricht.`;
+var BUSY_MESSAGE = 'Gerade sind sehr viele Anfragen unterwegs. Versuch es gleich noch einmal.';
+var CONTEXT_LOST_MESSAGE = 'Der bisherige Gesprächskontext ist verloren gegangen.';
 
 export class ChatService {
   #bridge;
@@ -114,7 +122,7 @@ export class ChatService {
         status: 'interrupted',
         durationMs: null,
         contextPercent: null,
-        error: { message: 'Die Antwort wurde durch einen Neustart des Servers unterbrochen.' },
+        error: { message: SERVER_RESTART_MESSAGE },
         at: new Date().toISOString(),
       };
       this.#chatStore.appendHistory(keyHash, chatId, repairEntry);
@@ -138,7 +146,7 @@ export class ChatService {
       cleanTitle = title.trim();
     }
     if (cleanTitle.length < 1 || cleanTitle.length > MAX_TITLE_LENGTH) {
-      throw httpError(400, `Der Titel muss 1 bis ${MAX_TITLE_LENGTH} Zeichen lang sein.`);
+      throw httpError(400, TITLE_LENGTH_MESSAGE);
     }
 
     var meta = this.#chatStore.updateChat(keyHash, chatId, { title: cleanTitle });
@@ -188,22 +196,22 @@ export class ChatService {
       throw httpError(404, CHAT_MISSING_MESSAGE);
     }
     if (typeof clientMessageId !== 'string' || clientMessageId.length < 1 || clientMessageId.length > MAX_CLIENT_MESSAGE_ID_LENGTH || !Array.isArray(attachments)) {
-      throw httpError(400, 'Ungültige Nachricht.');
+      throw httpError(400, INVALID_INPUT_MESSAGE);
     }
     if (text == null) {
-      throw httpError(400, 'Nachricht darf nicht leer sein');
+      throw httpError(400, EMPTY_TEXT_MESSAGE);
     }
     if (typeof text !== 'string') {
-      throw httpError(400, 'Nachricht muss ein String sein');
+      throw httpError(400, TEXT_NOT_STRING_MESSAGE);
     }
     if (text.trim().length === 0) {
-      throw httpError(400, 'Nachricht darf nicht leer sein');
+      throw httpError(400, EMPTY_TEXT_MESSAGE);
     }
     if (text.length > this.#maxMessageLength) {
       throw httpError(400, `Nachricht zu lang (max ${this.#maxMessageLength} Zeichen)`);
     }
     if (attachments.length > MAX_ATTACHMENTS) {
-      throw httpError(400, `Höchstens ${MAX_ATTACHMENTS} Anhänge pro Nachricht.`);
+      throw httpError(400, TOO_MANY_ATTACHMENTS_MESSAGE);
     }
 
     var workspaceDir = this.#chatStore.workspaceDir(keyHash, chatId);
@@ -269,7 +277,7 @@ export class ChatService {
     }
 
     if (this.#turns.size >= this.#maxActiveTurns) {
-      throw httpError(503, 'Gerade sind sehr viele Anfragen unterwegs. Versuch es gleich noch einmal.');
+      throw httpError(503, BUSY_MESSAGE);
     }
 
     var now = new Date().toISOString();
@@ -509,7 +517,7 @@ export class ChatService {
         this.#chatStore.updateChat(turn.keyHash, turn.chatId, { threadId });
       }
       if (chat.threadId && threadId !== chat.threadId) {
-        var notice = { kind: 'notice', id: randomUUID(), text: 'Der bisherige Gesprächskontext ist verloren gegangen.', at: new Date().toISOString() };
+        var notice = { kind: 'notice', id: randomUUID(), text: CONTEXT_LOST_MESSAGE, at: new Date().toISOString() };
         this.#chatStore.appendHistory(turn.keyHash, turn.chatId, notice);
         this.#emit(turn.keyHash, { type: 'item_completed', chatId: turn.chatId, entry: notice });
       }

@@ -6,6 +6,10 @@ import { READONLY_TOOL, textContent } from './toolShared.js';
 var MAX_READ_CHARS = 60000;
 var WRITING_TOOL = { readOnlyHint: false, destructiveHint: true, openWorldHint: false };
 var PATH_SCHEMA = z.string().describe('Relative path like ordner/datei.js.');
+var IMAGE_MESSAGE = 'Bilder sehe ich nur, wenn der Nutzer sie an eine Nachricht anhängt.';
+export var BINARY_FILE_MESSAGE = 'Binärdatei, nicht lesbar.';
+var PDF_UNREADABLE_MESSAGE = 'Das PDF ist nicht lesbar.';
+var SINGLE_LINE_MESSAGE = 'Die Datei hat nur eine Zeile.';
 
 export function registerWorkspaceTools(server, chat) {
   server.tool(
@@ -41,10 +45,10 @@ export function registerWorkspaceTools(server, chat) {
     async function (params) {
       var file = readWorkspaceFile(chat.workspaceDir, params.path);
       if (file.type === 'image') {
-        throw new Error('Bilder sehe ich nur, wenn der Nutzer sie an eine Nachricht anhängt.');
+        throw new Error(IMAGE_MESSAGE);
       }
       if (file.type !== 'pdf' && !file.isText) {
-        throw new Error('Binärdatei, nicht lesbar.');
+        throw new Error(BINARY_FILE_MESSAGE);
       }
 
       var startIndex = (params.offset || 1) - 1;
@@ -59,7 +63,7 @@ export function registerWorkspaceTools(server, chat) {
           var pdf = await readWorkspacePdf(file.buffer, startIndex, endLine, MAX_READ_CHARS);
         } catch (err) {
           console.warn(`[workspace] ${chat.id} ${file.path} pdf not readable: ${err.message}`);
-          throw new Error('Das PDF ist nicht lesbar.');
+          throw new Error(PDF_UNREADABLE_MESSAGE);
         }
 
         text = pdf.text;
@@ -71,7 +75,7 @@ export function registerWorkspaceTools(server, chat) {
       var lines = text.split('\n');
       if (startIndex >= lines.length) {
         if (lines.length === 1) {
-          throw new Error('Die Datei hat nur eine Zeile.');
+          throw new Error(SINGLE_LINE_MESSAGE);
         }
         throw new Error(`Die Datei hat nur ${lines.length} Zeilen.`);
       }
