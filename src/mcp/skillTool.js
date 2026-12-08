@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
@@ -6,8 +6,10 @@ import { readFrontmatter } from '../vault/searchIndex.js';
 import { READONLY_TOOL, textContent } from './toolShared.js';
 
 var SKILL_DIRS = [fileURLToPath(new URL('../../codexSkills/', import.meta.url))];
-if (process.env.SKILLS_DIR) {
+if (process.env.SKILLS_DIR && existsSync(process.env.SKILLS_DIR)) {
   SKILL_DIRS.push(process.env.SKILLS_DIR);
+} else if (process.env.SKILLS_DIR) {
+  console.warn(`[skills] ${process.env.SKILLS_DIR} not found, only the built in skills are loaded`);
 }
 
 export var CODEX_SKILLS = [];
@@ -15,7 +17,12 @@ var skillNames = '';
 for (var dirIndex = 0; dirIndex < SKILL_DIRS.length; dirIndex++) {
   var folderNames = readdirSync(SKILL_DIRS[dirIndex]).sort();
   for (var folderIndex = 0; folderIndex < folderNames.length; folderIndex++) {
-    var raw = readFileSync(join(SKILL_DIRS[dirIndex], folderNames[folderIndex], 'SKILL.md'), 'utf8');
+    var skillFile = join(SKILL_DIRS[dirIndex], folderNames[folderIndex], 'SKILL.md');
+    if (!existsSync(skillFile)) {
+      continue;
+    }
+
+    var raw = readFileSync(skillFile, 'utf8');
     var lines = raw.split('\n');
     var frontmatter = readFrontmatter(lines);
     var bodyOffset = 0;

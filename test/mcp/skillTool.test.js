@@ -59,6 +59,9 @@ describe('SKILLS_DIR', function () {
     var skillsDir = mkdtempSync(join(tmpdir(), 'docsvault-skills-'));
     mkdirSync(join(skillsDir, 'widgets'));
     writeFileSync(join(skillsDir, 'widgets', 'SKILL.md'), '---\nname: widgets\ndescription: Widgets bauen.\n---\n\n# Widgets\n\nText\n');
+    mkdirSync(join(skillsDir, '.git'));
+    mkdirSync(join(skillsDir, 'leer'));
+    writeFileSync(join(skillsDir, 'README.md'), '# Skills\n');
     process.env.SKILLS_DIR = skillsDir;
     try {
       var { CODEX_SKILLS } = await import('../../src/mcp/skillTool.js?skillsDir');
@@ -72,6 +75,17 @@ describe('SKILLS_DIR', function () {
     } finally {
       delete process.env.SKILLS_DIR;
       rmSync(skillsDir, { recursive: true, force: true });
+    }
+  });
+
+  it('starts with the built in skills when the folder does not exist', async function () {
+    process.env.SKILLS_DIR = join(tmpdir(), 'docsvault-skills-gibtEsNicht');
+    try {
+      var { CODEX_SKILLS } = await import('../../src/mcp/skillTool.js?missingSkillsDir');
+
+      assert.equal(CODEX_SKILLS.length, 2);
+    } finally {
+      delete process.env.SKILLS_DIR;
     }
   });
 });
