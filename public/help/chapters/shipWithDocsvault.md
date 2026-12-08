@@ -1,6 +1,6 @@
 # How to ship with docsvault
 
-Der Assistent in docsvault ist kein Suchfeld, sondern eher ein Kollege, der die Doku komplett gelesen hat. Wie bei einem Kollegen gilt: Je mehr er über deine Aufgabe weiß, desto besser wird das Ergebnis. Die Beispiele nutzen die Beispieldoku "Nordlicht CRM".
+Der Assistent in docsvault ist kein Suchfeld, sondern eher ein Kollege, der die Doku komplett gelesen hat. Wie bei einem Kollegen gilt: Je mehr er über deine Aufgabe weiß, desto besser wird das Ergebnis. Die Beispiele nutzen erfundene Beispieldokus zu intex Produkten.
 
 ## Kontext geben
 
@@ -14,19 +14,19 @@ Zu dünn:
 
 Gut:
 
-> Bau mir ein Widget für Kontakte: ein mehrzeiliges Feld "Bemerkung", vorbelegt aus nlBemerkung, und einen Speichern Button, der den Wert zurück in den Kontakt schreibt.
+> Bau mir ein Widget für Rechnungen: ein mehrzeiliges Feld "Prüfvermerk", vorbelegt aus pruefVermerk, und einen Speichern Button, der den Wert zurück in die Rechnung schreibt.
 
 Hilfreich sind außerdem Version, technische Namen, eure Namensregeln und was schon existiert.
 
-## Rückfragen verlangen
+## Rückfragen
 
 ![Assistent stellt Rückfragen](./images/shipQuestions.png)
 
-Ist die Aufgabe noch unscharf, lass den Assistenten zuerst fragen:
+Fehlt dem Assistenten wichtiger Kontext, fragt er gleich zu Beginn nach, höchstens drei Fragen. Dabei sagt er auch, was ihm helfen würde, etwa das bestehende Script, ein Beispiel aus eurem Projekt, ein Log oder ein Screenshot. Du antwortest im selben Chat. Das kostet eine Runde und spart oft drei.
 
-> Stell mir zuerst Rückfragen, bevor du Code schreibst.
-
-Er listet dann, was ihm fehlt, und du antwortest im selben Chat. Das kostet eine Runde und spart oft drei.
+- Willst du sicher Rückfragen: "Stell mir zuerst Rückfragen, bevor du Code schreibst."
+- Willst du keine: "Frag nicht nach, mach einfach" oder "Das steht in der Doku, schau nach." Dann legt er sofort los, trifft sinnvolle Annahmen und nennt sie am Ende.
+- Nur wenn ohne ein Teil wirklich nichts geht, etwa das Script, das er ändern soll, fragt er noch einmal gezielt danach.
 
 ## Eigenes mitbringen
 
@@ -47,9 +47,9 @@ Alles, was du anhängst, kann der Assistent lesen. Typische Fälle:
 Der Arbeitsordner ist euer gemeinsamer Schreibtisch. Ein paar Ideen:
 
 - "Leg die Konfiguration als `widgetConfig.json` daneben."
-- "Teil das in zwei Dateien: das Widget und einen Trigger, der beim Speichern prüft."
+- "Teil das in zwei Dateien: das Widget und einen Trigger, der bei der Freigabe prüft."
 - "Schreib eine kurze Anleitung für Kollegen, wie man das Widget einrichtet, als `README.md`."
-- Datei selbst im Viewer ändern und dann sagen: "Ich habe die Meldung in WidgetKontaktBemerkung.js angepasst, zieh die zweite Datei nach."
+- Datei selbst im Viewer ändern und dann sagen: "Ich habe die Meldung in WidgetPruefVermerk.js angepasst, zieh die zweite Datei nach."
 - "Vergleich meine hochgeladene Version mit deiner und erklär mir die Unterschiede."
 
 ## Nachschieben und korrigieren
@@ -60,7 +60,7 @@ Der Arbeitsordner ist euer gemeinsamer Schreibtisch. Ein paar Ideen:
 
 ## Prüfen lassen
 
-Sind Typings eingebunden, prüft der Assistent seinen Code selbst gegen die API und behebt gefundene Fehler. Du kannst es auch ausdrücklich verlangen: "Prüf `WidgetKontaktBemerkung.js` noch mal." Die Prüfung findet falsche Methoden und Tippfehler, ob der Code fachlich tut, was er soll, sagt sie nicht.
+Sind Typings eingebunden, prüft der Assistent seinen Code selbst gegen die API und behebt gefundene Fehler. Du kannst es auch ausdrücklich verlangen: "Prüf `WidgetPruefVermerk.js` noch mal." Die Prüfung findet falsche Methoden und Tippfehler, ob der Code fachlich tut, was er soll, sagt sie nicht.
 
 ## Mitnehmen
 
@@ -70,9 +70,9 @@ Sind Typings eingebunden, prüft der Assistent seinen Code selbst gegen die API 
 
 ## Gute Anfragen zum Abschauen
 
-- "Erklär mir den Unterschied zwischen `onSave` und `afterSave` und wann ich welches nehme."
+- "Erklär mir den Unterschied zwischen `onFreigabe` und `afterFreigabe` und wann ich welches nehme."
 - "Welche Einstellung muss an sein, damit Widgets laufen? Zitier die Stelle."
-- "Bau mir einen Trigger, der beim Speichern eines Kontakts abbricht, wenn `nlFirma` leer ist. Frag nach, welche Meldung der Nutzer sehen soll."
+- "Bau mir einen Trigger, der die Freigabe abbricht, wenn `bestellNummer` leer ist. Frag nach, welche Meldung der Freigeber sehen soll."
 - "Hier ist mein Script. Mach es robuster, erklär jede Änderung in einem Satz."
 - "Was hat sich im letzten Update der Doku zu Widgets geändert?"
 

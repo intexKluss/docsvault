@@ -1,6 +1,6 @@
 # docsvault UI
 
-docsvault bündelt eure Dokus an einem Ort: als MCP Server für Coding Agents und als Web Chat mit einem KI Assistenten. Der Assistent sucht und liest in den Dokus, schreibt Code als Dateien und prüft ihn. Die Bilder zeigen die Beispieldoku "Nordlicht CRM", die docsvault unter `examples/` mitbringt.
+docsvault bündelt eure Dokus an einem Ort: als MCP Server für Coding Agents und als Web Chat mit einem KI Assistenten. Der Assistent sucht und liest in den Dokus, schreibt Code als Dateien und prüft ihn. Die Bilder zeigen erfundene Beispieldokus zu intex Produkten.
 
 ## Auf einen Blick
 
@@ -30,7 +30,7 @@ Ein Login gibt es nicht. Wer deinen Schlüssel kennt, sieht deine Chats und Date
 
 Unter dem Eingabefeld steht jede eingebundene Doku als Karte mit Beschreibung und Stand. Ohne weitere Angabe sucht sich der Assistent selbst die passende Doku, bei Fragen über mehrere Produkte auch mehrere.
 
-Willst du gezielt in einer Doku fragen, klick auf ihre Karte. docsvault setzt dann "In Nordlicht Scripting API: " vor deine Frage. Du kannst das auch selbst schreiben.
+Willst du gezielt in einer Doku fragen, klick auf ihre Karte. docsvault setzt dann "In intex Scripting API: " vor deine Frage. Du kannst das auch selbst schreiben.
 
 ## Schnell oder Gründlich
 
@@ -55,7 +55,7 @@ Bis zu 10 Dateien pro Nachricht und 10 MB pro Datei. Bilder sieht der Assistent 
 
 ![Arbeitsblock während der Arbeit](./images/uiWorking.png)
 
-Der Block "Arbeitet..." zeigt live, was passiert: Gedanken, gelesene Skills, Suchen, gelesene Seiten, geschriebene Dateien und Prüfungen. Gleiche Schritte stehen gebündelt da, zum Beispiel "5× Gelesen in Nordlicht Scripting API".
+Der Block "Arbeitet..." zeigt live, was passiert: Gedanken, gelesene Skills, Suchen, gelesene Seiten, geschriebene Dateien und Prüfungen. Gleiche Schritte stehen gebündelt da, zum Beispiel "5× Gelesen in intex Scripting API".
 
 Mit dem roten Stoppbutton im Eingabefeld brichst du die Antwort ab.
 
