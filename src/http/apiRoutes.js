@@ -1,16 +1,12 @@
 import { Router } from 'express';
-import { createRateLimit } from '../chat/rateLimiter.js';
 import { readChangeHistory, readChangeEntry } from '../vault/changeTracker.js';
-import { readIntEnv } from './env.js';
 import { GENERIC_ERROR_MESSAGE } from './httpError.js';
 
 var FILE_LIST_PATH = /^\/chats\/[^/]+\/files$/;
 var TRACKING_DISABLED_MESSAGE = 'Der Änderungsverlauf ist abgeschaltet.';
 var UNKNOWN_CHANGE_MESSAGE = 'Diesen Eintrag im Änderungsverlauf gibt es nicht.';
 
-var apiRateLimit = createRateLimit(readIntEnv('API_RATE_LIMIT_PER_MIN', 60));
-
-export function createApiRouter(vaultRegistry, dataDir, fileListRateLimit) {
+export function createApiRouter(vaultRegistry, dataDir, apiRateLimit, fileListRateLimit) {
   var router = Router();
   router.use('/api', function (req, res, next) {
     if (req.method === 'GET' && FILE_LIST_PATH.test(req.path)) {

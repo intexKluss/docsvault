@@ -104,6 +104,7 @@ export async function createServer(options = {}) {
   var bridge = options.bridge ?? new CodexBridge(vaultRegistry, { cwd: codexCwd });
   var rateLimiter = new RateLimiter(config.rateLimitPerMin);
   var floodLimiter = new RateLimiter(FLOOD_LIMIT_PER_MIN);
+  var apiRateLimit = createRateLimit(readIntEnv('API_RATE_LIMIT_PER_MIN', 60));
   var mcpRateLimit = createRateLimit(readIntEnv('MCP_RATE_LIMIT_PER_MIN', 300));
   var chatService = new ChatService({ bridge, chatStore, maxActiveTurns: config.maxActiveTurns, maxMessageLength: config.maxMessageLength });
 
@@ -132,7 +133,7 @@ export async function createServer(options = {}) {
     requireToken(req, res, next);
   });
 
-  app.use(createApiRouter(vaultRegistry, dataDir, createRateLimit(FLOOD_LIMIT_PER_MIN)));
+  app.use(createApiRouter(vaultRegistry, dataDir, apiRateLimit, createRateLimit(FLOOD_LIMIT_PER_MIN)));
   app.use(createWorkspaceRouter(chatStore, chatService));
   app.use(createMcpRouter(vaultRegistry, chatStore, chatService, mcpRateLimit));
   app.use(express.static(join(PROJECT_ROOT, 'public')));

@@ -21,7 +21,7 @@ src/
     chatService.js          Chat auf Thread, Turns, Steer, Abbruch, Verlauf, Verteilung der Events
     chatSocket.js           WebSocket Protokoll v2, Warteschlange, Bug Report
     chatStore.js            Chats, Verlauf und Index unter DATA_DIR/chats
-    rateLimiter.js          Rate Limiting und Validierung der Nachrichten
+    rateLimiter.js          Rate Limits pro IP, RateLimiter für den WebSocket, createRateLimit für Express
     systemPrompt.js         System Prompt mit Regeln gegen Prompt Injection, fürs Antworten, für den Arbeitsordner und die Skills
     logBuffer.js            letzte Logzeilen für Bug Reports
   workspace/

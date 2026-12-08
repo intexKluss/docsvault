@@ -5,6 +5,7 @@ import { join, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 import express from 'express';
 import { trackVaultChanges, readChangeHistory, readChangeEntry } from '../../src/vault/changeTracker.js';
+import { createRateLimit } from '../../src/chat/rateLimiter.js';
 import { createApiRouter } from '../../src/http/apiRoutes.js';
 
 describe('change tracker', function () {
@@ -186,7 +187,7 @@ describe('changes API', function () {
 
   async function startApi(dataDirOption) {
     var app = express();
-    app.use(createApiRouter([vault], dataDirOption));
+    app.use(createApiRouter([vault], dataDirOption, createRateLimit(1000), createRateLimit(1000)));
     await new Promise(function (resolve) {
       server = app.listen(0, resolve);
     });
