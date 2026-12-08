@@ -15,7 +15,7 @@ export function buildUsageLimits(rateLimits) {
     }
     windows.push({
       name: WINDOW_NAMES[usage.windowDurationMins] || Math.round(usage.windowDurationMins / 60) + ' h',
-      remainingPercent: Math.max(0, Math.round(100 - usage.usedPercent)),
+      remainingPercent: Math.min(100, Math.max(0, Math.round(100 - usage.usedPercent))),
       resetsAt,
     });
   }

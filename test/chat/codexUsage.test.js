@@ -26,10 +26,14 @@ describe('codex usage buildUsageLimits', function () {
     assert.deepEqual(usageLimits, { windows: [{ name: '24 h', remainingPercent: 40, resetsAt: null }] });
   });
 
-  it('never reports less than zero percent', function () {
-    var usageLimits = buildUsageLimits({ primary: { usedPercent: 104, windowDurationMins: 300, resetsAt: null }, secondary: null });
+  it('keeps the remaining percent between 0 and 100', function () {
+    var usageLimits = buildUsageLimits({
+      primary: { usedPercent: 104, windowDurationMins: 300, resetsAt: null },
+      secondary: { usedPercent: -3, windowDurationMins: 10080, resetsAt: null },
+    });
 
     assert.equal(usageLimits.windows[0].remainingPercent, 0);
+    assert.equal(usageLimits.windows[1].remainingPercent, 100);
   });
 
   it('returns no windows without windows', function () {
