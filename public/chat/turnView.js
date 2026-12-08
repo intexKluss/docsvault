@@ -55,7 +55,7 @@ var AT_BOTTOM_PX = 20;
 var COPY_FEEDBACK_MS = 1500;
 var THOUGHT_TITLE_PATTERN = /^\*\*(.+?)\*\*/;
 
-var COPY_BUTTON_HTML = SVG_COPY + '<span>Kopieren</span>';
+var COPY_LABEL = 'Code kopieren';
 var THINKING_HTML = '<div class="thinking-indicator">'
   + '<span class="thinking-dots"><span></span><span></span><span></span></span>'
   + '<span class="thinking-label">Antwort wird vorbereitet...</span>'
@@ -636,18 +636,23 @@ function copyCodeBlock(event) {
 }
 
 function showCopyResult(copyButton, copied) {
+  var resultLabel = 'Kopieren fehlgeschlagen';
   copyButton.classList.remove('copied', 'failed');
   if (copied) {
+    resultLabel = 'Kopiert';
     copyButton.classList.add('copied');
-    copyButton.innerHTML = SVG_CHECK + '<span>Kopiert</span>';
+    copyButton.innerHTML = SVG_CHECK;
   } else {
     copyButton.classList.add('failed');
-    copyButton.innerHTML = SVG_COPY + '<span>Fehler</span>';
   }
+  copyButton.title = resultLabel;
+  copyButton.setAttribute('aria-label', resultLabel);
 
   setTimeout(function () {
     copyButton.classList.remove('copied', 'failed');
-    copyButton.innerHTML = COPY_BUTTON_HTML;
+    copyButton.innerHTML = SVG_COPY;
+    copyButton.title = COPY_LABEL;
+    copyButton.setAttribute('aria-label', COPY_LABEL);
   }, COPY_FEEDBACK_MS);
 }
 
@@ -837,10 +842,11 @@ function renderFinalMarkdown(contentEl, text) {
     hljs.highlightElement(pre.querySelector('code'));
 
     var copyButton = document.createElement('button');
-    copyButton.className = 'code-copy-btn';
+    copyButton.className = 'icon-btn code-copy-btn';
     copyButton.type = 'button';
-    copyButton.setAttribute('aria-label', 'Code kopieren');
-    copyButton.innerHTML = COPY_BUTTON_HTML;
+    copyButton.title = COPY_LABEL;
+    copyButton.setAttribute('aria-label', COPY_LABEL);
+    copyButton.innerHTML = SVG_COPY;
     pre.insertAdjacentElement('afterend', copyButton);
   }
 }

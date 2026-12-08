@@ -1,5 +1,6 @@
 import { apiFetch } from './api.js';
 import { fileUrl, readErrorMessage } from './fileApi.js';
+import { SVG_REFRESH } from './icons.js';
 
 var MAX_HIGHLIGHT_LENGTH = 1024 * 1024;
 var SAVED_STATUS_MS = 2000;
@@ -229,7 +230,10 @@ function showConflict(change) {
   showStatus('Die Datei wurde geändert.', 'conflict');
   var reloadButton = document.createElement('button');
   reloadButton.type = 'button';
-  reloadButton.textContent = 'Neu laden';
+  reloadButton.className = 'icon-btn';
+  reloadButton.title = 'Neu laden';
+  reloadButton.setAttribute('aria-label', 'Neu laden');
+  reloadButton.innerHTML = SVG_REFRESH;
   reloadButton.addEventListener('click', discardEdits);
   statusEl.appendChild(reloadButton);
 }

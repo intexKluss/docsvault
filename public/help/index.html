@@ -13,43 +13,37 @@
 <body>
   <a href="#main" class="help-skip-link">Zum Inhalt springen</a>
 
-  <header class="help-header">
-    <button class="help-sidebar-toggle header-btn" aria-label="Kapitel anzeigen" aria-expanded="false" aria-controls="help-sidebar-nav">
-      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false">
-        <line x1="3" y1="5" x2="17" y2="5"/><line x1="3" y1="10" x2="17" y2="10"/><line x1="3" y1="15" x2="17" y2="15"/>
-      </svg>
-    </button>
+  <header class="app-header">
     <div class="header-left">
+      <button class="icon-btn help-sidebar-toggle" data-icon="SVG_PANEL_LEFT" title="Kapitel anzeigen" aria-label="Kapitel anzeigen" aria-expanded="false" aria-controls="help-sidebar"></button>
       <img src="/logo.png" alt="intex" class="header-logo-img">
       <span class="header-title">docsvault</span>
     </div>
-    <div class="help-toc-bar"></div>
-    <div class="help-header-right">
-      <div class="help-search-wrapper">
-        <input type="text" class="help-search" placeholder="Suchen..." aria-label="Hilfe durchsuchen" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="help-search-results-list">
-        <div class="help-search-results" id="help-search-results-list" role="listbox"></div>
-      </div>
-      <button class="help-theme-toggle header-btn" title="Theme wechseln">
-        <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
-        <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
-      </button>
-      <a class="header-btn" href="/">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
-        <span>Zum Chat</span>
-      </a>
+    <div class="header-right">
+      <a class="icon-btn" href="/changes.html" data-icon="SVG_HISTORY" title="Änderungen an der Doku" aria-label="Änderungen an der Doku"></a>
+      <button id="btn-theme" class="icon-btn" title="Design wechseln" aria-label="Design wechseln"></button>
+      <a class="icon-btn" href="/" data-icon="SVG_ARROW_LEFT" title="Zurück zum Chat" aria-label="Zurück zum Chat"></a>
     </div>
   </header>
 
   <div class="help-layout">
-    <nav class="help-sidebar" aria-label="Kapitel" id="help-sidebar-nav">
-      <ul class="help-nav"></ul>
-    </nav>
+    <aside class="help-sidebar" id="help-sidebar">
+      <div class="help-search-wrapper">
+        <label class="search-box" data-icon="SVG_SEARCH">
+          <input type="text" class="help-search" placeholder="Suchen..." aria-label="Hilfe durchsuchen" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="help-search-results-list">
+        </label>
+        <div class="help-search-results" id="help-search-results-list" role="listbox"></div>
+      </div>
+      <nav aria-label="Kapitel">
+        <ul class="help-nav"></ul>
+      </nav>
+    </aside>
     <div class="help-sidebar-overlay"></div>
 
     <main class="help-content" id="main" tabindex="-1">
-      <details class="help-toc-mobile" hidden>
+      <details class="help-toc" hidden>
         <summary>Auf dieser Seite</summary>
-        <ol class="help-toc-mobile-list"></ol>
+        <ol class="help-toc-list"></ol>
       </details>
       <article class="help-article"></article>
       <footer class="help-footer"></footer>

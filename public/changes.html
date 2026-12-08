@@ -10,21 +10,21 @@
   <script src="theme.js"></script>
 </head>
 <body class="changes-page">
-  <header id="chat-header">
+  <header class="app-header">
     <div class="header-left">
       <img src="logo.png" alt="intex" class="header-logo-img">
       <span class="header-title">docsvault</span>
-      <span class="page-badge" id="page-badge"></span>
     </div>
-    <div id="vault-selector" class="vault-selector hidden" role="tablist" aria-label="Vault auswählen"></div>
     <div class="header-right">
-      <button id="btn-theme" class="header-btn" title="Theme wechseln"></button>
-      <a id="btn-chat" class="header-btn" href="/"></a>
+      <a class="icon-btn" href="/help/" data-icon="SVG_BOOK" title="Installation und Hilfe" aria-label="Installation und Hilfe"></a>
+      <button id="btn-theme" class="icon-btn" title="Design wechseln" aria-label="Design wechseln"></button>
+      <a class="icon-btn" href="/" data-icon="SVG_ARROW_LEFT" title="Zurück zum Chat" aria-label="Zurück zum Chat"></a>
     </div>
   </header>
 
   <main class="changes-layout">
     <aside class="changes-sidebar" aria-label="Änderungen">
+      <select id="vault-select" class="select hidden" aria-label="Vault auswählen"></select>
       <div id="entry-list" class="entry-list"></div>
     </aside>
     <section id="detail" class="changes-detail"></section>

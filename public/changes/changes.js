@@ -1,73 +1,21 @@
-var ICONS = {
-  history: '<path d="M3 3v5h5"/><path d="M3.05 13A9 9 0 1 0 6 5.3L3 8"/><polyline points="12 7 12 12 16 14"/>',
-  arrowLeft: '<line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/>',
-  sun: '<circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>',
-  moon: '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>',
-  filePlus: '<path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/>',
-  fileMinus: '<path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><line x1="9" y1="15" x2="15" y2="15"/>',
-  pencil: '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>',
-  chevron: '<polyline points="9 18 15 12 9 6"/>',
-  search: '<circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>',
-  expand: '<polyline points="7 13 12 18 17 13"/><polyline points="7 6 12 11 17 6"/>',
-  collapse: '<polyline points="17 11 12 6 7 11"/><polyline points="17 18 12 13 7 18"/>',
-  lock: '<rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
-  alert: '<circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>',
-};
+import { apiFetch, setApiToken } from '../chat/api.js';
+import { SVG_ALERT, SVG_CHEVRON, SVG_COLLAPSE, SVG_EXPAND, SVG_FILE_MINUS, SVG_FILE_PLUS, SVG_HISTORY, SVG_LOCK, SVG_PENCIL, SVG_SEARCH } from '../chat/icons.js';
+import { initPage } from '../chat/page.js';
 
-var vaultSelector = document.getElementById('vault-selector');
+var vaultSelect = document.getElementById('vault-select');
 var entryList = document.getElementById('entry-list');
 var detail = document.getElementById('detail');
-var themeButton = document.getElementById('btn-theme');
-var token = readToken();
 var currentPrefix = '';
 var entriesRequestId = 0;
 var entryRequestId = 0;
 var currentEntry = null;
 var filterText = '';
 
-var badge = document.getElementById('page-badge');
-badge.appendChild(createIcon('history'));
-badge.appendChild(createText('span', 'Änderungen'));
-
-var chatButton = document.getElementById('btn-chat');
-chatButton.appendChild(createIcon('arrowLeft'));
-chatButton.appendChild(createText('span', 'Zum Chat'));
-
-themeButton.addEventListener('click', function () {
-  var nextTheme = 'light';
-  if (document.documentElement.getAttribute('data-theme') === 'light') {
-    nextTheme = 'dark';
-  }
-
-  document.documentElement.setAttribute('data-theme', nextTheme);
-  try {
-    localStorage.setItem('theme', nextTheme);
-  } catch {
-  }
-  updateThemeButton();
+initPage();
+vaultSelect.addEventListener('change', function () {
+  loadEntries(vaultSelect.value);
 });
-updateThemeButton();
 loadVaults();
-
-function readToken() {
-  try {
-    return sessionStorage.getItem('docsvaultToken');
-  } catch {
-    return null;
-  }
-}
-
-function updateThemeButton() {
-  clear(themeButton);
-  if (document.documentElement.getAttribute('data-theme') === 'light') {
-    themeButton.appendChild(createIcon('moon'));
-    themeButton.title = 'Dark Mode';
-    return;
-  }
-
-  themeButton.appendChild(createIcon('sun'));
-  themeButton.title = 'Light Mode';
-}
 
 function loadVaults() {
   apiGet('/api/vaults').then(function (vaultResponse) {
@@ -76,46 +24,43 @@ function loadVaults() {
     }
 
     if (vaultResponse.vaults.length === 0) {
-      showState(detail, 'alert', 'Keine Vaults', 'Der Server hat keine Vaults geladen.');
+      showState(detail, SVG_ALERT, 'Keine Vaults', 'Der Server hat keine Vaults geladen.');
       return;
     }
 
-    clear(vaultSelector);
+    clear(vaultSelect);
     for (var vaultIndex = 0; vaultIndex < vaultResponse.vaults.length; vaultIndex++) {
-      vaultSelector.appendChild(createVaultSegment(vaultResponse.vaults[vaultIndex]));
+      var option = createText('option', vaultResponse.vaults[vaultIndex].name);
+      option.value = vaultResponse.vaults[vaultIndex].toolPrefix;
+      vaultSelect.appendChild(option);
     }
-    vaultSelector.classList.remove('hidden');
-    vaultSelector.firstChild.click();
+    vaultSelect.classList.remove('hidden');
+    loadEntries(vaultSelect.value);
   });
 }
 
 function apiGet(url) {
-  var headers = {};
-  if (token) {
-    headers.Authorization = 'Bearer ' + token;
-  }
-
-  return fetch(url, { headers }).then(function (response) {
+  return apiFetch(url).then(function (response) {
     if (response.status === 401) {
       askForToken();
       return null;
     }
 
     if (!response.ok) {
-      showState(detail, 'alert', 'Fehler beim Laden', 'Der Server antwortete mit Status ' + response.status + '.');
+      showState(detail, SVG_ALERT, 'Fehler beim Laden', 'Der Server antwortete mit Status ' + response.status + '.');
       return null;
     }
 
     return response.json();
   }).catch(function () {
-    showState(detail, 'alert', 'Server nicht erreichbar', 'Prüfe die Verbindung und lade die Seite neu.');
+    showState(detail, SVG_ALERT, 'Server nicht erreichbar', 'Prüfe die Verbindung und lade die Seite neu.');
     return null;
   });
 }
 
 function askForToken() {
   clear(entryList);
-  showState(detail, 'lock', 'API Token erforderlich', 'Der Server verlangt einen Token, um den Verlauf anzuzeigen.');
+  showState(detail, SVG_LOCK, 'API Token erforderlich', 'Der Server verlangt einen Token, um den Verlauf anzuzeigen.');
 
   var box = document.createElement('div');
   box.className = 'token-box';
@@ -124,13 +69,9 @@ function askForToken() {
   input.placeholder = 'API_TOKEN';
   box.appendChild(input);
 
-  var button = createText('button', 'Weiter');
+  var button = createText('button', 'Weiter', 'overlay-btn primary');
   button.addEventListener('click', function () {
-    token = input.value.trim();
-    try {
-      sessionStorage.setItem('docsvaultToken', token);
-    } catch {
-    }
+    setApiToken(input.value.trim());
     loadVaults();
   });
   box.appendChild(button);
@@ -145,19 +86,6 @@ function showState(container, icon, title, message) {
   state.appendChild(createText('h2', title));
   state.appendChild(createText('p', message));
   container.appendChild(state);
-}
-
-function createVaultSegment(vault) {
-  var button = createText('button', vault.name, 'vault-segment');
-  button.addEventListener('click', function () {
-    var active = vaultSelector.querySelector('.vault-segment.active');
-    if (active) {
-      active.classList.remove('active');
-    }
-    button.classList.add('active');
-    loadEntries(vault.toolPrefix);
-  });
-  return button;
 }
 
 function loadEntries(prefix) {
@@ -175,13 +103,13 @@ function loadEntries(prefix) {
 
     if (!historyResponse.enabled) {
       entryList.appendChild(createText('div', 'Verlauf deaktiviert.', 'sidebar-note'));
-      showState(detail, 'alert', 'Änderungsverlauf ist nicht aktiviert', 'Setze auf dem Server die Umgebungsvariable DATA_DIR und mounte dafür ein Volume.');
+      showState(detail, SVG_ALERT, 'Änderungsverlauf ist nicht aktiviert', 'Setze auf dem Server die Umgebungsvariable DATA_DIR und mounte dafür ein Volume.');
       return;
     }
 
     if (historyResponse.entries.length === 0) {
       entryList.appendChild(createText('div', 'Noch keine Einträge.', 'sidebar-note'));
-      showState(detail, 'history', 'Noch keine Änderungen', 'Der Verlauf beginnt mit dem nächsten Deploy, bei dem sich der Inhalt dieses Vaults ändert.');
+      showState(detail, SVG_HISTORY, 'Noch keine Änderungen', 'Der Verlauf beginnt mit dem nächsten Deploy, bei dem sich der Inhalt dieses Vaults ändert.');
       return;
     }
 
@@ -200,9 +128,9 @@ function createEntryButton(entry) {
 
   var chips = document.createElement('div');
   chips.className = 'chips';
-  chips.appendChild(createChip('added', 'filePlus', entry.added.length));
-  chips.appendChild(createChip('changed', 'pencil', entry.changed.length));
-  chips.appendChild(createChip('removed', 'fileMinus', entry.removed.length));
+  chips.appendChild(createChip('added', SVG_FILE_PLUS, entry.added.length));
+  chips.appendChild(createChip('changed', SVG_PENCIL, entry.changed.length));
+  chips.appendChild(createChip('removed', SVG_FILE_MINUS, entry.removed.length));
   button.appendChild(chips);
 
   button.addEventListener('click', function () {
@@ -252,16 +180,16 @@ function renderEntry() {
 
   var tiles = document.createElement('div');
   tiles.className = 'tiles';
-  tiles.appendChild(createTile('added', 'filePlus', currentEntry.added.length, 'Neue Seiten'));
-  tiles.appendChild(createTile('changed', 'pencil', currentEntry.changed.length, 'Geänderte Seiten'));
-  tiles.appendChild(createTile('removed', 'fileMinus', currentEntry.removed.length, 'Entfernte Seiten'));
+  tiles.appendChild(createTile('added', SVG_FILE_PLUS, currentEntry.added.length, 'Neue Seiten'));
+  tiles.appendChild(createTile('changed', SVG_PENCIL, currentEntry.changed.length, 'Geänderte Seiten'));
+  tiles.appendChild(createTile('removed', SVG_FILE_MINUS, currentEntry.removed.length, 'Entfernte Seiten'));
   detail.appendChild(tiles);
 
   var toolbar = document.createElement('div');
   toolbar.className = 'toolbar';
   var searchBox = document.createElement('label');
   searchBox.className = 'search-box';
-  searchBox.appendChild(createIcon('search'));
+  searchBox.appendChild(createIcon(SVG_SEARCH));
   var input = document.createElement('input');
   input.type = 'search';
   input.placeholder = 'Seiten filtern';
@@ -271,8 +199,8 @@ function renderEntry() {
   });
   searchBox.appendChild(input);
   toolbar.appendChild(searchBox);
-  toolbar.appendChild(createToolbarButton('expand', 'Alle öffnen', true));
-  toolbar.appendChild(createToolbarButton('collapse', 'Alle schließen', false));
+  toolbar.appendChild(createToolbarButton(SVG_EXPAND, 'Alle öffnen', true));
+  toolbar.appendChild(createToolbarButton(SVG_COLLAPSE, 'Alle schließen', false));
   detail.appendChild(toolbar);
 
   var groups = document.createElement('div');
@@ -298,10 +226,10 @@ function createTile(kind, icon, count, label) {
 
 function createToolbarButton(icon, label, open) {
   var button = document.createElement('button');
-  button.className = 'header-btn';
+  button.className = 'icon-btn';
   button.title = label;
+  button.setAttribute('aria-label', label);
   button.appendChild(createIcon(icon));
-  button.appendChild(createText('span', label));
   button.addEventListener('click', function () {
     var files = document.querySelectorAll('details.file');
     for (var fileIndex = 0; fileIndex < files.length; fileIndex++) {
@@ -326,22 +254,22 @@ function renderGroups() {
   }
 
   if (added.length + removed.length + changed.length === 0) {
-    showState(groups, 'search', 'Keine Treffer', 'Kein Dateipfad enthält diesen Filter.');
+    showState(groups, SVG_SEARCH, 'Keine Treffer', 'Kein Dateipfad enthält diesen Filter.');
     return;
   }
 
   if (added.length > 0) {
-    groups.appendChild(createPathGroup('added', 'filePlus', 'Neue Seiten', added));
+    groups.appendChild(createPathGroup('added', SVG_FILE_PLUS, 'Neue Seiten', added));
   }
   if (changed.length > 0) {
-    var changedGroup = createGroup('changed', 'pencil', 'Geänderte Seiten', changed.length);
+    var changedGroup = createGroup('changed', SVG_PENCIL, 'Geänderte Seiten', changed.length);
     for (var fileIndex = 0; fileIndex < changed.length; fileIndex++) {
       changedGroup.appendChild(createFileBlock(changed[fileIndex], currentEntry.diffs[changed[fileIndex].path]));
     }
     groups.appendChild(changedGroup);
   }
   if (removed.length > 0) {
-    groups.appendChild(createPathGroup('removed', 'fileMinus', 'Entfernte Seiten', removed));
+    groups.appendChild(createPathGroup('removed', SVG_FILE_MINUS, 'Entfernte Seiten', removed));
   }
 }
 
@@ -387,9 +315,7 @@ function createFileBlock(file, diff) {
   block.className = 'file';
 
   var summary = document.createElement('summary');
-  var chevron = createIcon('chevron');
-  chevron.classList.add('chevron');
-  summary.appendChild(chevron);
+  summary.appendChild(createIcon(SVG_CHEVRON));
   summary.appendChild(createText('span', file.path, 'path'));
   summary.appendChild(createText('span', '+' + file.additions, 'stat plus'));
   summary.appendChild(createText('span', '-' + file.deletions, 'stat minus'));
@@ -432,10 +358,13 @@ function createDiffBody(diff) {
   return body;
 }
 
-function createIcon(name) {
+function createIcon(svg) {
   var template = document.createElement('template');
-  template.innerHTML = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">' + ICONS[name] + '</svg>';
-  return template.content.firstChild;
+  template.innerHTML = svg;
+  var icon = template.content.firstChild;
+  icon.classList.add('icon');
+  icon.setAttribute('aria-hidden', 'true');
+  return icon;
 }
 
 function createText(tag, text, className) {

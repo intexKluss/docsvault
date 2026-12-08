@@ -5,6 +5,8 @@ import { initTurnView, setVaults, renderChat, addUserMessage, confirmUserMessage
 import { showChatFiles, applyFileChange } from './filePanel.js';
 import { initUpload, takeAttachments, restoreAttachments, isUploading, clearAttachments } from './upload.js';
 import { makeResizable } from './panelResize.js';
+import { initPage } from './page.js';
+import { renderUsageRing } from './usageRing.js';
 import * as icons from './icons.js';
 
 var PLACEHOLDERS = [
@@ -59,8 +61,6 @@ var REPORT_CONTEXT_ITEMS = 10;
 var REPORT_CONTEXT_TEXT_MAX = 500;
 var INPUT_MAX_HEIGHT_PX = 200;
 var MAX_MESSAGE_LENGTH = 20000;
-var CONTEXT_WARN_PERCENT = 70;
-var CONTEXT_FULL_PERCENT = 90;
 var MAX_TITLE_LENGTH = 80;
 var KEY_NOTICE_STORAGE_KEY = 'docsvaultKeyNotice';
 var VAULT_PREFIX_PATTERN = /^In [^:\n]+: /;
@@ -78,12 +78,10 @@ var landingSendButtonEl = document.getElementById('landing-send');
 var chatSendButtonEl = document.getElementById('chat-send');
 var landingSpeedButtonEl = document.getElementById('landing-speed');
 var chatSpeedButtonEl = document.getElementById('chat-speed');
-var installButtonEl = document.getElementById('btn-install');
 var newChatButtonEl = document.getElementById('btn-new-chat');
 var sidebarNewChatButtonEl = document.getElementById('sidebar-new-chat');
 var sidebarCloseButtonEl = document.getElementById('sidebar-close');
-var landingSidebarOpenButtonEl = document.getElementById('landing-sidebar-open');
-var chatSidebarOpenButtonEl = document.getElementById('chat-sidebar-open');
+var sidebarOpenButtonEl = document.getElementById('sidebar-open');
 var sidebarBackdropEl = document.getElementById('sidebar-backdrop');
 var chatListEl = document.getElementById('chat-list');
 var keyNoticeEl = document.getElementById('key-notice');
@@ -96,10 +94,7 @@ var reportCancelButtonEl = document.getElementById('report-cancel');
 var reportErrorEl = document.getElementById('report-error');
 var sessionStatusEl = document.getElementById('session-status');
 var chatStatusEl = document.getElementById('chat-status');
-var burnRateEl = document.getElementById('burn-rate');
-var contextUsageEl = document.getElementById('context-usage');
-var chatThemeButtonEl = document.getElementById('btn-theme');
-var landingThemeButtonEl = document.getElementById('landing-theme');
+var usageEl = document.getElementById('usage');
 var vaultCardsEl = document.getElementById('vault-cards');
 var mobileQuery = matchMedia('(max-width: 800px)');
 
@@ -117,17 +112,16 @@ var reconnectAttempts = 0;
 var statusHideTimer = null;
 var reportPending = false;
 var clientLog = [];
+var contextUsage = null;
+var usageLimits = null;
 
-var iconButtons = document.querySelectorAll('[data-icon]');
-for (var iconIndex = 0; iconIndex < iconButtons.length; iconIndex++) {
-  iconButtons[iconIndex].insertAdjacentHTML('afterbegin', icons[iconButtons[iconIndex].dataset.icon]);
-}
+initPage();
 initTurnView(messagesEl);
 makeResizable(document.getElementById('sidebar-resize'), { cssVar: '--sidebar-width', storageKey: 'docsvaultSidebarWidth', min: 240, max: 480, growsTo: 'right' });
 makeResizable(document.getElementById('files-resize'), { cssVar: '--files-width', storageKey: 'docsvaultFilesWidth', min: 200, max: 520, growsTo: 'left' });
 makeResizable(document.getElementById('viewer-resize'), { cssVar: '--file-viewer-width', storageKey: 'docsvaultViewerWidth', min: 280, max: 1200, growsTo: 'left' });
 initUpload({ ensureChat, updateSendButtons });
-updateThemeButtons();
+updateUsageRing();
 try {
   keyNoticeEl.classList.toggle('hidden', Boolean(localStorage.getItem(KEY_NOTICE_STORAGE_KEY)));
 } catch {
@@ -176,19 +170,12 @@ chatSendButtonEl.addEventListener('click', function () {
   sendMessage();
 });
 
-installButtonEl.addEventListener('click', function () {
-  window.open('/help/', '_blank');
-});
-
 newChatButtonEl.addEventListener('click', startNewChat);
 sidebarNewChatButtonEl.addEventListener('click', startNewChat);
 sidebarCloseButtonEl.addEventListener('click', closeSidebar);
 sidebarBackdropEl.addEventListener('click', closeSidebar);
-landingSidebarOpenButtonEl.addEventListener('click', openSidebar);
-chatSidebarOpenButtonEl.addEventListener('click', openSidebar);
+sidebarOpenButtonEl.addEventListener('click', openSidebar);
 chatListEl.addEventListener('click', handleChatListClick);
-chatThemeButtonEl.addEventListener('click', toggleTheme);
-landingThemeButtonEl.addEventListener('click', toggleTheme);
 
 keyNoticeOkButtonEl.addEventListener('click', function () {
   keyNoticeEl.classList.add('hidden');
@@ -210,6 +197,12 @@ reportTextEl.addEventListener('input', function () {
 reportOverlayEl.addEventListener('click', function (event) {
   if (event.target === reportOverlayEl) {
     closeReportOverlay();
+  }
+});
+
+usageEl.addEventListener('keydown', function (event) {
+  if (event.key === 'Escape') {
+    document.activeElement.blur();
   }
 });
 
@@ -264,7 +257,8 @@ function openChat(chatId) {
   pendingMessages = [];
   clearAttachments();
   renderChat([], null);
-  showContextUsage(null);
+  contextUsage = null;
+  updateUsageRing();
   sendJson({ type: 'open_chat', chatId });
   renderChats();
   updateSendButtons();
@@ -322,22 +316,6 @@ function updateSendButtons() {
   chatSendButtonEl.title = 'Senden';
   chatSendButtonEl.setAttribute('aria-label', 'Senden');
   chatSendButtonEl.disabled = !sendable || !chatInputEl.value.trim();
-}
-
-function updateThemeButtons() {
-  var icon = icons.SVG_SUN;
-  var title = 'Helles Design';
-  if (document.documentElement.getAttribute('data-theme') === 'light') {
-    icon = icons.SVG_MOON;
-    title = 'Dunkles Design';
-  }
-
-  chatThemeButtonEl.innerHTML = icon;
-  chatThemeButtonEl.title = title;
-  chatThemeButtonEl.setAttribute('aria-label', title);
-  landingThemeButtonEl.innerHTML = icon;
-  landingThemeButtonEl.title = title;
-  landingThemeButtonEl.setAttribute('aria-label', title);
 }
 
 function setStatus(state, text) {
@@ -451,8 +429,9 @@ function handleEvent(msg) {
       updateSendButtons();
       break;
 
-    case 'burn_rate':
-      updateBurnRate(msg);
+    case 'usage_limits':
+      usageLimits = msg;
+      updateUsageRing();
       break;
 
     case 'chat_created':
@@ -508,7 +487,8 @@ function handleEvent(msg) {
       break;
 
     case 'context_usage':
-      showContextUsage(msg.contextPercent);
+      contextUsage = msg;
+      updateUsageRing();
       break;
 
     case 'file_changed':
@@ -522,9 +502,6 @@ function handleEvent(msg) {
       runningTurnId = null;
       cancelRequested = false;
       finishTurn(msg.entry);
-      if (typeof msg.entry.contextPercent === 'number') {
-        showContextUsage(msg.entry.contextPercent);
-      }
       updateSendButtons();
       break;
 
@@ -558,9 +535,8 @@ function handleWelcome(msg) {
   reconnectAttempts = 0;
   chats = msg.chats;
   aiStatus = msg.aiStatus;
-  if (msg.burnRate) {
-    updateBurnRate(msg.burnRate);
-  }
+  usageLimits = msg.usageLimits;
+  updateUsageRing();
   setVaults(msg.vaults);
   vaultCardsEl.textContent = '';
   for (var vaultIndex = 0; vaultIndex < msg.vaults.length; vaultIndex++) {
@@ -639,42 +615,8 @@ function showAiStatus() {
   setStatus(state, aiStatus.message);
 }
 
-function updateBurnRate(burnRate) {
-  var level = 'ok';
-  if (burnRate.remaining < 50) {
-    level = 'warn';
-  }
-  if (burnRate.remaining <= 30) {
-    level = 'low';
-  }
-
-  burnRateEl.classList.remove('hidden');
-  burnRateEl.dataset.level = level;
-  burnRateEl.title = burnRate.title;
-  burnRateEl.querySelector('.burn-rate-fill').style.width = burnRate.remaining + '%';
-  burnRateEl.querySelector('.burn-rate-label').textContent = 'übrig: ' + burnRate.remaining + '%';
-}
-
-function showContextUsage(contextPercent) {
-  if (contextPercent === null) {
-    contextUsageEl.classList.add('hidden');
-    return;
-  }
-
-  var percent = Math.round(contextPercent);
-  var level = 'ok';
-  if (percent >= CONTEXT_WARN_PERCENT) {
-    level = 'warn';
-  }
-  if (percent >= CONTEXT_FULL_PERCENT) {
-    level = 'low';
-  }
-
-  contextUsageEl.classList.remove('hidden');
-  contextUsageEl.dataset.level = level;
-  contextUsageEl.title = 'Kontext dieses Chats zu ' + percent + ' % belegt';
-  contextUsageEl.querySelector('.burn-rate-fill').style.width = percent + '%';
-  contextUsageEl.querySelector('.burn-rate-label').textContent = 'Kontext: ' + percent + '%';
+function updateUsageRing() {
+  renderUsageRing(usageEl, contextUsage, usageLimits, isChat);
 }
 
 function handleChatCreated(msg) {
@@ -727,7 +669,8 @@ function startNewChat() {
   cancelRequested = false;
   pendingMessages = [];
   renderChat([], null);
-  showContextUsage(null);
+  contextUsage = null;
+  updateUsageRing();
   showChatFiles(null);
   clearAttachments();
   history.replaceState(null, '', location.pathname + location.search);
@@ -751,16 +694,16 @@ function handleChatOpened(msg) {
   }
   cancelRequested = false;
   renderChat(msg.history, msg.live);
-  var contextPercent = null;
+  contextUsage = null;
   for (var historyIndex = 0; historyIndex < msg.history.length; historyIndex++) {
     if (typeof msg.history[historyIndex].contextPercent === 'number') {
-      contextPercent = msg.history[historyIndex].contextPercent;
+      contextUsage = { contextPercent: msg.history[historyIndex].contextPercent };
     }
   }
   if (msg.live && typeof msg.live.contextPercent === 'number') {
-    contextPercent = msg.live.contextPercent;
+    contextUsage = { contextPercent: msg.live.contextPercent };
   }
-  showContextUsage(contextPercent);
+  updateUsageRing();
 
   var sentMessages = pendingMessages;
   var messageLost = false;
@@ -836,6 +779,7 @@ function showChatView() {
   }
 
   isChat = true;
+  updateUsageRing();
   chatSpeedButtonEl.dataset.mode = landingSpeedButtonEl.dataset.mode;
   updateSpeedDisplay(chatSpeedButtonEl);
   chatInputEl.placeholder = randomFrom(PLACEHOLDERS);
@@ -855,11 +799,13 @@ function enterChatLayout() {
 
 function updateSpeedDisplay(speedButton) {
   if (speedButton.dataset.mode === 'fast') {
-    speedButton.innerHTML = icons.SVG_LIGHTNING + '<span>Schnell</span>';
+    speedButton.innerHTML = icons.SVG_LIGHTNING;
     speedButton.title = 'Schnell';
+    speedButton.setAttribute('aria-pressed', 'false');
   } else {
-    speedButton.innerHTML = icons.SVG_SEARCH + '<span>Gründlich</span>';
+    speedButton.innerHTML = icons.SVG_SEARCH;
     speedButton.title = 'Gründlich';
+    speedButton.setAttribute('aria-pressed', 'true');
   }
 }
 
@@ -869,6 +815,7 @@ function showLanding() {
   }
 
   isChat = false;
+  updateUsageRing();
   landingSpeedButtonEl.dataset.mode = chatSpeedButtonEl.dataset.mode;
   updateSpeedDisplay(landingSpeedButtonEl);
   document.body.classList.replace('chat', 'landing');
@@ -1037,20 +984,6 @@ function closeSidebar() {
 function openSidebar() {
   document.body.classList.add('sidebar-animate');
   document.body.classList.remove('sidebar-hidden');
-}
-
-function toggleTheme() {
-  var theme = 'light';
-  if (document.documentElement.getAttribute('data-theme') === 'light') {
-    theme = 'dark';
-  }
-
-  document.documentElement.setAttribute('data-theme', theme);
-  try {
-    localStorage.setItem('theme', theme);
-  } catch {
-  }
-  updateThemeButtons();
 }
 
 function openReportOverlay() {
