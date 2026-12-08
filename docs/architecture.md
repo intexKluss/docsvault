@@ -35,7 +35,7 @@ src/
     list.js                 <prefix>_list
     workspaceTools.js       workspace_list, workspace_read, workspace_write, workspace_delete
     checkTool.js            docsvault_check, reicht die Prüfung an den Worker weiter
-    skillTool.js            docsvault_skill, liest beim Start die Skills aus codexSkills/
+    skillTool.js            docsvault_skill, liest beim Start die Skills aus codexSkills/ und SKILLS_DIR
     checkWorker.js          Worker Thread für die Prüfung
     scriptCheck.js          TypeScript Prüfung gegen die Typings aus TYPINGS_DIR
     toolShared.js           READONLY_TOOL und textContent für alle Tools
@@ -358,7 +358,7 @@ Warum über HTTP im selben Prozess:
 | `workspace_read` | `path` bis 300 Zeichen, `offset` als Zeile ab 1, `limit` als Zahl der Zeilen, beide auf ganze Zahlen ab 1 geklemmt | Text roh, höchstens 60000 Zeichen, sonst bis zur letzten ganzen Zeile und `[Gekürzt bei Zeile N von M, mit offset weiterlesen]`. Ist schon die erste Zeile länger, kommen ihre ersten 60000 Zeichen und `[Zeile N ist länger als 60.000 Zeichen und wurde gekürzt, mit offset N+1 weiterlesen]`, der Rest dieser Zeile ist nicht lesbar. Hinter dem Ende: "Die Datei hat nur M Zeilen." beziehungsweise "nur eine Zeile." PDFs als Seitentexte mit `--- Seite n ---`, höchstens 500 Seiten. Hört das Lesen eines PDFs vorher auf, fehlt `von M`. Bilder: "Bilder sehe ich nur, wenn der Nutzer sie an eine Nachricht anhängt." Binär: "Binärdatei, nicht lesbar." |
 | `workspace_write` | `path`, `content` bis 1000000 Zeichen | "Gespeichert: a.js (neu, 1234 Bytes)" oder "Gespeichert: a.js (+3 −1 Zeilen)", meldet die Änderung per `notifyFileChange` |
 | `workspace_delete` | `path` | "Gelöscht: a.js", meldet die Änderung per `notifyFileChange` |
-| `docsvault_skill` | `name` bis 100 Zeichen, die Beschreibung nennt die gültigen Namen | Text der `SKILL.md` ohne Frontmatter. Sonst `Unbekannter Skill "x". Gültig sind: docsSearch, otrisGadgets.` Die Skills liest `skillTool.js` einmal beim Start aus `codexSkills/*/SKILL.md`, ein neuer Skill braucht einen Neustart. |
+| `docsvault_skill` | `name` bis 100 Zeichen, die Beschreibung nennt die gültigen Namen | Text der `SKILL.md` ohne Frontmatter. Sonst `Unbekannter Skill "x". Gültig sind: docsSearch.` Die Skills liest `skillTool.js` einmal beim Start aus `codexSkills/*/SKILL.md` und, falls gesetzt, aus `SKILLS_DIR/*/SKILL.md`, ein neuer Skill braucht einen Neustart. |
 | `docsvault_check` | extern `code` bis 200000 Zeichen, im Chat genau eins von `code` und `path` | `2 Fehler in rechnung.js` plus höchstens 50 Zeilen wie `Zeile 12, Spalte 9: <TS Meldung> (TS2551)`, danach `… und N weitere`. Sonst "Keine Fehler in rechnung.js." Dazu `structuredContent: { errorCount }`. Ohne Typings: "Keine DOCUMENTS Typings eingebunden. TYPINGS_DIR fehlt, existiert nicht oder enthält keine .d.ts Dateien." |
 
 Die Beschreibungen sind englisch und kurz, die Ausgaben deutscher Klartext. `workspace_list`, `workspace_read`, `docsvault_skill` und `docsvault_check` tragen `readOnlyHint: true` und `openWorldHint: false`. `workspace_write` und `workspace_delete` tragen ehrlich `readOnlyHint: false`, `destructiveHint: true` und `openWorldHint: false`, Codex verlangt dafür eine Freigabe. Die Threads laufen deshalb mit `approvalPolicy: 'on-request'` und `approvalsReviewer: 'user'`, auch bei `thread/resume`. Die Freigabe kommt als Server Request `mcpServer/elicitation/request`. Die Bridge antwortet `{ action: 'accept', content: null, _meta: null }` nur bei `serverName === 'docsvault_chat'` und `_meta.codex_approval_kind === 'mcp_tool_call'`, alles andere lehnt sie ab.
@@ -378,7 +378,7 @@ Die `workspace_*` Tools und `docsvault_check` werfen bei einem Fehler. Das MCP S
 `docsvault_check` liegt in `src/mcp/scriptCheck.js` und baut pro Prüfung ein neues TypeScript Programm aus allen `*.d.ts` in `TYPINGS_DIR` und dem Code als virtuelle Datei. Lib und Typings liest ein eigener `CompilerHost` einmal pro `TYPINGS_DIR` und behält die `SourceFile`s bis zum Neustart. Neue Typings brauchen also einen Neustart. Ohne Typings, auch bei leerem Ordner, antwortet das Tool mit „Keine DOCUMENTS Typings eingebunden. TYPINGS_DIR fehlt, existiert nicht oder enthält keine .d.ts Dateien.“
 
 Die Optionen entsprechen `jsconfig.json`, dazu kommen ausdrücklich `strict: false` und `noResolve: true`. TypeScript 6 schaltet `strict` sonst ein, und auf 60 echten Scripts kamen damit rund 380 zusätzliche Funde wie implizite `any` Parameter und `unknown` in `catch`. `noResolve` hält `/// <reference path>` und `require` auf Dateien draußen, sonst könnte geprüfter Code beliebige `.d.ts`, `.js` oder `.json` Dateien des Servers laden und deren Typen in den Fehlermeldungen zeigen. `declare module` aus den Typings, etwa `toolbox8.Configuration`, funktioniert weiter. Ignoriert werden zwei Codes:
-- 1108: `return` auf oberster Ebene, in PortalScripts erlaubt
+- 1108: `return` auf oberster Ebene, in Server Scripts vieler Plattformen erlaubt
 - 2307: `require` auf Scriptmodule, die es nur auf dem Server gibt, etwa `gadgetAPI.module.gadgetAPI`, `aiToolkit` oder `toolbox/lib/toolbox8.Configuration`
 
 Fehlende Namen aus `//#import` Scripts und Scriptparametern sowie Mappenfelder, die `fileTypes.d.ts` nicht kennt, meldet die Prüfung weiter. Dahinter kann ein echter Tippfehler stecken. Browsercode meldet fehlende DOM Globals wie `document`, weil das Profil wie `jsconfig.json` ohne DOM Lib prüft.
@@ -401,7 +401,7 @@ Der Web Chat nutzt den eigenen [MCP Chat Endpunkt](#mcp-chat-endpunkt).
 | `<prefix>_search` | Abschnitte finden |
 | `<prefix>_read` | Seite oder Abschnitt lesen |
 | `<prefix>_list` | Seiten eines Bereichs auflisten |
-| `docsvault_check` | PortalScript Code gegen die DOCUMENTS Typings prüfen, extern nur mit `code` |
+| `docsvault_check` | JavaScript Code gegen die Typings aus `TYPINGS_DIR` prüfen, extern nur mit `code` |
 
 Pro Vault registriert der Server die vier Vault Tools mit dem `toolPrefix` aus `_meta.json`. Fehlt das Feld, kommt der Präfix aus dem Ordnernamen. `docsvault_check` gibt es einmal pro Server. Alle tragen `readOnlyHint: true`. Ohne den Hinweis schiebt die Codex CLI die Aufrufe aus der read only Sandbox in eine Freigabe und bricht sie ab, weil niemand zustimmen kann.
 

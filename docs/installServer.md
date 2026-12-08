@@ -24,7 +24,7 @@ git clone https://github.com/<org>/<repo>.git /srv/docsvault/vaults/docs
 
 `git clone` legt fehlende Ordner selbst an. Gehört `/srv` root, nimm `sudo` oder einen Ordner in deinem Home. Unter Windows geht zum Beispiel `C:\docsvault\vaults`. Wie ein Vault aufgebaut ist und wie du weitere anlegst, steht in [updateVault.md](updateVault.md).
 
-Für `docsvault_check` legst du die DOCUMENTS Typings, also die `*.d.ts` Dateien, in einen eigenen Ordner, zum Beispiel `/srv/docsvault/typings`. Fehlen sie, läuft alles andere weiter, nur meldet `docsvault_check`, dass keine Typings eingebunden sind.
+Für `docsvault_check` legst du die Typings deiner Plattform, also die `*.d.ts` Dateien, in einen eigenen Ordner, zum Beispiel `/srv/docsvault/typings`. Fehlen sie, läuft alles andere weiter, nur meldet `docsvault_check`, dass keine Typings eingebunden sind.
 
 ### 3. Container starten
 
@@ -48,7 +48,7 @@ docker run -d --name docsvault --restart unless-stopped -p 3000:3000 -v "C:/docs
 
 Ein `-v` hat die Form `Quelle:Containerpfad:Optionen`, die Quelle ist ein Host Pfad oder ein Named Volume. Anpassen musst du nur die Host Pfade der Vaults und der Typings, also die Ordner aus Schritt 2:
 - `/app/vaults`: deine Vaults. `:ro` hängt sie read only ein, der Container schreibt dort nie.
-- `/app/typings`: die DOCUMENTS Typings für `docsvault_check`, ebenfalls read only.
+- `/app/typings`: die Typings für `docsvault_check`, ebenfalls read only.
 - `docsvault-codex`: Named Volume für den Codex Login und die Gesprächsverläufe von Codex, übersteht Neustart und Neubau. Ohne das Volume verliert jeder Chat nach einem Neubau seinen Gesprächskontext.
 - `docsvaultData`: Chats mit Verlauf und Arbeitsordnern, PDF Textcache und Änderungsverlauf. Ohne das Volume sind nach jedem Neubau alle Chats weg, der erste Start liest alle PDFs neu, und der Änderungsverlauf fängt von vorn an.
 
@@ -83,7 +83,8 @@ docker inspect --format='{{.State.Health.Status}}' docsvault
 | `PORT` | `3000` | Port des Servers |
 | `VAULTS_ROOT` | `vaults/` im Repo, im Image `/app/vaults` | Ordner mit den Vaults |
 | `DATA_DIR` | kein, im Image `/app/data` | Chats mit Verlauf und Arbeitsordnern, PDF Textcache und Änderungsverlauf. Ohne Wert liegen die Chats in `data/` im Repo, Textcache und Änderungsverlauf gibt es dann nicht |
-| `TYPINGS_DIR` | kein, im Image `/app/typings` | Ordner mit den DOCUMENTS Typings (`*.d.ts`) für `docsvault_check`. Ohne Typings meldet das Tool, dass keine eingebunden sind |
+| `TYPINGS_DIR` | kein, im Image `/app/typings` | Ordner mit den Typings (`*.d.ts`) für `docsvault_check`. Ohne Typings meldet das Tool, dass keine eingebunden sind |
+| `SKILLS_DIR` | kein | Ordner mit eigenen Skills für den Chat, je Unterordner eine `SKILL.md` mit `name` und `description`. Sie kommen zu den Skills aus `codexSkills/` dazu, etwa Anleitungen für die Produkte eurer Doku |
 | `REPORTS_PATH` | `reports.json` im Repo, im Image `/app/reports.json` | Datei für die Bug Reports |
 | `API_TOKEN` | kein | Schaltet die Token Auth ein, siehe [Sicherheit und Auth](#sicherheit-und-auth) |
 | `CODEX_HOME` | `~/.codex` | Ordner mit Login und Konfiguration von Codex. Lokal einen eigenen Ordner nehmen, der muss existieren. Im Container ist es das Volume `/home/node/.codex` |
@@ -161,7 +162,7 @@ docker exec docsvault tail -5 /app/reports.json   # letzte Bug Reports, sonst de
 
 ### Health Check schlägt fehl
 
-`docker logs docsvault` ansehen. Fertig ist der Server, wenn `[server] listening on http://localhost:3000` im Log steht. Vorher liest er die PDFs und baut den Suchindex. Ohne PDF Cache dauert das beim otris Vault mit 208 PDFs je nach Maschine 15 bis 60 s, Fehlschläge in den ersten 120 s zählt Docker nicht. Die Zeile `could not find bubblewrap on PATH ... will use the bundled bubblewrap` von Codex ist beim Start normal. Kommt die Zeile gar nicht, prüf, ob Port 3000 frei ist.
+`docker logs docsvault` ansehen. Fertig ist der Server, wenn `[server] listening on http://localhost:3000` im Log steht. Vorher liest er die PDFs und baut den Suchindex. Ohne PDF Cache dauert das bei einem Vault mit rund 200 PDFs je nach Maschine 15 bis 60 s, Fehlschläge in den ersten 120 s zählt Docker nicht. Die Zeile `could not find bubblewrap on PATH ... will use the bundled bubblewrap` von Codex ist beim Start normal. Kommt die Zeile gar nicht, prüf, ob Port 3000 frei ist.
 
 ### Web Chat verbindet nicht
 
