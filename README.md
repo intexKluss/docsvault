@@ -13,6 +13,8 @@ npm run dev
 
 Der Server liest die Vaults aus `vaults/` im Repo oder aus `VAULTS_ROOT` und läuft auf `http://localhost:3000`. Damit der Chat antwortet, braucht Codex einen Login. Lokal am besten in einem eigenen `CODEX_HOME`, sonst lädt der Chat deine eigene Codex Konfiguration mit und seine Chats landen in deinem Codex Verlauf: `CODEX_HOME=~/.docsvaultCodex npx codex login`, danach `npm run dev` mit derselben Variable (Details in [docs/architecture.md](docs/architecture.md) unter "Chat Backend"). Chats landen in `data/` im Repo oder in `DATA_DIR`. Für `docsvault_check` zeigt `TYPINGS_DIR` auf einen Ordner mit Typings (`*.d.ts`). Steht in deiner `~/.codex/config.toml` ein docsvault Eintrag, sieht der lokale Chat die Tools doppelt, also raus damit.
 
+Ohne eigene Doku probierst du es mit der fiktiven Beispieldoku "Nordlicht CRM" aus: `VAULTS_ROOT=examples/nordlicht/vaults TYPINGS_DIR=examples/nordlicht/typings npm run dev`. Eigene Skills für den Chat hängst du per `SKILLS_DIR` ein.
+
 ## Mit Docker
 
 ```bash
