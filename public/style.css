@@ -1037,18 +1037,30 @@ body.landing #chat {
 
 .hljs-keyword,
 .hljs-built_in,
-.hljs-selector-tag {
+.hljs-selector-tag,
+.hljs-section {
   color: var(--accent);
 }
 
 .hljs-string,
-.hljs-attr,
-.hljs-regexp {
+.hljs-regexp,
+.hljs-addition {
   color: var(--green);
 }
 
+.hljs-attr,
+.hljs-attribute,
+.hljs-property,
+.hljs-variable,
+.hljs-params,
+.hljs-meta,
+.hljs-type {
+  color: var(--warn);
+}
+
 .hljs-number,
-.hljs-literal {
+.hljs-literal,
+.hljs-deletion {
   color: var(--red);
 }
 
@@ -1059,6 +1071,7 @@ body.landing #chat {
 
 .hljs-title {
   color: var(--text-heading);
+  font-weight: 600;
 }
 
 .code-copy-btn {

@@ -421,6 +421,8 @@ function renderMarkdown(markdown) {
 
   var preBlocks = articleEl.querySelectorAll('pre');
   for (var blockIndex = 0; blockIndex < preBlocks.length; blockIndex++) {
+    hljs.highlightElement(preBlocks[blockIndex].querySelector('code'));
+
     var copyButton = document.createElement('button');
     copyButton.className = 'icon-btn help-copy-btn';
     copyButton.type = 'button';
