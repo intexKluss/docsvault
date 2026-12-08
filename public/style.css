@@ -376,7 +376,7 @@ body.chat {
   display: none;
 }
 
-@container header (max-width: 380px) {
+@container header (max-width: 460px) {
   .header-title {
     display: none;
   }
@@ -635,23 +635,6 @@ body.resizing {
 .subtitle {
   font-size: 16px;
   color: var(--text-muted);
-  margin-bottom: 20px;
-}
-
-.help-link {
-  display: inline-block;
-  padding: 8px 20px;
-  border: 1px solid var(--border-mid);
-  border-radius: 20px;
-  font-size: var(--font-lg);
-  color: var(--text-muted);
-  transition: border-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
-}
-
-.help-link:hover {
-  border-color: var(--bg-hover);
-  color: var(--text);
-  text-decoration: none;
 }
 
 .scroll-to-bottom svg,

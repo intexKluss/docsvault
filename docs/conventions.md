@@ -2,7 +2,7 @@
 
 ## Frontend
 
-- **Header:** Jede Seite hat genau ein `<header class="app-header">`, 56 px hoch (`--header-height`). Links steht der Seitenleistenbutton, wenn die Seite eine einklappbare Seitenleiste hat, dann Logo und "docsvault". Rechts stehen nur Iconbuttons in dieser Reihenfolge: Statusring, Neuer Chat, Installieren, Bug melden, Theme, Dateien oder Zurück zum Chat. Eine Seite lässt weg, was sie nicht braucht. Suche, Filter, Auswahl und Inhaltsverzeichnis gehören in den Seiteninhalt.
+- **Header:** Jede Seite hat genau ein `<header class="app-header">`, 56 px hoch (`--header-height`). Links steht der Seitenleistenbutton, wenn die Seite eine einklappbare Seitenleiste hat, dann Logo und "docsvault". Rechts stehen nur Iconbuttons in dieser Reihenfolge: Statusring, Neuer Chat, Änderungen, Hilfe, Bug melden, Theme, Dateien oder Zurück zum Chat. Änderungen und Hilfe stehen auf jeder Seite, nur die aktuelle Seite lässt ihren eigenen weg. Sonst lässt eine Seite weg, was sie nicht braucht. Suche, Filter, Auswahl und Inhaltsverzeichnis gehören in den Seiteninhalt.
 - **Variablen:** Abstände, Radien, Schriftgrößen und Höhen kommen aus `:root` in `style.css`: `--space-xs` bis `--space-xl`, `--radius-sm` bis `--radius-lg`, `--font-xs` bis `--font-xl`, `--control-height`, `--icon-size` und `--header-height`. Neue Regeln schreiben dafür keine Pixelwerte.
 - **Controls:** Iconbuttons, `.select` und `.search-box` sind `--control-height` hoch und haben den Radius `--radius-md`.
 - **Buttons:** entweder `.icon-btn` mit Icon, `aria-label` und gleichem `title` oder ein Primärbutton `.overlay-btn.primary`, höchstens einer pro Ansicht. Der Statusring zeigt statt `title` sein Popover.

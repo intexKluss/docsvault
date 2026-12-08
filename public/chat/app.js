@@ -78,7 +78,6 @@ var landingSendButtonEl = document.getElementById('landing-send');
 var chatSendButtonEl = document.getElementById('chat-send');
 var landingSpeedButtonEl = document.getElementById('landing-speed');
 var chatSpeedButtonEl = document.getElementById('chat-speed');
-var installButtonEl = document.getElementById('btn-install');
 var newChatButtonEl = document.getElementById('btn-new-chat');
 var sidebarNewChatButtonEl = document.getElementById('sidebar-new-chat');
 var sidebarCloseButtonEl = document.getElementById('sidebar-close');
@@ -169,10 +168,6 @@ chatSendButtonEl.addEventListener('click', function () {
   }
 
   sendMessage();
-});
-
-installButtonEl.addEventListener('click', function () {
-  window.open('/help/', '_blank');
 });
 
 newChatButtonEl.addEventListener('click', startNewChat);
