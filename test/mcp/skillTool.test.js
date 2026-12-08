@@ -33,7 +33,7 @@ describe('docsvault_skill', function () {
     }
 
     assert.deepEqual(skillTool.annotations, { readOnlyHint: true, openWorldHint: false });
-    assert.equal(skillTool.inputSchema.properties.name.description, 'One of docsSearch.');
+    assert.equal(skillTool.inputSchema.properties.name.description, 'One of codeStyle, docsSearch.');
   });
 
   it('returns the skill text without the frontmatter', async function () {
@@ -50,7 +50,7 @@ describe('docsvault_skill', function () {
     var result = await client.callTool({ name: 'docsvault_skill', arguments: { name: 'gibtEsNicht' } });
 
     assert.equal(result.isError, true);
-    assert.equal(result.content[0].text, 'Unbekannter Skill "gibtEsNicht". Gültig sind: docsSearch.');
+    assert.equal(result.content[0].text, 'Unbekannter Skill "gibtEsNicht". Gültig sind: codeStyle, docsSearch.');
   });
 });
 
@@ -67,8 +67,8 @@ describe('SKILLS_DIR', function () {
         names.push(CODEX_SKILLS[skillIndex].name);
       }
 
-      assert.deepEqual(names, ['docsSearch', 'widgets']);
-      assert.equal(CODEX_SKILLS[1].text, '# Widgets\n\nText');
+      assert.deepEqual(names, ['codeStyle', 'docsSearch', 'widgets']);
+      assert.equal(CODEX_SKILLS[2].text, '# Widgets\n\nText');
     } finally {
       delete process.env.SKILLS_DIR;
       rmSync(skillsDir, { recursive: true, force: true });
