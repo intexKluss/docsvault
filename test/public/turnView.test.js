@@ -46,15 +46,15 @@ describe('toolLabel', function () {
   });
 
   it('names the vault of a vault tool from the vault list of the server', function () {
-    setVaults([{ toolPrefix: 'squeeze', name: 'Squeeze' }, { toolPrefix: 'otris', name: 'otris' }, { toolPrefix: 'breeze', name: 'Breeze Invoice' }, { toolPrefix: 'intex_regeln', name: 'Intex Regeln' }]);
+    setVaults([{ toolPrefix: 'handbuch', name: 'Handbuch' }, { toolPrefix: 'api', name: 'API Referenz' }, { toolPrefix: 'admin', name: 'Admin Guide' }, { toolPrefix: 'team_regeln', name: 'Team Regeln' }]);
 
-    assert.equal(toolLabel({ tool: 'squeeze_search', status: 'completed', arguments: { query: 'User Exit' } }), 'Suche in Squeeze: User Exit');
-    assert.equal(toolLabel({ tool: 'otris_read', arguments: { path: 'Handbücher/Gadgets/Aufbau eines Gadgets' } }), 'Lese in otris: Aufbau eines Gadgets');
-    assert.equal(toolLabel({ tool: 'otris_read', status: 'completed', arguments: { path: 'Handbücher/Gadgets/Aufbau eines Gadgets', locator: 'L12' } }), 'Gelesen in otris: Aufbau eines Gadgets');
-    assert.equal(toolLabel({ tool: 'squeeze_read', status: 'completed', arguments: { path: 'SQUEEZE/userexit.md' } }), 'Gelesen in Squeeze: userexit');
-    assert.equal(toolLabel({ tool: 'breeze_overview', status: 'completed', arguments: { section: 'Start' } }), 'Übersicht von Breeze Invoice: Start');
-    assert.equal(toolLabel({ tool: 'breeze_overview', arguments: {} }), 'Lade Übersicht von Breeze Invoice');
-    assert.equal(toolLabel({ tool: 'intex_regeln_list', status: 'completed', arguments: { section: 'Regeln' } }), 'Verzeichnis von Intex Regeln: Regeln');
+    assert.equal(toolLabel({ tool: 'handbuch_search', status: 'completed', arguments: { query: 'Freigabe' } }), 'Suche in Handbuch: Freigabe');
+    assert.equal(toolLabel({ tool: 'api_read', arguments: { path: 'Referenz/Widgets/Aufbau eines Widgets' } }), 'Lese in API Referenz: Aufbau eines Widgets');
+    assert.equal(toolLabel({ tool: 'api_read', status: 'completed', arguments: { path: 'Referenz/Widgets/Aufbau eines Widgets', locator: 'L12' } }), 'Gelesen in API Referenz: Aufbau eines Widgets');
+    assert.equal(toolLabel({ tool: 'handbuch_read', status: 'completed', arguments: { path: 'HANDBUCH/freigabe.md' } }), 'Gelesen in Handbuch: freigabe');
+    assert.equal(toolLabel({ tool: 'admin_overview', status: 'completed', arguments: { section: 'Start' } }), 'Übersicht von Admin Guide: Start');
+    assert.equal(toolLabel({ tool: 'admin_overview', arguments: {} }), 'Lade Übersicht von Admin Guide');
+    assert.equal(toolLabel({ tool: 'team_regeln_list', status: 'completed', arguments: { section: 'Regeln' } }), 'Verzeichnis von Team Regeln: Regeln');
     assert.equal(toolLabel({ tool: 'workspace_read', status: 'completed', arguments: { path: 'a.js' } }), 'Datei gelesen: a.js');
     assert.equal(toolLabel({ tool: 'bc_search', arguments: { query: 'Beleg' } }), 'Durchsuche Doku: Beleg');
     setVaults([]);
@@ -87,10 +87,10 @@ describe('workStepsLabel', function () {
 
 describe('toolGroupLabel', function () {
   it('counts the calls and names the tool without details', function () {
-    setVaults([{ toolPrefix: 'bc', name: 'DEXPRO Business Central' }]);
+    setVaults([{ toolPrefix: 'admin', name: 'Admin Guide' }]);
 
-    assert.equal(toolGroupLabel('bc_list', 12), '12× Verzeichnis von DEXPRO Business Central');
-    assert.equal(toolGroupLabel('bc_read', 47), '47× Gelesen in DEXPRO Business Central');
+    assert.equal(toolGroupLabel('admin_list', 12), '12× Verzeichnis von Admin Guide');
+    assert.equal(toolGroupLabel('admin_read', 47), '47× Gelesen in Admin Guide');
     assert.equal(toolGroupLabel('workspace_read', 2), '2× Datei gelesen');
     setVaults([]);
   });
