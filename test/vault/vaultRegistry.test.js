@@ -116,7 +116,7 @@ describe('loadVaultRegistry: basic scan', function () {
 
   it('reads crawledAt from manifest.json, null without a manifest', function () {
     var { root, cleanup } = createTempVaultsRoot({
-      otris: { meta: { toolPrefix: 'otris' }, files: { 'a.md': '#', 'manifest.json': '{"crawledAt":"2026-12-03T13:46:35.993Z","pages":1}' } },
+      api: { meta: { toolPrefix: 'api' }, files: { 'a.md': '#', 'manifest.json': '{"crawledAt":"2026-12-03T13:46:35.993Z","pages":1}' } },
       handbuch: { meta: { toolPrefix: 'handbuch' }, files: { 'a.md': '#' } },
     });
     after(cleanup);
