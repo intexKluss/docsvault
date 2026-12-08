@@ -26,6 +26,8 @@ git clone https://github.com/<org>/<repo>.git /srv/docsvault/vaults/docs
 
 Für `docsvault_check` legst du die Typings deiner Plattform, also die `*.d.ts` Dateien, in einen eigenen Ordner, zum Beispiel `/srv/docsvault/typings`. Fehlen sie, läuft alles andere weiter, nur meldet `docsvault_check`, dass keine Typings eingebunden sind.
 
+Eigene Skills für den Chat, etwa Anleitungen zu den Produkten eurer Doku, legst du optional in einen weiteren Ordner, zum Beispiel `/srv/docsvault/skills`, je Skill ein Unterordner mit einer `SKILL.md`.
+
 ### 3. Container starten
 
 ```bash
@@ -35,6 +37,8 @@ docker run -d \
   -p 3000:3000 \
   -v /srv/docsvault/vaults:/app/vaults:ro \
   -v /srv/docsvault/typings:/app/typings:ro \
+  -v /srv/docsvault/skills:/app/skills:ro \
+  -e SKILLS_DIR=/app/skills \
   -v docsvault-codex:/home/node/.codex \
   -v docsvaultData:/app/data \
   docsvault
@@ -43,12 +47,13 @@ docker run -d \
 Unter Windows in der PowerShell, Pfade mit Forward Slashes:
 
 ```powershell
-docker run -d --name docsvault --restart unless-stopped -p 3000:3000 -v "C:/docsvault/vaults:/app/vaults:ro" -v "C:/docsvault/typings:/app/typings:ro" -v docsvault-codex:/home/node/.codex -v docsvaultData:/app/data docsvault
+docker run -d --name docsvault --restart unless-stopped -p 3000:3000 -v "C:/docsvault/vaults:/app/vaults:ro" -v "C:/docsvault/typings:/app/typings:ro" -v "C:/docsvault/skills:/app/skills:ro" -e SKILLS_DIR=/app/skills -v docsvault-codex:/home/node/.codex -v docsvaultData:/app/data docsvault
 ```
 
 Ein `-v` hat die Form `Quelle:Containerpfad:Optionen`, die Quelle ist ein Host Pfad oder ein Named Volume. Anpassen musst du nur die Host Pfade der Vaults und der Typings, also die Ordner aus Schritt 2:
 - `/app/vaults`: deine Vaults. `:ro` hängt sie read only ein, der Container schreibt dort nie.
 - `/app/typings`: die Typings für `docsvault_check`, ebenfalls read only.
+- `/app/skills` mit `SKILLS_DIR`: optionale eigene Skills. Ohne eigene Skills lässt du beide Zeilen weg.
 - `docsvault-codex`: Named Volume für den Codex Login und die Gesprächsverläufe von Codex, übersteht Neustart und Neubau. Ohne das Volume verliert jeder Chat nach einem Neubau seinen Gesprächskontext.
 - `docsvaultData`: Chats mit Verlauf und Arbeitsordnern, PDF Textcache und Änderungsverlauf. Ohne das Volume sind nach jedem Neubau alle Chats weg, der erste Start liest alle PDFs neu, und der Änderungsverlauf fängt von vorn an.
 
@@ -109,7 +114,7 @@ Zahlen müssen ganze Zahlen ab 1 sein, `1e3` gilt als 1000. Bei ungültigen Wert
 | Pfad | Typ | Inhalt |
 |------|-----|--------|
 | `/` | Web UI | Chat |
-| `/help/` | Web UI | Hilfe zum Verbinden der Coding Agents |
+| `/help/` | Web UI | Hilfe zur Oberfläche, zur Arbeit mit dem Assistenten und zum Verbinden der Coding Agents |
 | `/changes.html` | Web UI | Änderungsverlauf der Vaults |
 | `/api/health` | REST | Status und Anzahl der Vaults |
 | `/api/vaults` | REST | Alle Vaults mit Präfix, Name, Beschreibung und Stand (`crawledAt` aus der `manifest.json`, sonst `null`) |
@@ -162,7 +167,7 @@ docker exec docsvault tail -5 /app/reports.json   # letzte Bug Reports, sonst de
 
 ### Health Check schlägt fehl
 
-`docker logs docsvault` ansehen. Fertig ist der Server, wenn `[server] listening on http://localhost:3000` im Log steht. Vorher liest er die PDFs und baut den Suchindex. Ohne PDF Cache dauert das bei einem Vault mit rund 200 PDFs je nach Maschine 15 bis 60 s, Fehlschläge in den ersten 120 s zählt Docker nicht. Die Zeile `could not find bubblewrap on PATH ... will use the bundled bubblewrap` von Codex ist beim Start normal. Kommt die Zeile gar nicht, prüf, ob Port 3000 frei ist.
+`docker logs docsvault` ansehen. Fertig ist der Server, wenn `[server] listening on http://localhost:3000` im Log steht. Vorher liest er die PDFs und baut den Suchindex. Ohne PDF Cache dauert das bei einem Vault mit rund 200 PDFs je nach Maschine 15 bis 70 s, Fehlschläge in den ersten 120 s zählt Docker nicht. Die Zeile `could not find bubblewrap on PATH ... will use the bundled bubblewrap` von Codex ist beim Start normal. Kommt die Zeile gar nicht, prüf, ob Port 3000 frei ist.
 
 ### Web Chat verbindet nicht
 
