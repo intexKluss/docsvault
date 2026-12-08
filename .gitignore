@@ -7,7 +7,7 @@ reports.json
 .mcp.json
 todo
 vault/
-vaults/
+/vaults/
 data/
 .superpowers/
 docs/superpowers/
