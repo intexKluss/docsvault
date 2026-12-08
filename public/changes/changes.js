@@ -231,9 +231,9 @@ function createToolbarButton(icon, label, open) {
   button.setAttribute('aria-label', label);
   button.appendChild(createIcon(icon));
   button.addEventListener('click', function () {
-    var files = document.querySelectorAll('details.file');
-    for (var fileIndex = 0; fileIndex < files.length; fileIndex++) {
-      files[fileIndex].open = open;
+    var sections = document.querySelectorAll('details.group, details.file');
+    for (var sectionIndex = 0; sectionIndex < sections.length; sectionIndex++) {
+      sections[sectionIndex].open = open;
     }
   });
   return button;
@@ -300,10 +300,11 @@ function createPathGroup(kind, icon, title, paths) {
 }
 
 function createGroup(kind, icon, title, count) {
-  var group = document.createElement('div');
+  var group = document.createElement('details');
   group.className = 'group';
-  var heading = document.createElement('div');
+  var heading = document.createElement('summary');
   heading.className = 'group-title ' + kind;
+  heading.appendChild(createIcon(SVG_CHEVRON));
   heading.appendChild(createIcon(icon));
   heading.appendChild(document.createTextNode(title + ' (' + count + ')'));
   group.appendChild(heading);
