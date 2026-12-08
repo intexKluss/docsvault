@@ -1417,7 +1417,7 @@ body.landing #chat {
 }
 
 .diff div {
-  padding: 0 14px 0 12px;
+  padding: 0 14px 0 var(--space-md);
   white-space: pre-wrap;
   word-break: break-word;
 }

@@ -203,7 +203,7 @@ body {
 }
 
 .help-toc {
-  margin-bottom: 24px;
+  margin-bottom: var(--space-xl);
   padding: 10px 14px;
   background: var(--bg-elevated);
   border: 1px solid var(--border);
@@ -214,7 +214,7 @@ body {
 .help-toc summary {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-sm);
   min-height: 32px;
   list-style: none;
   cursor: pointer;
@@ -244,14 +244,14 @@ body {
 }
 
 .help-toc-list {
-  margin: 12px 0 4px;
+  margin: var(--space-md) 0 var(--space-xs);
   list-style: decimal inside;
   color: var(--text-muted);
 }
 
 .help-toc-list li {
   margin: 6px 0;
-  padding-left: 4px;
+  padding-left: var(--space-xs);
 }
 
 .help-toc-list a {
