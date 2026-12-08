@@ -73,7 +73,7 @@ describe('buildSystemPrompt', function () {
   it('allows programming help only for the knowledge areas', function () {
     var prompt = buildSystemPrompt(REGISTRY);
 
-    assert.match(prompt, /Programmierhilfe gibt es nur zu den Wissensbereichen, etwa für PortalScripts und Gadgets/);
+    assert.match(prompt, /Programmierhilfe gibt es nur zu den Wissensbereichen, etwa für Scripts und Konfigurationen, die dort beschrieben sind/);
     assert.doesNotMatch(prompt, /keine Programmierhilfe außerhalb der Vaults/);
   });
 
@@ -93,7 +93,7 @@ describe('buildSystemPrompt', function () {
     var prompt = buildSystemPrompt(REGISTRY);
 
     assert.match(prompt, /CODEPRÜFUNG/);
-    assert.match(prompt, /PortalScript und Gadget Code vor deiner Antwort mit docsvault_check/);
+    assert.match(prompt, /JavaScript Code vor deiner Antwort mit docsvault_check gegen die eingebundenen Typings/);
     assert.match(prompt, /prüfe danach erneut/);
     assert.match(prompt, /Fehler, die übrig bleiben, nennst du in der Antwort/);
   });
@@ -103,7 +103,6 @@ describe('buildSystemPrompt', function () {
 
     assert.match(prompt, /SKILLS:\nLies den passenden Skill mit docsvault_skill, bevor du mit der Recherche oder dem Code beginnst\. Pro Chat reicht ein Aufruf je Skill\./);
     assert.match(prompt, /\n- docsSearch: Systematische Recherche in der Doku des passenden Wissensbereichs\./);
-    assert.match(prompt, /\n- otrisGadgets: Für das Bauen, Prüfen und Debuggen von DOCUMENTS Gadgets/);
     assert.doesNotMatch(prompt, /Doku systematisch durchsuchen|Erst Doku, dann Code/);
   });
 

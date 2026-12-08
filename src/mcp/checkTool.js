@@ -31,7 +31,7 @@ export function registerCheckTool(server, chat) {
 
   server.tool(
     'docsvault_check',
-    'Type check DOCUMENTS PortalScript code against the typings. The code never runs.',
+    'Type check JavaScript code against the configured typings. The code never runs.',
     schema,
     READONLY_TOOL,
     async function (params) {

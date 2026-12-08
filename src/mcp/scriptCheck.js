@@ -15,7 +15,7 @@ export var COMPILER_OPTIONS = {
 };
 var CHECK_FILE_NAME = '/docsvaultCheck/script.js';
 var IGNORED_CODES = [1108, 2307];
-var NO_TYPINGS_MESSAGE = 'Keine DOCUMENTS Typings eingebunden. TYPINGS_DIR fehlt, existiert nicht oder enthält keine .d.ts Dateien.';
+var NO_TYPINGS_MESSAGE = 'Keine Typings eingebunden. TYPINGS_DIR fehlt, existiert nicht oder enthält keine .d.ts Dateien.';
 
 var typings = null;
 
