@@ -226,6 +226,43 @@ body.chat {
   height: var(--icon-size);
 }
 
+.search-box {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  height: var(--control-height);
+  padding: 0 var(--space-md);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated);
+  color: var(--text-muted);
+}
+
+.search-box:focus-within {
+  border-color: var(--accent);
+}
+
+.search-box svg {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+}
+
+.search-box input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--font-lg);
+}
+
+.search-box input::placeholder {
+  color: var(--text-faint);
+}
+
 .select {
   height: var(--control-height);
   padding: 0 var(--space-sm);
@@ -835,30 +872,6 @@ body.landing #chat {
   min-height: 0;
   display: none;
   flex-direction: column;
-}
-
-.header-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-width: 32px;
-  min-height: 32px;
-  padding: 6px 14px;
-  border-radius: 8px;
-  font-size: 13px;
-  color: var(--text-muted);
-  transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
-}
-
-.header-btn:hover {
-  background: var(--bg-elevated);
-  color: var(--text);
-}
-
-.header-btn svg {
-  width: 16px;
-  height: 16px;
 }
 
 #messages {

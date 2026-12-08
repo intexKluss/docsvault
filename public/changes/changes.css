@@ -197,32 +197,8 @@ body.changes-page {
   margin-bottom: 20px;
 }
 
-.search-box {
+.toolbar .search-box {
   flex: 1;
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-  height: var(--control-height);
-  padding: 0 var(--space-md);
-  border-radius: var(--radius-md);
-  background: var(--bg-elevated);
-  border: 1px solid var(--border);
-  color: var(--text-muted);
-}
-
-.search-box:focus-within {
-  border-color: var(--accent);
-}
-
-.search-box input {
-  flex: 1;
-  min-width: 0;
-  border: 0;
-  outline: 0;
-  background: transparent;
-  color: var(--text);
-  font: inherit;
-  font-size: var(--font-lg);
 }
 
 .group {
