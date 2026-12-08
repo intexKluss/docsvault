@@ -1079,36 +1079,15 @@ body.landing #chat {
 }
 
 .code-copy-btn {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  width: fit-content;
-  margin: 0 0 14px auto;
-  padding: 5px 10px;
-  font-size: var(--font-xs);
-  line-height: 1;
-  color: var(--text-muted);
-  background: var(--bg-hover);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  transition: color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
-}
-
-.code-copy-btn:hover {
-  color: var(--text);
-  background: var(--bg-elevated);
-  border-color: var(--border-mid);
+  margin: 0 0 var(--space-md) auto;
 }
 
 .code-copy-btn.copied {
   color: var(--accent);
-  border-color: var(--accent);
 }
 
-.code-copy-btn svg {
-  width: 13px;
-  height: 13px;
-  flex-shrink: 0;
+.code-copy-btn.failed {
+  color: var(--red);
 }
 
 .msg-ai .msg-content a {

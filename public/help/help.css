@@ -368,21 +368,8 @@ body {
 
 .help-copy-btn {
   position: absolute;
-  top: 8px;
-  right: 8px;
-  padding: 5px 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--bg-hover);
-  color: var(--text-muted);
-  font-size: var(--font-xs);
-  line-height: 1;
-  transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
-}
-
-.help-copy-btn:hover {
-  background: var(--bg-elevated);
-  color: var(--text);
+  top: var(--space-xs);
+  right: var(--space-xs);
 }
 
 .help-article table {

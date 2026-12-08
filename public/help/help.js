@@ -1,4 +1,4 @@
-import { SVG_CHEVRON } from '../chat/icons.js';
+import { SVG_CHECK, SVG_CHEVRON, SVG_COPY } from '../chat/icons.js';
 import { initPage } from '../chat/page.js';
 
 var SANITIZE_OPTIONS = {
@@ -103,9 +103,13 @@ articleEl.addEventListener('click', function (event) {
   }
 
   navigator.clipboard.writeText(copyText).then(function () {
-    copyButton.textContent = 'Kopiert';
+    copyButton.innerHTML = SVG_CHECK;
+    copyButton.title = 'Kopiert';
+    copyButton.setAttribute('aria-label', 'Kopiert');
     setTimeout(function () {
-      copyButton.textContent = 'Kopieren';
+      copyButton.innerHTML = SVG_COPY;
+      copyButton.title = 'Kopieren';
+      copyButton.setAttribute('aria-label', 'Kopieren');
     }, 1500);
   });
 });
@@ -412,9 +416,11 @@ function renderMarkdown(markdown) {
   var preBlocks = articleEl.querySelectorAll('pre');
   for (var blockIndex = 0; blockIndex < preBlocks.length; blockIndex++) {
     var copyButton = document.createElement('button');
-    copyButton.className = 'help-copy-btn';
+    copyButton.className = 'icon-btn help-copy-btn';
     copyButton.type = 'button';
-    copyButton.textContent = 'Kopieren';
+    copyButton.title = 'Kopieren';
+    copyButton.setAttribute('aria-label', 'Kopieren');
+    copyButton.innerHTML = SVG_COPY;
     preBlocks[blockIndex].appendChild(copyButton);
   }
 }

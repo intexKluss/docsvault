@@ -272,7 +272,7 @@ body.resizing .file-sidebar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-sm);
   order: 3;
   flex-basis: 100%;
   font-size: var(--font-sm);
@@ -293,18 +293,6 @@ body.resizing .file-sidebar {
 
 #file-viewer-status[data-kind='conflict'] {
   color: var(--warn);
-}
-
-#file-viewer-status button {
-  padding: 3px 10px;
-  border: 1px solid var(--warn);
-  border-radius: var(--radius-sm);
-  font-size: var(--font-sm);
-  color: var(--text);
-}
-
-#file-viewer-status button:hover {
-  background: var(--bg-elevated);
 }
 
 .file-viewer-header > .icon-btn {
