@@ -125,6 +125,12 @@ tocListEl.addEventListener('click', function (event) {
   tocEl.open = false;
 });
 
+document.addEventListener('click', function (event) {
+  if (tocEl.open && !tocEl.contains(event.target)) {
+    tocEl.open = false;
+  }
+});
+
 searchInputEl.addEventListener('input', function () {
   clearTimeout(searchTimer);
   var query = searchInputEl.value.trim().slice(0, 200).toLocaleLowerCase('de');

@@ -185,6 +185,7 @@ body {
 }
 
 .help-toc {
+  position: relative;
   margin-bottom: var(--space-xl);
   padding: 10px 14px;
   background: var(--bg-elevated);
@@ -226,9 +227,21 @@ body {
 }
 
 .help-toc-list {
-  margin: var(--space-md) 0 var(--space-xs);
+  position: absolute;
+  top: calc(100% + var(--space-xs));
+  left: 0;
+  right: 0;
+  z-index: 200;
+  max-height: 60vh;
+  overflow-y: auto;
+  margin: 0;
+  padding: var(--space-sm) 14px;
   list-style: decimal inside;
   color: var(--text-muted);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 2px 8px var(--shadow);
 }
 
 .help-toc-list li {
