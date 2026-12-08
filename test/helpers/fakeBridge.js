@@ -1,3 +1,5 @@
+import { httpError } from '../../src/http/httpError.js';
+
 export function fakeBridge(options = {}) {
   var listeners = [];
   var threadCount = 0;
@@ -45,7 +47,7 @@ export function fakeBridge(options = {}) {
     async startTurn(threadId, input) {
       bridge.calls.push({ method: 'startTurn', args: [threadId, input] });
       if (options.failStart) {
-        throw new Error('turn/start failed');
+        throw httpError(502, 'turn/start failed');
       }
 
       turnCount++;
@@ -61,7 +63,7 @@ export function fakeBridge(options = {}) {
     async steerTurn(threadId, turnId, input) {
       bridge.calls.push({ method: 'steerTurn', args: [threadId, turnId, input] });
       if (options.steerFails) {
-        var steerError = new Error('turn/steer failed');
+        var steerError = httpError(409, 'turn/steer failed');
         steerError.stillActive = options.steerFails === 'active';
         throw steerError;
       }

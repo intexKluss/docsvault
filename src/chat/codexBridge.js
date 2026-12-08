@@ -1,5 +1,6 @@
 import { createRequire } from 'node:module';
 import { readIntEnv } from '../http/env.js';
+import { GENERIC_ERROR_MESSAGE, httpError } from '../http/httpError.js';
 import { AppServer } from './appServer.js';
 import { buildUsageLimits, formatResetTime } from './codexUsage.js';
 import { buildSystemPrompt } from './systemPrompt.js';
@@ -25,7 +26,6 @@ var LOGIN_MESSAGE = 'Die Anmeldung für den KI Chat fehlt oder ist abgelaufen. B
 export var RESTART_TURN_MESSAGE = 'Die KI wurde neu gestartet, die laufende Antwort ist verloren. Bitte frag noch einmal.';
 var DOCS_UNREACHABLE_MESSAGE = 'Die KI erreicht die Doku gerade nicht. Bitte versuche es gleich noch einmal.';
 var UNREACHABLE_MESSAGE = 'Der KI Dienst ist gerade nicht erreichbar. Bitte versuche es später erneut.';
-var GENERIC_MESSAGE = 'Fehler bei der Verarbeitung. Bitte versuche es erneut.';
 var STEER_FAILED_MESSAGE = 'Die Nachricht ließ sich nicht an die laufende Antwort anhängen. Bitte sende sie noch einmal.';
 var INTERRUPT_FAILED_MESSAGE = 'Die Antwort ließ sich nicht abbrechen. Bitte versuche es noch einmal.';
 var LIMIT_MESSAGE = 'Das KI Kontingent ist aufgebraucht.';
@@ -171,12 +171,12 @@ export class CodexBridge {
         loaded = await this.#request('thread/start', threadParams, THREAD_TIMEOUT_MS);
       }
     } catch (err) {
-      console.error(`[codex] ${err.message}`);
+      console.error(`[codex] chat ${chat.id} thread failed: ${err.message}`);
       if (err.message.includes('required MCP servers failed to initialize')) {
-        throw new Error(DOCS_UNREACHABLE_MESSAGE, { cause: err });
+        throw httpError(503, DOCS_UNREACHABLE_MESSAGE, err);
       }
 
-      throw new Error(GENERIC_MESSAGE, { cause: err });
+      throw httpError(502, GENERIC_ERROR_MESSAGE, err);
     }
 
     var threadId = loaded.thread.id;
@@ -208,7 +208,7 @@ export class CodexBridge {
       var started = await this.#request('turn/start', turnParams, REQUEST_TIMEOUT_MS);
     } catch (err) {
       console.error(`[codex] thread ${threadId} turn/start failed: ${err.message}`);
-      throw new Error(GENERIC_MESSAGE, { cause: err });
+      throw httpError(502, GENERIC_ERROR_MESSAGE, err);
     }
     return started.turn.id;
   }
@@ -224,7 +224,7 @@ export class CodexBridge {
       await this.#request('turn/steer', steerParams, REQUEST_TIMEOUT_MS);
     } catch (err) {
       console.warn(`[codex] thread ${threadId} turn/steer failed: ${err.message}`);
-      var steerError = new Error(STEER_FAILED_MESSAGE, { cause: err });
+      var steerError = httpError(409, STEER_FAILED_MESSAGE, err);
       steerError.stillActive = this.#activeTurns.get(threadId) === turnId;
       throw steerError;
     }
@@ -235,7 +235,7 @@ export class CodexBridge {
       await this.#request('turn/interrupt', { threadId, turnId }, REQUEST_TIMEOUT_MS);
     } catch (err) {
       console.warn(`[codex] thread ${threadId} turn/interrupt failed: ${err.message}`);
-      var interruptError = new Error(INTERRUPT_FAILED_MESSAGE, { cause: err });
+      var interruptError = httpError(502, INTERRUPT_FAILED_MESSAGE, err);
       interruptError.stillActive = this.#activeTurns.get(threadId) === turnId;
       throw interruptError;
     }
@@ -492,7 +492,7 @@ export class CodexBridge {
       return;
     }
 
-    throw new Error(this.#state.message || NOT_READY_MESSAGE);
+    throw httpError(503, this.#state.message || NOT_READY_MESSAGE);
   }
 
   async #request(method, params, timeoutMs) {
@@ -632,7 +632,7 @@ function describeTurnError(turnError, mcpFailed, rateLimits) {
     return { message: DOCS_UNREACHABLE_MESSAGE };
   }
   if (!turnError) {
-    return { message: GENERIC_MESSAGE };
+    return { message: GENERIC_ERROR_MESSAGE };
   }
 
   var errorKind = turnError.codexErrorInfo;
@@ -641,7 +641,7 @@ function describeTurnError(turnError, mcpFailed, rateLimits) {
   }
 
   if (errorKind !== 'usageLimitExceeded' && errorKind !== 'rateLimitExceeded') {
-    return { message: TURN_ERROR_MESSAGES[errorKind] || GENERIC_MESSAGE };
+    return { message: TURN_ERROR_MESSAGES[errorKind] || GENERIC_ERROR_MESSAGE };
   }
 
   var resetsAt = 0;

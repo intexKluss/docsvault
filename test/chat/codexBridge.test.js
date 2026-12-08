@@ -290,7 +290,8 @@ describe('CodexBridge', function () {
       });
       await startBridge();
 
-      await assert.rejects(bridge.ensureThread(CHAT), new Error(DOCS_UNREACHABLE_MESSAGE));
+      await assert.rejects(bridge.ensureThread(CHAT), { status: 503, message: DOCS_UNREACHABLE_MESSAGE });
+      assert.deepEqual(matching(logs, /thread failed/), ['[codex] chat chat-1 thread failed: thread/start: error creating thread: Fatal error: Failed to initialize session: required MCP servers failed to initialize: docsvault_chat: 404']);
     });
 
     it('does not start a new thread for other resume errors', async function () {
@@ -300,6 +301,7 @@ describe('CodexBridge', function () {
       await startBridge();
 
       await assert.rejects(bridge.ensureThread({ ...CHAT, threadId: 'old-thread' }), function (err) {
+        assert.equal(err.status, 502);
         assert.equal(err.message, GENERIC_MESSAGE);
         assert.match(err.cause.message, /something else broke/);
         return true;
@@ -388,7 +390,7 @@ describe('CodexBridge', function () {
       });
       await startBridge();
 
-      await assert.rejects(bridge.startTurn('thread-1', { clientMessageId: 'm1', text: 'Frage', mode: 'fast', ...NO_TEXT }), new Error(GENERIC_MESSAGE));
+      await assert.rejects(bridge.startTurn('thread-1', { clientMessageId: 'm1', text: 'Frage', mode: 'fast', ...NO_TEXT }), { status: 502, message: GENERIC_MESSAGE });
     });
 
     it('steers with the expected turn id and without the mode prefix', async function () {
@@ -414,6 +416,7 @@ describe('CodexBridge', function () {
 
       await assert.rejects(bridge.steerTurn('thread-1', 'turn-7', { clientMessageId: 'm2', text: 'x', ...NO_TEXT }), function (err) {
         assert.equal(err.stillActive, true);
+        assert.equal(err.status, 409);
         assert.match(err.message, /laufende Antwort/);
         return true;
       });
@@ -444,6 +447,7 @@ describe('CodexBridge', function () {
 
       await assert.rejects(bridge.interruptTurn('thread-1', 'turn-7'), function (err) {
         assert.equal(err.stillActive, true);
+        assert.equal(err.status, 502);
         assert.equal(err.message, 'Die Antwort ließ sich nicht abbrechen. Bitte versuche es noch einmal.');
         assert.match(err.cause.message, /no active turn/);
         return true;
@@ -669,7 +673,7 @@ describe('CodexBridge', function () {
       fake.crash(1);
 
       await assert.rejects(deleted, /thread\/delete: app-server exited/);
-      await assert.rejects(bridge.deleteThread('thread-1'), new Error('Die KI wird neu gestartet. Bitte warte einen Moment.'));
+      await assert.rejects(bridge.deleteThread('thread-1'), { status: 503, message: 'Die KI wird neu gestartet. Bitte warte einen Moment.' });
     });
 
     it('backs off on repeated crashes and resets after a good handshake', async function () {

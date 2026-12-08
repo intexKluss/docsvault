@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 import { ChatService } from '../../src/chat/chatService.js';
 import { ChatStore, hashBrowserKey } from '../../src/chat/chatStore.js';
+import { httpError } from '../../src/http/httpError.js';
 import { writeWorkspaceFile } from '../../src/workspace/workspace.js';
 import { fakeBridge } from '../helpers/fakeBridge.js';
 
@@ -156,7 +157,7 @@ describe('ChatService', function () {
       await service.sendMessage(keyHash, chat.id, message('m1', 'Erste Frage'));
       await waitForEvent(watcher, 'turn_started');
       bridge.steerTurn = async function () {
-        throw bridgeError(STEER_FAILED_MESSAGE, 'expected active turn id `turn-1` but found `turn-2`', { stillActive: true });
+        throw bridgeError(409, STEER_FAILED_MESSAGE, 'expected active turn id `turn-1` but found `turn-2`', { stillActive: true });
       };
 
       await assert.rejects(service.sendMessage(keyHash, chat.id, message('m2', 'Noch was')), { status: 409, message: STEER_FAILED_MESSAGE });
@@ -193,7 +194,7 @@ describe('ChatService', function () {
       var { bridge, service, watcher } = startService();
       var chat = service.createChat(keyHash, 'request-1');
       bridge.startTurn = async function () {
-        throw bridgeError('Fehler bei der Verarbeitung. Bitte versuche es erneut.', 'turn/start timed out');
+        throw bridgeError(502, 'Fehler bei der Verarbeitung. Bitte versuche es erneut.', 'turn/start timed out');
       };
 
       await service.sendMessage(keyHash, chat.id, message('m1', 'Erste Frage'));
@@ -212,7 +213,7 @@ describe('ChatService', function () {
       var { bridge, service, watcher } = startService();
       var chat = service.createChat(keyHash, 'request-1');
       bridge.ensureThread = async function () {
-        throw bridgeError(DOCS_UNREACHABLE_MESSAGE, 'required MCP servers failed to initialize');
+        throw bridgeError(503, DOCS_UNREACHABLE_MESSAGE, 'required MCP servers failed to initialize');
       };
 
       await service.sendMessage(keyHash, chat.id, message('m1', 'Erste Frage'));
@@ -220,6 +221,28 @@ describe('ChatService', function () {
 
       assert.equal(completed.entry.error.message, DOCS_UNREACHABLE_MESSAGE);
       assert.equal(chatStore.getChat(keyHash, chat.id).threadId, null);
+    });
+
+    it('logs bridge messages nowhere and an unexpected start error once, behind the generic message', async function (testContext) {
+      var errorLog = testContext.mock.method(console, 'error', function () {});
+      var { bridge, service, watcher } = startService();
+      var chat = service.createChat(keyHash, 'request-1');
+      bridge.ensureThread = async function () {
+        throw bridgeError(503, DOCS_UNREACHABLE_MESSAGE, 'required MCP servers failed to initialize');
+      };
+      await service.sendMessage(keyHash, chat.id, message('m1', 'Erste Frage'));
+      await waitForEvent(watcher, 'turn_completed');
+      assert.equal(errorLog.mock.callCount(), 0);
+
+      bridge.ensureThread = async function () {
+        throw new Error('EACCES: permission denied, open /data/chats/x/meta.json');
+      };
+      await service.sendMessage(keyHash, chat.id, message('m2', 'Zweite Frage'));
+      var completed = await waitForEvent(watcher, 'turn_completed', 2);
+
+      assert.deepEqual(completed.entry.error, { message: 'Fehler bei der Verarbeitung. Bitte versuche es erneut.' });
+      assert.equal(errorLog.mock.callCount(), 1);
+      assert.equal(errorLog.mock.calls[0].arguments[0], `[chat] ${chat.id} turn start failed: EACCES: permission denied, open /data/chats/x/meta.json`);
     });
 
     it('adds a notice when the thread had to be started anew', async function () {
@@ -381,7 +404,7 @@ describe('ChatService', function () {
       var loginFixed = false;
       bridge.ensureThread = async function (threadChat) {
         if (!loginFixed) {
-          throw bridgeError(LOGIN_MESSAGE, 'account missing');
+          throw bridgeError(503, LOGIN_MESSAGE, 'account missing');
         }
         return ensureThread(threadChat);
       };
@@ -493,7 +516,7 @@ describe('ChatService', function () {
       await service.sendMessage(keyHash, chat.id, message('m1', 'Frage'));
       await waitForEvent(watcher, 'turn_started');
       bridge.interruptTurn = async function () {
-        throw bridgeError(INTERRUPT_FAILED_MESSAGE, 'no active turn to interrupt', { stillActive: false });
+        throw bridgeError(502, INTERRUPT_FAILED_MESSAGE, 'no active turn to interrupt', { stillActive: false });
       };
 
       await service.cancel(keyHash, chat.id);
@@ -511,7 +534,7 @@ describe('ChatService', function () {
       await service.sendMessage(keyHash, chat.id, message('m1', 'Frage'));
       await waitForEvent(watcher, 'turn_started');
       bridge.interruptTurn = async function () {
-        throw bridgeError(INTERRUPT_FAILED_MESSAGE, 'timed out', { stillActive: true });
+        throw bridgeError(502, INTERRUPT_FAILED_MESSAGE, 'timed out', { stillActive: true });
       };
 
       await assert.rejects(service.cancel(keyHash, chat.id), { status: 502, message: INTERRUPT_FAILED_MESSAGE });
@@ -784,7 +807,7 @@ describe('ChatService', function () {
       var steered = service.sendMessage(keyHash, chat.id, message('m2', 'Noch was'));
       var deleted = service.deleteChat(keyHash, chat.id);
       bridge.emit({ type: 'turnCompleted', threadId: 'thread-1', turnId: 'turn-1', status: 'interrupted', durationMs: 1, error: null });
-      steer.reject(bridgeError(STEER_FAILED_MESSAGE, 'no active turn', { stillActive: false }));
+      steer.reject(bridgeError(409, STEER_FAILED_MESSAGE, 'no active turn', { stillActive: false }));
 
       await assert.rejects(steered, { status: 404 });
       interrupt.resolve();
@@ -1165,6 +1188,6 @@ function toolItem(id, tool, toolArguments) {
   return { id, kind: 'tool', server: 'docsvault_chat', tool, arguments: toolArguments, status: 'inProgress', result: null, error: null, durationMs: null };
 }
 
-function bridgeError(message, causeMessage, fields = {}) {
-  return Object.assign(new Error(message, { cause: new Error(causeMessage) }), fields);
+function bridgeError(status, message, causeMessage, fields = {}) {
+  return Object.assign(httpError(status, message, new Error(causeMessage)), fields);
 }

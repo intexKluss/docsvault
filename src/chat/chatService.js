@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { httpError } from '../http/httpError.js';
+import { GENERIC_ERROR_MESSAGE, httpError } from '../http/httpError.js';
 import { fileType, resolveWorkspacePath } from '../workspace/workspace.js';
 import { DEFAULT_TITLE } from './chatStore.js';
 import { RESTART_TURN_MESSAGE } from './codexBridge.js';
@@ -245,7 +245,7 @@ export class ChatService {
         });
       } catch (err) {
         if (err.stillActive) {
-          throw httpError(409, err.message);
+          throw err;
         }
         var steerError = err;
       }
@@ -264,7 +264,7 @@ export class ChatService {
         return;
       }
       if (this.#turns.has(chatId)) {
-        throw httpError(409, steerError.message);
+        throw steerError;
       }
     }
 
@@ -493,7 +493,7 @@ export class ChatService {
       await this.#bridge.interruptTurn(turn.threadId, turn.turnId);
     } catch (err) {
       if (err.stillActive) {
-        throw httpError(502, err.message);
+        throw err;
       }
 
       this.#finishTurn(turn, 'interrupted', null, null);
@@ -521,8 +521,12 @@ export class ChatService {
       var turnId = await this.#bridge.startTurn(threadId, { ...input, changedFiles: this.#changedFiles.get(turn.chatId) || [] });
       this.#changedFiles.delete(turn.chatId);
     } catch (err) {
-      console.error(`[chat] ${turn.chatId} turn start failed: ${err.message}`);
-      this.#finishTurn(turn, 'failed', null, { message: err.message });
+      var errorMessage = err.message;
+      if (!err.status) {
+        console.error(`[chat] ${turn.chatId} turn start failed: ${err.message}`);
+        errorMessage = GENERIC_ERROR_MESSAGE;
+      }
+      this.#finishTurn(turn, 'failed', null, { message: errorMessage });
       return;
     }
 

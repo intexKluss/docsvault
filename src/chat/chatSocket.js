@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { appendFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { GENERIC_ERROR_MESSAGE } from '../http/httpError.js';
 import { hashBrowserKey } from './chatStore.js';
 import { recentLogs } from './logBuffer.js';
 
@@ -11,7 +12,6 @@ var INVALID_KEY_CLOSE_CODE = 4001;
 var RATE_LIMITED_TYPES = ['message', 'create_chat', 'rename_chat', 'delete_chat', 'report'];
 var FLOOD_LIMITED_TYPES = ['open_chat', 'cancel'];
 var CHAT_LIST_EVENTS = ['chat_created', 'chat_updated', 'chat_deleted'];
-var GENERIC_ERROR_MESSAGE = 'Fehler bei der Verarbeitung. Bitte versuche es erneut.';
 var MAX_QUEUED_MESSAGES = 20;
 var MAX_REPORT_DESCRIPTION_LENGTH = 5000;
 var REPORT_SERVER_LOG_LINES = 150;
