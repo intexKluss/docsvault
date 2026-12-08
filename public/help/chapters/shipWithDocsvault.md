@@ -1,6 +1,8 @@
 # How to ship with docsvault
 
-Der Assistent in docsvault ist kein Suchfeld, sondern eher ein Kollege, der die Doku komplett gelesen hat. Wie bei einem Kollegen gilt: Je mehr er über deine Aufgabe weiß, desto besser wird das Ergebnis. Die Beispiele nutzen erfundene Beispieldokus zu intex Produkten.
+> **Hinweis:** Alle Beispiele in diesem Kapitel sind erfunden. Die gezeigten Dokus, Versionen, Widgets, Felder und die Scripting API gibt es so nicht. Sie zeigen nur, wie man mit docsvault arbeitet.
+
+Der Assistent in docsvault ist kein Suchfeld, sondern eher ein Kollege, der die Doku komplett gelesen hat. Wie bei einem Kollegen gilt: Je mehr er über deine Aufgabe weiß, desto besser wird das Ergebnis.
 
 ## Kontext geben
 

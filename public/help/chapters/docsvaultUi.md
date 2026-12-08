@@ -1,6 +1,8 @@
 # docsvault UI
 
-docsvault bündelt eure Dokus an einem Ort: als MCP Server für Coding Agents und als Web Chat mit einem KI Assistenten. Der Assistent sucht und liest in den Dokus, schreibt Code als Dateien und prüft ihn. Die Bilder zeigen erfundene Beispieldokus zu intex Produkten.
+> **Hinweis:** Alle Beispiele in diesem Kapitel sind erfunden. Die gezeigten Dokus, Versionen, Widgets, Felder und die Scripting API gibt es so nicht. Sie zeigen nur, wie man mit docsvault arbeitet.
+
+docsvault bündelt eure Dokus an einem Ort: als MCP Server für Coding Agents und als Web Chat mit einem KI Assistenten. Der Assistent sucht und liest in den Dokus, schreibt Code als Dateien und prüft ihn.
 
 ## Auf einen Blick
 
