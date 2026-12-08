@@ -6,6 +6,7 @@ import express from 'express';
 import { WebSocketServer } from 'ws';
 import { requireToken, wsAuthOk } from './http/auth.js';
 import { createApiRouter } from './http/apiRoutes.js';
+import { createMcpRouter } from './http/mcpRoutes.js';
 import { createWorkspaceRouter } from './http/workspaceRoutes.js';
 import { trackVaultChanges } from './vault/changeTracker.js';
 import { ChatService } from './chat/chatService.js';
@@ -13,9 +14,7 @@ import { handleChatSocket } from './chat/chatSocket.js';
 import { ChatStore } from './chat/chatStore.js';
 import { CodexBridge } from './chat/codexBridge.js';
 import { readIntEnv } from './http/env.js';
-import { GENERIC_ERROR_MESSAGE } from './http/httpError.js';
 import { installLogCapture } from './chat/logBuffer.js';
-import { handleChatMcpPost, handleSseGet, handleSsePost, handleStreamablePost } from './mcp/mcpHandler.js';
 import { createRateLimit, RateLimiter } from './chat/rateLimiter.js';
 import { loadPdfTexts } from './vault/pdfText.js';
 import { warmSearchIndex } from './vault/vaultCache.js';
@@ -135,22 +134,7 @@ export async function createServer(options = {}) {
 
   app.use(createApiRouter(vaultRegistry, dataDir, createRateLimit(FLOOD_LIMIT_PER_MIN)));
   app.use(createWorkspaceRouter(chatStore, chatService));
-  app.get('/sse', mcpRateLimit, catchRouteErrors('/sse', function (req, res) {
-    return handleSseGet(req, res, vaultRegistry);
-  }));
-  app.post('/messages', mcpRateLimit, catchRouteErrors('/messages', handleSsePost));
-  app.post('/mcp', mcpRateLimit, catchRouteErrors('/mcp', function (req, res) {
-    return handleStreamablePost(req, res, vaultRegistry);
-  }));
-  app.post('/mcp/chat/:mcpToken', catchRouteErrors('/mcp/chat', function (req, res) {
-    return handleChatMcpPost(req, res, vaultRegistry, chatStore, chatService);
-  }));
-  app.get(['/mcp', '/mcp/chat/:mcpToken'], function (req, res) {
-    res.writeHead(405).end();
-  });
-  app.delete(['/mcp', '/mcp/chat/:mcpToken'], function (req, res) {
-    res.writeHead(405).end();
-  });
+  app.use(createMcpRouter(vaultRegistry, chatStore, chatService, mcpRateLimit));
   app.use(express.static(join(PROJECT_ROOT, 'public')));
 
   var server = createHttpServer(app);
@@ -218,19 +202,6 @@ function recordChanges(vault, dataDir) {
   } catch (err) {
     console.warn(`[server] ${vault.toolPrefix} change tracking failed: ${err.message}`);
   }
-}
-
-function catchRouteErrors(route, handler) {
-  return async function (req, res) {
-    try {
-      await handler(req, res);
-    } catch (err) {
-      console.error(`[server] ${route} failed: ${err.message}`);
-      if (!res.headersSent) {
-        res.status(500).json({ error: GENERIC_ERROR_MESSAGE });
-      }
-    }
-  };
 }
 
 function isAllowedWsClient(req, port) {

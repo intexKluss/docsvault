@@ -10,6 +10,7 @@ src/
   http/
     apiRoutes.js            /api/health, /api/vaults und Änderungsverlauf pro Vault
     workspaceRoutes.js      REST für die Arbeitsordner der Chats unter /api/chats
+    mcpRoutes.js            /mcp, /sse, /messages und der Chat Endpunkt /mcp/chat/:mcpToken
     auth.js                 optionale Token Auth (API_TOKEN)
     env.js                  ganzzahlige Umgebungsvariablen mit Fallback
     httpError.js            Fehler mit Status und deutscher Meldung (httpError), generische Meldung
