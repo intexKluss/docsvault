@@ -643,8 +643,8 @@ describe('ChatService', function () {
       bridge.emit({ type: 'contextUsage', threadId: 'thread-1', turnId: 'turn-1', usedTokens: 40, windowTokens: 1000 });
 
       assert.deepEqual(eventsOfType(watcher, 'context_usage'), [
-        { type: 'context_usage', chatId: chat.id, contextPercent: 12 },
-        { type: 'context_usage', chatId: chat.id, contextPercent: 4 },
+        { type: 'context_usage', chatId: chat.id, contextPercent: 12, usedTokens: 120, windowTokens: 1000 },
+        { type: 'context_usage', chatId: chat.id, contextPercent: 4, usedTokens: 40, windowTokens: 1000 },
       ]);
       assert.equal(service.openChat(keyHash, chat.id).live.contextPercent, 4);
     });
@@ -900,7 +900,7 @@ describe('ChatService', function () {
   });
 
   describe('bridge status', function () {
-    it('forwards ai status and burn rate to every key', function () {
+    it('forwards ai status and usage limits to every key', function () {
       var { bridge, service } = startService();
       var received = [];
       service.subscribe(function (eventKeyHash, event) {
@@ -908,12 +908,12 @@ describe('ChatService', function () {
       });
 
       bridge.emit({ type: 'status', state: 'restarting', message: 'Neustart' });
-      bridge.emit({ type: 'burnRate', remaining: 42, title: 'Noch 42 %' });
+      bridge.emit({ type: 'usageLimits', windows: [{ name: '5 h', remainingPercent: 42, resetsAt: null }] });
       bridge.emit({ type: 'turnStarted', threadId: 'unknown', turnId: 'turn-x' });
 
       assert.deepEqual(received, [
         { keyHash: null, event: { type: 'ai_status', state: 'restarting', message: 'Neustart' } },
-        { keyHash: null, event: { type: 'burn_rate', remaining: 42, title: 'Noch 42 %' } },
+        { keyHash: null, event: { type: 'usage_limits', windows: [{ name: '5 h', remainingPercent: 42, resetsAt: null }] } },
       ]);
     });
 

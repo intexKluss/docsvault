@@ -1,7 +1,7 @@
 import { createRequire } from 'node:module';
 import { readIntEnv } from '../http/env.js';
 import { AppServer } from './appServer.js';
-import { formatBurnRate, formatResetTime } from './codexUsage.js';
+import { buildUsageLimits, formatResetTime } from './codexUsage.js';
 import { buildSystemPrompt } from './systemPrompt.js';
 
 var require = createRequire(import.meta.url);
@@ -56,7 +56,7 @@ export class CodexBridge {
   #restartCount = 0;
   #state = { state: 'starting', message: STARTING_MESSAGE };
   #rateLimits = null;
-  #burnRate = null;
+  #usageLimits = null;
   #listener = function () {};
   #loadedThreads = new Set();
   #activeTurns = new Map();
@@ -123,8 +123,8 @@ export class CodexBridge {
     return this.#state;
   }
 
-  get burnRate() {
-    return this.#burnRate;
+  get usageLimits() {
+    return this.#usageLimits;
   }
 
   onEvent(listener) {
@@ -510,13 +510,13 @@ export class CodexBridge {
     }
     this.#rateLimits = rateLimits;
 
-    var burnRate = formatBurnRate(rateLimits);
-    if (this.#burnRate && this.#burnRate.remaining === burnRate.remaining && this.#burnRate.title === burnRate.title) {
+    var usageLimits = buildUsageLimits(rateLimits);
+    if (JSON.stringify(usageLimits) === JSON.stringify(this.#usageLimits)) {
       return;
     }
 
-    this.#burnRate = burnRate;
-    this.#listener({ type: 'burnRate', remaining: burnRate.remaining, title: burnRate.title });
+    this.#usageLimits = usageLimits;
+    this.#listener({ type: 'usageLimits', windows: usageLimits.windows });
   }
 
   #setStatus(state, message) {

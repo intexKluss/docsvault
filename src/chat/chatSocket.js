@@ -175,7 +175,7 @@ function handleHello(ws, msg, { chatService, bridge, vaultSummaries }) {
     vaults: vaultSummaries,
     chats: chatService.listChats(keyHash),
     aiStatus: bridge.status,
-    burnRate: bridge.burnRate,
+    usageLimits: bridge.usageLimits,
   });
   ws.unsubscribe = chatService.subscribe(function (eventKeyHash, event) {
     if (eventKeyHash !== null && eventKeyHash !== keyHash) {

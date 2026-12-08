@@ -10,8 +10,8 @@ export function fakeBridge(options = {}) {
       return options.status || { state: 'ready', message: '' };
     },
 
-    get burnRate() {
-      return options.burnRate || null;
+    get usageLimits() {
+      return options.usageLimits || null;
     },
 
     async start(port) {

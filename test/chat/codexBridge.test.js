@@ -155,9 +155,12 @@ describe('CodexBridge', function () {
       assert.deepEqual(fake.requestsFor('initialize')[0], { clientInfo: { name: 'docsvault', title: 'docsvault', version: PACKAGE_VERSION }, capabilities: { experimentalApi: false, requestAttestation: false } });
       assert.deepEqual(fake.requestsFor('account/read')[0], { refreshToken: false });
       assert.deepEqual(bridge.status, { state: 'ready', message: '' });
-      assert.equal(bridge.burnRate.remaining, 80);
-      assert.match(bridge.burnRate.title, /^KI Kontingent\n5h: 80% frei, Reset .+\nWoche: 95% frei, Reset /);
-      assert.deepEqual(eventsOfType('burnRate'), [{ type: 'burnRate', remaining: 80, title: bridge.burnRate.title }]);
+      var windows = [
+        { name: '5 h', remainingPercent: 80, resetsAt: new Date(1796392880000).toISOString() },
+        { name: 'Woche', remainingPercent: 95, resetsAt: new Date(1796979680000).toISOString() },
+      ];
+      assert.deepEqual(bridge.usageLimits, { windows });
+      assert.deepEqual(eventsOfType('usageLimits'), [{ type: 'usageLimits', windows }]);
       assert.deepEqual(eventsOfType('status'), [{ type: 'status', state: 'ready', message: '' }]);
       for (var logIndex = 0; logIndex < logs.length; logIndex++) {
         assert.doesNotMatch(logs[logIndex], /someone@example\.com/);
@@ -171,7 +174,7 @@ describe('CodexBridge', function () {
       await startBridge();
 
       assert.equal(bridge.status.state, 'ready');
-      assert.equal(bridge.burnRate, null);
+      assert.equal(bridge.usageLimits, null);
     });
 
     it('goes to error without login, stops the process and checks again on the next thread', async function () {
@@ -522,7 +525,7 @@ describe('CodexBridge', function () {
       assert.deepEqual(events[0].item.structuredContent, { errorCount: 2 });
     });
 
-    it('merges sparse rate limit updates and emits the burn rate only on change', async function () {
+    it('merges sparse rate limit updates and emits the usage limits only on change', async function () {
       await startBridge();
       events = [];
 
@@ -531,9 +534,11 @@ describe('CodexBridge', function () {
       await wait(5);
 
       assert.equal(events.length, 1);
-      assert.equal(events[0].remaining, 50);
-      assert.match(events[0].title, /Woche: 95% frei/);
-      assert.equal(bridge.burnRate.remaining, 50);
+      assert.deepEqual(events[0].windows, [
+        { name: '5 h', remainingPercent: 50, resetsAt: new Date(1796392880000).toISOString() },
+        { name: 'Woche', remainingPercent: 95, resetsAt: new Date(1796979680000).toISOString() },
+      ]);
+      assert.deepEqual(bridge.usageLimits, { windows: events[0].windows });
     });
   });
 

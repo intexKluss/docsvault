@@ -103,7 +103,7 @@ Als Seite zählt überall dasselbe: Dateien mit kleiner Endung `.md`, keine Syml
 
 `src/chat/codexBridge.js` hält genau einen `AppServer`. Ohne `CODEX_PATH` startet sie `node` mit `@openai/codex/bin/codex.js`, mit `CODEX_PATH` diese Datei direkt, jeweils mit `app-server --listen stdio://`, `-c web_search="disabled"`, `-c model_auto_compact_token_limit=<CODEX_AUTO_COMPACT_TOKENS>` (Standard 400000), `-c features.multi_agent_v2.disable_native_tools=true`, `-c features.multi_agent_v2.root_agent_usage_hint_text=""`, `-c skills.include_instructions=false`, `-c skills.bundled.enabled=false` und `--disable` für `shell_tool`, `unified_exec`, `view_image`, `multi_agent`, `goals`, `image_generation`, `apps`, `plugins`, `browser_use`, `computer_use`, `tool_suggest`, `skill_search`, `skill_mcp_dependency_install`, `sleep_tool` und `hooks`. `code_mode_host` bleibt an: Modelle mit `tool_mode: code_mode_only` wie `gpt-6.2-sol` rufen jedes Tool über `exec` im Code Mode auf, ohne Host bekommen sie gar keine Tools ("Code mode will fail closed"). Die Subagenten Tools (`spawn_agent`, `wait_agent`, `list_agents`, `send_message`, `followup_task`, `interrupt_agent` im Namespace `collaboration`) bringt bei diesen Modellen `multi_agent_version: v2` aus den Modellmetadaten mit, `--disable multi_agent` entfernt sie nicht. Das erledigt `features.multi_agent_v2.disable_native_tools`, ohne den Code Mode oder sonst etwas am Request zu ändern. Die Modellmetadaten bringen außerdem eine Rollenbeschreibung `<multi_agent_role>` mit, die `spawn_agent` und Co. anpreist. Ein leeres `root_agent_usage_hint_text` lässt sie weg, der kurze Hinweis `<multi_agent_mode>` (keine Subagenten ohne ausdrücklichen Wunsch) bleibt. Skills von Codex sind aus: Codex sammelt sonst die Skills aus `~/.agents/skills` des Hostnutzers, aus `CODEX_HOME/skills/.system` und aus `.agents/skills` unter dem `cwd` und listet sie im Prompt. Lesen könnte das Modell sie ohnehin nicht, dafür bräuchte es die Shell. `skills.include_instructions=false` nimmt die Liste aus dem Prompt, `skills.bundled.enabled=false` lässt die System Skills weg. Die eigenen Skills aus `codexSkills/` nennt stattdessen der System Prompt im Abschnitt SKILLS mit Name und Beschreibung, samt der Regel, den passenden Skill vor Recherche oder Code mit `docsvault_skill` zu lesen, einmal pro Chat. Ein Umbiegen von `HOME` wirkt unter Windows nicht, und `skills.config` schaltet nur einzelne `SKILL.md` Pfade ab, keine Ordner. `node_repl` kennt 0.167.0 nicht als Feature, ein unbekannter Name bei `--disable` ließe den app-server gar nicht erst starten. Das Environment ist `process.env` plus `127.0.0.1,localhost` in `NO_PROXY` und `no_proxy` und das getrimmte `API_TOKEN`.
 
-**Handshake und Status:** `initialize` mit `clientInfo` docsvault und der Version aus `package.json`, dann `initialized`, `account/read` und `account/rateLimits/read`. Danach ist der Status `ready`. Fehlt der Login (`account: null` und `requiresOpenaiAuth`), stoppt die Bridge den Prozess und geht auf `error` mit "Die Anmeldung für den KI Chat fehlt oder ist abgelaufen. Bitte informiere einen Administrator." Das nächste `ensureThread` startet den Prozess neu und prüft den Login noch einmal, ein `codex login` wirkt also ohne Neustart des Servers. Scheitert nur das Lesen der Rate Limits, ist die Bridge trotzdem `ready` und `burnRate` bleibt `null`. Jeder Statuswechsel (`starting`, `ready`, `restarting`, `error`) kommt als Event `status`. Requests während des Handshakes warten auf sein Ende, sonst wirft jeder Aufruf mit der Statusmeldung.
+**Handshake und Status:** `initialize` mit `clientInfo` docsvault und der Version aus `package.json`, dann `initialized`, `account/read` und `account/rateLimits/read`. Danach ist der Status `ready`. Fehlt der Login (`account: null` und `requiresOpenaiAuth`), stoppt die Bridge den Prozess und geht auf `error` mit "Die Anmeldung für den KI Chat fehlt oder ist abgelaufen. Bitte informiere einen Administrator." Das nächste `ensureThread` startet den Prozess neu und prüft den Login noch einmal, ein `codex login` wirkt also ohne Neustart des Servers. Scheitert nur das Lesen der Rate Limits, ist die Bridge trotzdem `ready` und `usageLimits` bleibt `null`. Jeder Statuswechsel (`starting`, `ready`, `restarting`, `error`) kommt als Event `status`. Requests während des Handshakes warten auf sein Ende, sonst wirft jeder Aufruf mit der Statusmeldung.
 
 **Threads:** `ensureThread(chat)` gibt einen geladenen Thread sofort zurück, lädt einen bekannten per `thread/resume` mit `excludeTurns: true` und legt sonst einen per `thread/start` an. Fehlt der Rollout ("no rollout found", auch bei Threads ohne ersten Turn), startet sie einen neuen Thread und gibt dessen ID zurück. Beide Aufrufe bekommen dieselben Parameter: Modell aus `CODEX_MODEL` (Standard `gpt-6.2-sol`), `cwd` gleich dem leeren Ordner `codexCwd` unter `DATA_DIR` (ohne `DATA_DIR` `data/codexCwd`), den `server.js` beim Start anlegt, `approvalPolicy: 'on-request'`, `approvalsReviewer: 'user'`, `sandbox: 'read-only'`, den System Prompt mit allen Vaults als `developerInstructions`, den die Bridge einmal im Konstruktor baut, und den MCP Server `docsvault_chat` (siehe [MCP Chat Endpunkt](#mcp-chat-endpunkt)). Ohne `approvalsReviewer` würde ein Thread `approvals_reviewer` aus der `config.toml` erben und ein Codex Subagent statt der Bridge über Freigaben entscheiden. `unloadThread` schickt `thread/unsubscribe`, `deleteThread` schickt `thread/delete`.
 
@@ -113,7 +113,7 @@ Als Seite zählt überall dasselbe: Dateien mit kleiner Endung `.md`, keine Syml
 
 ```js
 { type: 'status', state, message }
-{ type: 'burnRate', remaining, title }
+{ type: 'usageLimits', windows }
 { type: 'turnStarted', threadId, turnId }
 { type: 'itemStarted', threadId, turnId, item }
 { type: 'itemDelta', threadId, turnId, itemId, kind: 'agentText'|'reasoning', delta, part }
@@ -128,7 +128,7 @@ item = { id, kind: 'agentText', phase, text }
      | { id, kind: 'compaction' }
 ```
 
-`part` ist bei Reasoning der `summaryIndex`, bei Text immer 0. Bei `itemStarted` sind `text` leer und `result`, `error` und `durationMs` `null`. Nach einem Abbruch oder Absturz kommt für angefangene Items kein `itemCompleted`, und `durationMs` ist nach einem Absturz `null`. `turn/started`, die `item/*` Notifications für `agentMessage`, `reasoning`, `mcpToolCall` und `contextCompaction`, die Deltas, `item/mcpToolCall/progress`, `thread/tokenUsage/updated` (`last.totalTokens` und `modelContextWindow`) und `turn/completed` werden normalisiert weitergereicht. `userMessage` Items und alle anderen Notifications ignoriert die Bridge, mit `CODEX_DEBUG` loggt sie sie. `warning`, `configWarning`, `deprecationNotice`, `model/rerouted` und `thread/compacted` stehen immer im Log. `account/rateLimits/updated` ist ein Teilupdate: Fehlt ein Fenster, gilt das letzte. `burnRate` kommt nur, wenn sich Prozent oder Titel ändern. Den Text formatiert `formatBurnRate` aus `src/chat/codexUsage.js`.
+`part` ist bei Reasoning der `summaryIndex`, bei Text immer 0. Bei `itemStarted` sind `text` leer und `result`, `error` und `durationMs` `null`. Nach einem Abbruch oder Absturz kommt für angefangene Items kein `itemCompleted`, und `durationMs` ist nach einem Absturz `null`. `turn/started`, die `item/*` Notifications für `agentMessage`, `reasoning`, `mcpToolCall` und `contextCompaction`, die Deltas, `item/mcpToolCall/progress`, `thread/tokenUsage/updated` (`last.totalTokens` und `modelContextWindow`) und `turn/completed` werden normalisiert weitergereicht. `userMessage` Items und alle anderen Notifications ignoriert die Bridge, mit `CODEX_DEBUG` loggt sie sie. `warning`, `configWarning`, `deprecationNotice`, `model/rerouted` und `thread/compacted` stehen immer im Log. `account/rateLimits/updated` ist ein Teilupdate: Fehlt ein Fenster, gilt das letzte. `usageLimits` kommt nur, wenn sich ein Fenster ändert. Die Fenster baut `buildUsageLimits` aus `src/chat/codexUsage.js`.
 
 **Fehler:** Pro Turn zählt der erste `error` ohne `willRetry`, Wiederholungen landen nur im Log. Bei `failed` übersetzt `describeTurnError` den `codexErrorInfo`: Kontingent (`usageLimitExceeded`, `rateLimitExceeded`) mit `kind: 'limit'` und der Resetzeit des aufgebrauchten Fensters in Europe/Berlin, notfalls aus "try again at …", dazu Login, Verbindung, zu langer Chat und Überlast, sonst eine allgemeine Meldung. Meldet `mcpServer/startupStatus/updated` während eines Threads `failed` für `docsvault_chat`, wird der nächste gescheiterte Turn zu "Die KI erreicht die Doku gerade nicht." Dieselbe Meldung kommt, wenn `thread/start` oder `thread/resume` mit "required MCP servers failed to initialize" ablehnen. `ensureThread`, `startTurn`, `steerTurn` und `interruptTurn` werfen nur deutsche Meldungen für den Nutzer, der Codex Fehler steckt in `cause` und im Log. `unloadThread` und `deleteThread` werfen die Codex Fehler direkt.
 
@@ -254,9 +254,9 @@ Bis ein gültiges `hello` da ist, ignoriert der Server alles andere. Ein ungült
 ### Server an Client
 
 ```js
-{ type: 'welcome', protocol: 2, vaults: [{ toolPrefix, name, description, crawledAt }], chats: [ChatSummary], aiStatus: { state, message }, burnRate }
+{ type: 'welcome', protocol: 2, vaults: [{ toolPrefix, name, description, crawledAt }], chats: [ChatSummary], aiStatus: { state, message }, usageLimits }
 { type: 'ai_status', state: 'starting'|'ready'|'restarting'|'error', message }
-{ type: 'burn_rate', remaining, title }
+{ type: 'usage_limits', windows: [UsageWindow] }      // nur bei Änderung
 { type: 'chat_created', requestId, chat }
 { type: 'chat_updated', chat }                          // Titel, lastActiveAt, running
 { type: 'chat_deleted', chatId }
@@ -267,7 +267,7 @@ Bis ein gültiges `hello` da ist, ignoriert der Server alles andere. Ein ungült
 { type: 'item_delta', chatId, itemId, kind: 'agentText'|'reasoning', delta, part }
 { type: 'tool_progress', chatId, itemId, message }
 { type: 'item_completed', chatId, entry }               // agentText, reasoning, tool, compaction
-{ type: 'context_usage', chatId, contextPercent }       // bei jeder Änderung während des Turns
+{ type: 'context_usage', chatId, contextPercent, usedTokens, windowTokens }   // wenn sich contextPercent während des Turns ändert
 { type: 'file_changed', chatId, source: 'agent'|'user', path, change, size, diff }
 { type: 'turn_completed', chatId, entry }               // turnEnd
 { type: 'error', message, kind?, chatId?, clientMessageId?, source? }   // source: 'report' beim Bug Report
@@ -277,13 +277,15 @@ Bis ein gültiges `hello` da ist, ignoriert der Server alles andere. Ein ungült
 - `ChatSummary = { id, title, createdAt, lastActiveAt, running }`, `chats` in `welcome` nach `lastActiveAt` sortiert, neuester zuerst
 - `LiveItem = { id, turnId, kind: 'agentText'|'reasoning'|'tool'|'compaction', phase, server, tool, arguments, text }`
 - `HistoryEntry` wie in `history.jsonl`, siehe [Datenablage](#datenablage).
-- `burnRate` ist `{ remaining, title }` oder `null`.
+- `usageLimits` ist `{ windows: [UsageWindow] }` oder `null`, solange die Bridge keine Rate Limits kennt.
+- `UsageWindow = { name, remainingPercent, resetsAt }` in der Reihenfolge `primary`, dann `secondary` aus den Codex Rate Limits, ein fehlendes Fenster fällt weg. `name` ist "5 h" bei 300 Minuten, "Woche" bei 10080 und sonst "<n> h". `remainingPercent` ist eine ganze Zahl von 0 bis 100, `resetsAt` ein ISO String oder `null`.
+- `usedTokens` und `windowTokens` in `context_usage` sind `last.totalTokens` und `modelContextWindow` aus `thread/tokenUsage/updated`.
 
 Ist `part` eines Reasoning Deltas größer als der letzte Teil, steht vor dem Delta eine Leerzeile. Der Snapshot in `live` und der Client setzen das gleich um.
 
 ### Verteilung
 
-- `burn_rate` und `ai_status` gehen an alle Sockets.
+- `usage_limits` und `ai_status` gehen an alle Sockets.
 - `chat_created`, `chat_updated` und `chat_deleted` gehen an alle Sockets desselben Schlüssels.
 - Die Turn Events von `turn_started` bis `turn_completed` und `file_changed` gehen nur an Sockets dieses Schlüssels, die den Chat offen haben.
 - Die direkte Antwort auf eine Anfrage, also `chat_opened`, `error` und `report_saved`, geht nur an den anfragenden Socket.

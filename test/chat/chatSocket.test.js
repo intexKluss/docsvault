@@ -18,7 +18,7 @@ describe('chat socket', { timeout: 10000 }, function () {
   var clients = [];
 
   before(async function () {
-    bridge = fakeBridge({ burnRate: { remaining: 80, title: 'Noch 80 %' } });
+    bridge = fakeBridge({ usageLimits: { windows: [{ name: '5 h', remainingPercent: 80, resetsAt: '2026-12-08T15:00:00.000Z' }] } });
     testServer = await startTestServer(VAULTS, bridge, { RATE_LIMIT_PER_MIN: '1000', MAX_MESSAGE_LENGTH: '50' });
   });
 
@@ -106,7 +106,7 @@ describe('chat socket', { timeout: 10000 }, function () {
     assert.equal(client.messages[1].message, 'Ungültiges JSON');
   });
 
-  it('welcomes with vaults, the chats of the key, ai status and burn rate', async function () {
+  it('welcomes with vaults, the chats of the key, ai status and usage limits', async function () {
     var key = newKey();
     var firstTab = await connect(key);
     var chat = await createChat(firstTab);
@@ -119,7 +119,8 @@ describe('chat socket', { timeout: 10000 }, function () {
     assert.deepEqual(welcome.chats, [chat]);
     assert.equal(welcome.chats[0].running, false);
     assert.deepEqual(welcome.aiStatus, { state: 'ready', message: '' });
-    assert.deepEqual(welcome.burnRate, { remaining: 80, title: 'Noch 80 %' });
+    assert.deepEqual(welcome.usageLimits, { windows: [{ name: '5 h', remainingPercent: 80, resetsAt: '2026-12-08T15:00:00.000Z' }] });
+    assert.equal('burnRate' in welcome, false);
   });
 
   it('keeps the chats of different keys apart', async function () {
@@ -198,20 +199,20 @@ describe('chat socket', { timeout: 10000 }, function () {
     assert.equal(findMessages(client, 'user_message').length, 0);
   });
 
-  it('sends ai status and burn rate to every socket', async function () {
+  it('sends ai status and usage limits to every socket', async function () {
     var firstClient = await connect(newKey());
     var secondClient = await connect(newKey());
 
     bridge.emit({ type: 'status', state: 'restarting', message: 'Neustart' });
-    bridge.emit({ type: 'burnRate', remaining: 10, title: 'Noch 10 %' });
+    bridge.emit({ type: 'usageLimits', windows: [{ name: 'Woche', remainingPercent: 10, resetsAt: null }] });
     bridge.emit({ type: 'status', state: 'ready', message: '' });
 
     var clientsToCheck = [firstClient, secondClient];
     for (var clientIndex = 0; clientIndex < clientsToCheck.length; clientIndex++) {
       var status = await waitForMessage(clientsToCheck[clientIndex], 'ai_status');
-      var burnRate = await waitForMessage(clientsToCheck[clientIndex], 'burn_rate');
+      var usageLimits = await waitForMessage(clientsToCheck[clientIndex], 'usage_limits');
       assert.deepEqual(status, { type: 'ai_status', state: 'restarting', message: 'Neustart' });
-      assert.deepEqual(burnRate, { type: 'burn_rate', remaining: 10, title: 'Noch 10 %' });
+      assert.deepEqual(usageLimits, { type: 'usage_limits', windows: [{ name: 'Woche', remainingPercent: 10, resetsAt: null }] });
     }
   });
 

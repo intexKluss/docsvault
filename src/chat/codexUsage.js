@@ -1,8 +1,7 @@
-var WINDOW_NAMES = { 300: '5h', 10080: 'Woche' };
+var WINDOW_NAMES = { 300: '5 h', 10080: 'Woche' };
 
-export function formatBurnRate(rateLimits) {
-  var remaining = 100;
-  var title = 'KI Kontingent';
+export function buildUsageLimits(rateLimits) {
+  var windows = [];
   var usageWindows = [rateLimits.primary, rateLimits.secondary];
   for (var windowIndex = 0; windowIndex < usageWindows.length; windowIndex++) {
     var usage = usageWindows[windowIndex];
@@ -10,14 +9,17 @@ export function formatBurnRate(rateLimits) {
       continue;
     }
 
-    var windowRemaining = Math.max(0, Math.round(100 - usage.usedPercent));
-    remaining = Math.min(remaining, windowRemaining);
-    title += `\n${WINDOW_NAMES[usage.windowDurationMins] || Math.round(usage.windowDurationMins / 60) + 'h'}: ${windowRemaining}% frei`;
+    var resetsAt = null;
     if (usage.resetsAt) {
-      title += ', Reset ' + formatResetTime(usage.resetsAt);
+      resetsAt = new Date(usage.resetsAt * 1000).toISOString();
     }
+    windows.push({
+      name: WINDOW_NAMES[usage.windowDurationMins] || Math.round(usage.windowDurationMins / 60) + ' h',
+      remainingPercent: Math.max(0, Math.round(100 - usage.usedPercent)),
+      resetsAt,
+    });
   }
-  return { remaining, title };
+  return { windows };
 }
 
 export function formatResetTime(resetsAt) {

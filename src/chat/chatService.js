@@ -352,8 +352,8 @@ export class ChatService {
       }
       return;
     }
-    if (event.type === 'burnRate') {
-      this.#emit(null, { type: 'burn_rate', remaining: event.remaining, title: event.title });
+    if (event.type === 'usageLimits') {
+      this.#emit(null, { type: 'usage_limits', windows: event.windows });
       return;
     }
 
@@ -417,7 +417,7 @@ export class ChatService {
           return;
         }
         turn.contextPercent = contextPercent;
-        this.#emit(turn.keyHash, { type: 'context_usage', chatId: turn.chatId, contextPercent });
+        this.#emit(turn.keyHash, { type: 'context_usage', chatId: turn.chatId, contextPercent, usedTokens: event.usedTokens, windowTokens: event.windowTokens });
         return;
       case 'turnCompleted':
         this.#finishTurn(turn, event.status, event.durationMs, event.error);
