@@ -161,7 +161,7 @@ docker exec docsvault tail -5 /app/reports.json   # letzte Bug Reports, sonst de
 
 ### Health Check schlägt fehl
 
-`docker logs docsvault` ansehen. Fertig ist der Server, wenn `Server läuft auf http://localhost:3000` im Log steht. Vorher liest er die PDFs und baut den Suchindex. Ohne PDF Cache dauert das beim otris Vault mit 208 PDFs je nach Maschine 15 bis 60 s, Fehlschläge in den ersten 120 s zählt Docker nicht. Die Zeile `could not find bubblewrap on PATH ... will use the bundled bubblewrap` von Codex ist beim Start normal. Kommt die Zeile gar nicht, prüf, ob Port 3000 frei ist.
+`docker logs docsvault` ansehen. Fertig ist der Server, wenn `[server] listening on http://localhost:3000` im Log steht. Vorher liest er die PDFs und baut den Suchindex. Ohne PDF Cache dauert das beim otris Vault mit 208 PDFs je nach Maschine 15 bis 60 s, Fehlschläge in den ersten 120 s zählt Docker nicht. Die Zeile `could not find bubblewrap on PATH ... will use the bundled bubblewrap` von Codex ist beim Start normal. Kommt die Zeile gar nicht, prüf, ob Port 3000 frei ist.
 
 ### Web Chat verbindet nicht
 

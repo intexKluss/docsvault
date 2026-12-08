@@ -31,7 +31,7 @@ var FLOOD_LIMIT_PER_MIN = 120;
 
 if (process.argv[1] === MODULE_PATH) {
   createServer().then(function ({ server, port }) {
-    console.log(`Server läuft auf http://localhost:${port}`);
+    console.log(`[server] listening on http://localhost:${port}`);
 
     function shutdown(signal) {
       console.log(`[server] ${signal} received, shutting down...`);
@@ -69,7 +69,7 @@ export async function createServer(options = {}) {
 
   var vaultRegistry = loadVaultRegistry(vaultsRoot);
   if (vaultRegistry.length === 0) {
-    console.warn(`[server] WARNING: no vaults found under ${vaultsRoot}, LLM will have no tools.`);
+    console.warn(`[server] no vaults found under ${vaultsRoot}, the chat has no documentation tools`);
   } else {
     var toolPrefixes = '';
     for (var vaultIndex = 0; vaultIndex < vaultRegistry.length; vaultIndex++) {
@@ -87,13 +87,13 @@ export async function createServer(options = {}) {
     vaultSummaries.push({ toolPrefix: vault.toolPrefix, name: vault.name, description: vault.description, crawledAt: vault.crawledAt });
     try {
       var pdfs = await loadPdfTexts(vault.path, dataDir);
-      console.log(`[server] ${vault.toolPrefix}: ${pdfs.pdfCount} pdfs, ${pdfs.extracted} read anew`);
+      console.log(`[server] ${vault.toolPrefix} ${pdfs.pdfCount} pdfs, ${pdfs.extracted} read anew`);
     } catch (err) {
-      console.warn(`[server] ${vault.toolPrefix}: pdf text failed (${err.message})`);
+      console.warn(`[server] ${vault.toolPrefix} pdf text failed: ${err.message}`);
     }
     var searchIndex = warmSearchIndex(vault.path);
     if (searchIndex) {
-      console.log(`[server] ${vault.toolPrefix}: ${searchIndex.fileCount} pages, ${searchIndex.segmentCount} sections indexed in ${searchIndex.buildMs}ms`);
+      console.log(`[server] ${vault.toolPrefix} ${searchIndex.fileCount} pages, ${searchIndex.segmentCount} sections indexed in ${searchIndex.buildMs} ms`);
     }
     recordChanges(vault, dataDir);
   }
@@ -214,9 +214,9 @@ function recordChanges(vault, dataDir) {
       return;
     }
 
-    console.log(`[server] ${vault.toolPrefix}: ${changeEntry.added.length} added, ${changeEntry.changed.length} changed, ${changeEntry.removed.length} removed pages recorded`);
+    console.log(`[server] ${vault.toolPrefix} ${changeEntry.added.length} added, ${changeEntry.changed.length} changed, ${changeEntry.removed.length} removed pages recorded`);
   } catch (err) {
-    console.warn(`[server] ${vault.toolPrefix}: change tracking failed (${err.message})`);
+    console.warn(`[server] ${vault.toolPrefix} change tracking failed: ${err.message}`);
   }
 }
 
@@ -225,7 +225,7 @@ function catchRouteErrors(route, handler) {
     try {
       await handler(req, res);
     } catch (err) {
-      console.error(`[server] ${route} error: ${err.message}`);
+      console.error(`[server] ${route} failed: ${err.message}`);
       if (!res.headersSent) {
         res.status(500).json({ error: GENERIC_ERROR_MESSAGE });
       }
@@ -244,14 +244,14 @@ function isAllowedWsClient(req, port) {
       return true;
     }
 
-    console.warn('[server] ws rejected: kein Origin Header (ALLOW_NO_ORIGIN nicht gesetzt)');
+    console.warn('[server] ws rejected: no Origin header and ALLOW_NO_ORIGIN is not set');
     return false;
   }
 
   try {
     var originHost = new URL(origin).host.toLowerCase();
   } catch {
-    console.warn(`[server] ws rejected: unparsebarer Origin "${origin}"`);
+    console.warn(`[server] ws rejected: unparsable Origin "${origin}"`);
     return false;
   }
 
@@ -275,6 +275,6 @@ function isAllowedWsClient(req, port) {
     return true;
   }
 
-  console.warn(`[server] ws rejected: Origin "${origin}" passt nicht zu Host "${req.headers.host}" und steht nicht in ALLOWED_ORIGINS`);
+  console.warn(`[server] ws rejected: Origin "${origin}" matches neither Host "${req.headers.host}" nor ALLOWED_ORIGINS`);
   return false;
 }

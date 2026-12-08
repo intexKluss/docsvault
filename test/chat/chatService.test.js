@@ -1055,6 +1055,23 @@ describe('ChatService', function () {
       assert.equal(callsOf(bridge, 'unloadThread').length, 1);
     });
 
+    it('names the thread when unloading it fails', async function (testContext) {
+      mock.timers.enable({ apis: ['setInterval', 'Date'], now: Date.now() });
+      var warnLog = testContext.mock.method(console, 'warn', function () {});
+      var { bridge, service, watcher } = startService();
+      bridge.unloadThread = async function () {
+        throw new Error('thread/unsubscribe timed out after 30000 ms');
+      };
+      var chat = service.createChat(keyHash, 'request-1');
+      await service.sendMessage(keyHash, chat.id, message('m1', 'Frage'));
+      await waitForEvent(watcher, 'turn_completed');
+
+      mock.timers.tick(35 * MINUTE_MS);
+      await waitForEventLoop();
+
+      assert.deepEqual(warnLog.mock.calls[0].arguments, ['[chat] thread thread-1 unload failed: thread/unsubscribe timed out after 30000 ms']);
+    });
+
     it('updates lastActiveAt when sending and at the end of a turn', async function () {
       var { bridge, service, watcher } = startService({ holdTurns: true });
       var chat = service.createChat(keyHash, 'request-1');

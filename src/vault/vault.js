@@ -268,7 +268,7 @@ export function searchDocs(vaultPath, query, options = {}) {
       try {
         lines = readFileSync(filePath, 'utf8').split(/\r?\n/);
       } catch (error) {
-        console.warn(`[search] skip unreadable page ${filePath}: ${error.message}`);
+        console.warn(`[search] ${filePath} skipped, unreadable: ${error.message}`);
         continue;
       }
     }

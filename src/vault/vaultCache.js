@@ -53,7 +53,7 @@ export function warmSearchIndex(vaultPath) {
   try {
     return getCachedSearchIndex(vaultPath);
   } catch (err) {
-    console.warn(`[vault-cache] index build failed for ${vaultPath}: ${err.message}`);
+    console.warn(`[vault] ${vaultPath} index build failed: ${err.message}`);
     return null;
   }
 }

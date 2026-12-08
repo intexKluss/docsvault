@@ -65,7 +65,7 @@ async function describeCheck(code, fileName) {
   });
   checkQueue = queuedCheck.catch(function () {});
   var diagnostics = await queuedCheck;
-  console.log(`[check] ${fileName} ${diagnostics.length} Fehler in ${Date.now() - startedAt}ms`);
+  console.log(`[check] ${fileName} ${diagnostics.length} errors in ${Date.now() - startedAt} ms`);
   if (diagnostics.length === 0) {
     return { ...textContent(`Keine Fehler in ${fileName}.`), structuredContent: { errorCount: 0 } };
   }

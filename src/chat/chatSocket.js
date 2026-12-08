@@ -78,7 +78,7 @@ async function processQueue(ws, req, services) {
     try {
       await handleMessage(ws, req, ws.messageQueue.shift(), services);
     } catch (err) {
-      console.error(`[server] message handling error: ${err?.message ?? err}`);
+      console.error(`[server] client ${ws.clientId} message handling failed: ${err?.message ?? err}`);
       sendJson(ws, { type: 'error', message: GENERIC_ERROR_MESSAGE });
     }
   }
@@ -238,10 +238,10 @@ async function handleReport(ws, msg, chatStore) {
   var reportsPath = process.env.REPORTS_PATH || join(PROJECT_ROOT, 'reports.json');
   try {
     await appendFile(reportsPath, JSON.stringify(report) + '\n');
-    console.log('[server] bug report saved');
+    console.log(`[server] client ${ws.clientId} bug report saved`);
     sendJson(ws, { type: 'report_saved' });
   } catch (err) {
-    console.error(`[server] report save error: ${err.message}`);
+    console.error(`[server] client ${ws.clientId} bug report save failed: ${err.message}`);
     sendReportError(ws, REPORT_SAVE_FAILED_MESSAGE);
   }
 }

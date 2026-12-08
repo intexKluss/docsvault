@@ -491,7 +491,7 @@ export class ChatService {
 
       this.#threadLastUsed.delete(threadId);
       this.#bridge.unloadThread(threadId).catch(function (err) {
-        console.warn(`[chat] thread unload failed: ${err.message}`);
+        console.warn(`[chat] thread ${threadId} unload failed: ${err.message}`);
       });
     }
   }

@@ -40,7 +40,7 @@ export class ChatStore {
         var chatId = chatDirs[chatIndex].name;
         var metaPath = join(this.#chatsDir, keyHash, chatId, 'meta.json');
         if (!existsSync(metaPath)) {
-          console.warn(`[chats] ${join(keyHash, chatId)} has no meta.json, the next cleanup removes it`);
+          console.warn(`[chat] ${join(keyHash, chatId)} has no meta.json, the next cleanup removes it`);
           this.#orphanDirs.push({ keyHash, chatId });
           continue;
         }
@@ -48,12 +48,12 @@ export class ChatStore {
         try {
           var meta = JSON.parse(readFileSync(metaPath, 'utf8'));
         } catch (err) {
-          console.warn(`[chats] skipping ${metaPath}: ${err.message}`);
+          console.warn(`[chat] ${metaPath} skipped: ${err.message}`);
           continue;
         }
         var validMeta = typeof meta?.mcpToken === 'string' && meta.id === chatId && typeof meta.lastActiveAt === 'string' && !Number.isNaN(Date.parse(meta.lastActiveAt));
         if (!validMeta) {
-          console.warn(`[chats] skipping ${metaPath}: id, mcpToken or lastActiveAt missing or invalid`);
+          console.warn(`[chat] ${metaPath} skipped: id, mcpToken or lastActiveAt missing or invalid`);
           continue;
         }
 
@@ -188,7 +188,7 @@ export class ChatStore {
         entry = null;
       }
       if (typeof entry?.kind !== 'string') {
-        console.warn(`[chats] skipping broken line ${lineIndex + 1} in ${historyPath}`);
+        console.warn(`[chat] ${historyPath} skipped broken line ${lineIndex + 1}`);
         continue;
       }
 
@@ -217,7 +217,7 @@ export class ChatStore {
         this.deleteChat(entry.keyHash, chatId);
         removed.push(entry);
       } catch (err) {
-        console.warn(`[chats] could not remove inactive chat ${chatId}: ${err.message}`);
+        console.warn(`[chat] ${chatId} removing the inactive chat failed: ${err.message}`);
       }
     }
 
@@ -232,7 +232,7 @@ export class ChatStore {
           rmdirSync(keyDir);
         }
       } catch (err) {
-        console.warn(`[chats] could not remove orphan folder ${orphan.chatId}: ${err.message}`);
+        console.warn(`[chat] ${orphan.chatId} removing the orphan folder failed: ${err.message}`);
       }
     }
 

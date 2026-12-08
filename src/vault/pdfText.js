@@ -27,7 +27,7 @@ export async function loadPdfTexts(vaultPath, dataDir) {
     try {
       var stats = statSync(pdfPaths[pathIndex]);
     } catch (error) {
-      console.warn(`[pdf] skip ${pdfPaths[pathIndex]}: ${error.message}`);
+      console.warn(`[pdf] ${pdfPaths[pathIndex]} skipped: ${error.message}`);
       continue;
     }
 

@@ -9,14 +9,14 @@ var reportedUnreadableFolders = new Set();
 export function loadVaultRegistry(vaultsRoot) {
   var absoluteRoot = resolve(vaultsRoot);
   if (!existsSync(absoluteRoot)) {
-    console.warn(`[vault-registry] VAULTS_ROOT does not exist: ${absoluteRoot}`);
+    console.warn(`[vault] VAULTS_ROOT ${absoluteRoot} does not exist`);
     return [];
   }
 
   try {
     var rootEntries = readdirSync(absoluteRoot, { withFileTypes: true });
   } catch (err) {
-    console.warn(`[vault-registry] cannot read VAULTS_ROOT ${absoluteRoot}: ${err.message}`);
+    console.warn(`[vault] VAULTS_ROOT ${absoluteRoot} is not readable: ${err.message}`);
     return [];
   }
 
@@ -48,24 +48,24 @@ export function loadVaultRegistry(vaultsRoot) {
     };
 
     if (!TOOL_PREFIX_PATTERN.test(vault.toolPrefix)) {
-      console.warn(`[vault-registry] skip '${folderName}': invalid toolPrefix '${vault.toolPrefix}' (must match ${TOOL_PREFIX_PATTERN})`);
+      console.warn(`[vault] ${folderName} skipped: invalid toolPrefix '${vault.toolPrefix}' (must match ${TOOL_PREFIX_PATTERN})`);
       continue;
     }
 
     if (folderByPrefix.has(vault.toolPrefix)) {
-      console.warn(`[vault-registry] skip '${folderName}': toolPrefix '${vault.toolPrefix}' already used by '${folderByPrefix.get(vault.toolPrefix)}'`);
+      console.warn(`[vault] ${folderName} skipped: toolPrefix '${vault.toolPrefix}' already used by ${folderByPrefix.get(vault.toolPrefix)}`);
       continue;
     }
 
     try {
       var markdownFiles = walkMarkdownTree(vaultDir).files;
     } catch (err) {
-      console.warn(`[vault-registry] skip '${folderName}': ${err.message}`);
+      console.warn(`[vault] ${folderName} skipped: ${err.message}`);
       continue;
     }
 
     if (markdownFiles.length === 0) {
-      console.warn(`[vault-registry] skip '${folderName}': no .md files found`);
+      console.warn(`[vault] ${folderName} skipped: no .md files found`);
       continue;
     }
 
@@ -137,12 +137,12 @@ function readJsonObject(filePath) {
   try {
     var content = JSON.parse(readFileSync(filePath, 'utf8'));
   } catch (err) {
-    console.warn(`[vault-registry] ${filePath}: invalid JSON (${err.message}), ignoring`);
+    console.warn(`[vault] ${filePath} ignored, invalid JSON: ${err.message}`);
     return null;
   }
 
   if (!content || typeof content !== 'object' || Array.isArray(content)) {
-    console.warn(`[vault-registry] ${filePath}: must be an object, ignoring`);
+    console.warn(`[vault] ${filePath} ignored, it must be an object`);
     return null;
   }
 
@@ -212,5 +212,5 @@ function reportUnreadableFolder(folderPath, error) {
   }
 
   reportedUnreadableFolders.add(folderPath);
-  console.warn(`[vault-registry] skip unreadable folder ${folderPath}: ${error.message}`);
+  console.warn(`[vault] ${folderPath} skipped, unreadable folder: ${error.message}`);
 }

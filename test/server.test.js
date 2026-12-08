@@ -74,7 +74,7 @@ describe('Server', function () {
 
     var sawIndex = false;
     for (var callIndex = 0; callIndex < logMock.mock.calls.length; callIndex++) {
-      if (logMock.mock.calls[callIndex].arguments[0].startsWith('[server] otris: ')) {
+      if (/^\[server\] otris \d+ pages, \d+ sections indexed in \d+ ms$/.test(logMock.mock.calls[callIndex].arguments[0])) {
         sawIndex = true;
         break;
       }
