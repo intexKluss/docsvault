@@ -136,7 +136,14 @@ describe('buildSystemPrompt', function () {
     assert.match(prompt, /ANTWORTQUALITÄT/);
     assert.match(prompt, /Beantworte jede ausdrücklich gestellte Teilfrage/);
     assert.match(prompt, /Trenne zwingende Voraussetzungen klar von optionalen Varianten/);
-    assert.match(prompt, /Formuliere eine zusammenhängende Erklärung/);
     assert.doesNotMatch(prompt, GADGET_TEMPLATE_PATTERN);
+  });
+
+  it('sets a short answer style that leads with the result', function () {
+    var prompt = buildSystemPrompt(REGISTRY);
+
+    assert.match(prompt, /ANTWORTSTIL:\n- Der erste Satz ist das Ergebnis\./);
+    assert.match(prompt, /Aufzählungen nur für echte Listen, höchstens fünf Punkte/);
+    assert.match(prompt, /Technische Namen, Felder, Einstellungen und Dateien stehen in Backticks/);
   });
 });
