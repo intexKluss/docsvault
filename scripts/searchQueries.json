@@ -5,7 +5,6 @@
       "Scripting/Portalscript API/DocFile"
     ],
     "kind": "api",
-    "source": "vault/daily/2026-10-27.md (leere numerische Felder von 0 unterscheiden)",
     "note": "returnType 'Nullable' steht nur im Abschnitt getFieldValue der DocFile Seite"
   },
   {
@@ -15,7 +14,6 @@
       "Scripting/Portalscript API/DocFile"
     ],
     "kind": "api",
-    "source": "vault/daily/2026-10-20.md (Bool-Felder verlangen echte Booleans)",
     "note": "Typtabelle Feldtyp zu JS Wert steht in field-access-methods, DocFile zeigt setFieldValue mit BoolField Beispiel"
   },
   {
@@ -23,8 +21,7 @@
     "expected": [
       "Scripting/Portalscript API/ScriptCall"
     ],
-    "kind": "api",
-    "source": "vault/daily/2026-10-28.md (Starter übergibt ID per ScriptCall.addParameter)"
+    "kind": "api"
   },
   {
     "query": "HitResultset getArchiveFile",
@@ -33,7 +30,6 @@
       "Scripting/Portalscript API/HitResultset"
     ],
     "kind": "api",
-    "source": "vault/daily/2026-11-02.md (Archivmappe über HitResultset plus getArchiveFile)",
     "note": "getArchiveFile ist eine DocHit Methode, HitResultset zeigt das vollständige Archivbeispiel"
   },
   {
@@ -42,7 +38,6 @@
       "Scripting/Portalscript API/Context"
     ],
     "kind": "api",
-    "source": "repo/Manu-Dokuments-Scripting/src (18 Aufrufe), vault/daily/2026-11-03.md",
     "note": "Context-2 ist der Name der"
   },
   {
@@ -53,7 +48,6 @@
       "Scripting/Gadget API/Require mechanism"
     ],
     "kind": "api",
-    "source": ".claude/skills/otris-gadgets/SKILL.md (fehlendes transfer(), Gadget läuft nicht)",
     "note": "Pflichtzeile context.returnValue = gadgetAPI.transfer() steht im Gerüst auf Aufbau eines Gadgets und require-mechanism"
   },
   {
@@ -61,8 +55,7 @@
     "expected": [
       "Scripting/Documents Client SDK/documents.sdk.gentable.gentableRegistry"
     ],
-    "kind": "api",
-    "source": "vault/daily/2026-10-30.md, repo/Manu-Dokuments-Scripting/src (12 Aufrufe)"
+    "kind": "api"
   },
   {
     "query": "otris.scriptlist.List addColumn",
@@ -70,24 +63,21 @@
       "Scripting/Script Extensions API/List",
       "Scripting/Script Extensions API/Column"
     ],
-    "kind": "api",
-    "source": "repo/Manu-Dokuments-Scripting/src/Rechnung.cat/Rechnung.scriptList_test.js"
+    "kind": "api"
   },
   {
     "query": "registerFileExitCallback",
     "expected": [
       "Scripting/Documents Client SDK/documents.sdk.exitRegistry"
     ],
-    "kind": "api",
-    "source": "repo/Manu-Dokuments-Scripting/src (Client-Exits)"
+    "kind": "api"
   },
   {
     "query": "DBConnection executeQuery",
     "expected": [
       "Scripting/Portalscript API/DBConnection"
     ],
-    "kind": "api",
-    "source": "repo/Manu-Dokuments-Scripting/src/Rechnung.cat (new DBConnection)"
+    "kind": "api"
   },
   {
     "query": "HTTP POST request from portal script",
@@ -95,7 +85,6 @@
       "Scripting/Portalscript API/XMLHTTPRequest"
     ],
     "kind": "api",
-    "source": "repo/Manu-Dokuments-Scripting/src/Rechnung.cat/askClaude (new XMLHTTPRequest)",
     "note": "englisch",
     "knownWeak": "XMLHTTPRequest liegt in beiden Ständen nur auf Platz 8, weil die Suchbegriffe über mehrere Abschnitte der Klassenseite verteilt sind. Im alten Stand traf zufällig die TERAS Seite aus einem einzigen Codeblock. Fix gehört ins docsvault Ranking."
   },
@@ -106,7 +95,6 @@
       "Scripting/Portalscript API/Context"
     ],
     "kind": "api",
-    "source": "repo/Manu-Dokuments-Scripting/src (returnType html, clientScript, scriptList, gadget)",
     "note": "HowTo listet alle returnType Werte, Context#returnType ebenfalls Context-2 ist der Name der"
   },
   {
@@ -115,7 +103,6 @@
       "Handbücher/DOCUMENTS/Gadgets Handbuch/Integration von Gadgets/Integration in Mappen - Mappentyp"
     ],
     "kind": "task",
-    "source": "AGENTS.md (Register enthält Gadget nur als Typ Externer Aufruf)",
     "note": "Abschnitt 'Gadget als Mappen-Register'"
   },
   {
@@ -125,7 +112,6 @@
       "Scripting/Gadget API/Form"
     ],
     "kind": "task",
-    "source": "repo/Manu-Dokuments-Scripting/src (getFormInstance, addButton, submitForm)",
     "note": "Formulare erklärt GadgetActionButtons und formParams, die Form API Seite addButton und submitForm"
   },
   {
@@ -135,7 +121,6 @@
       "Properties/DlcFile"
     ],
     "kind": "task",
-    "source": ".claude/skills/otris-gadgets/SKILL.md, vault/daily/2026-10-27.md (hasInvoicePlugin + gentableDefScriptName)",
     "note": "Antwort braucht hasInvoicePlugin=true und gentableDefScriptName am Mappentyp; Gadgets Handbuch/Gentable behandelt nur den Gadget Weg",
     "knownWeak": "Auch mit PDF Suche nicht in den Top 3, das PDF ist eine Druckfassung neben Seiten. Ranking prüfen."
   },
@@ -145,7 +130,6 @@
       "Handbücher/DOCUMENTS/Gadgets Handbuch/Gadget-Typen und Beispiele/Gentable"
     ],
     "kind": "task",
-    "source": ".claude/skills/otris-gadgets/SKILL.md (Cache-Falle)",
     "note": "FAQ am Seitenende: ?cacheEvent=clearAll",
     "knownWeak": "Seit dem neuen Crawl Platz 7. Ranking prüfen."
   },
@@ -156,7 +140,6 @@
       "Scripting/Portalscript API/WorkflowStep"
     ],
     "kind": "task",
-    "source": "vault/daily/2026-11-05.md (Gadget löst Kontrollfluss per forwardFile aus)",
     "note": "gemeint ist forwardFile(controlFlowId); Handbuchtreffer zum manuellen Weiterleiten zählen nicht",
     "knownWeak": "Seit dem neuen Crawl nicht in den ersten 10. Ranking prüfen."
   },
@@ -165,8 +148,7 @@
     "expected": [
       "HowTos/Portal-Scripts/Suchen nach Mappen"
     ],
-    "kind": "task",
-    "source": "vault/daily/2026-11-03.md (lebende per FileResultset, archivierte per HitResultset)"
+    "kind": "task"
   },
   {
     "query": "FileResultset Filter Datumsbereich",
@@ -175,7 +157,6 @@
       "Scripting/Portalscript API/Filter Examples"
     ],
     "kind": "task",
-    "source": "vault/daily/2026-11-03.md (Auswahl über erstelldatum-Bereich)",
     "knownWeak": "Seit dem neuen Crawl Platz 4. Ranking prüfen."
   },
   {
@@ -183,8 +164,7 @@
     "expected": [
       "Scripting/Portalscript API/HitResultset Persistence"
     ],
-    "kind": "task",
-    "source": "vault/daily/2026-10-28.md (Beispiel 'Passing a HitResultSet into a ScriptCall')"
+    "kind": "task"
   },
   {
     "query": "ScriptList Suche serverseitig",
@@ -193,7 +173,6 @@
       "Scripting/Script Extensions API/List"
     ],
     "kind": "task",
-    "source": "vault/daily/2026-10-28.md (ScriptList-Such- und Spaltenfilter)",
     "note": "setSearchContext mit remoteSearch"
   },
   {
@@ -204,7 +183,6 @@
       "HowTos/Portal-Scripts/Module"
     ],
     "kind": "task",
-    "source": ".claude/skills/otris-gadgets/SKILL.md (context.enableModules fehlt)",
     "note": "Antwort ist Context#enableModules Context-2 ist der Name der"
   },
   {
@@ -214,7 +192,6 @@
       "Properties/DlcFile"
     ],
     "kind": "task",
-    "source": "vault/daily/2026-10-20.md (Aftersave-Script)",
     "note": "Script-Exit 'after saving a file' bzw. Eigenschaft afterSaveScript",
     "knownWeak": "Seit dem neuen Crawl nicht in den ersten 10. Ranking prüfen."
   },
@@ -224,7 +201,6 @@
       "Scripting/otrUpgrade/API/API Dokumentation/otrUpgrade_FileType"
     ],
     "kind": "task",
-    "source": "vault/daily/2026-10-27.md (Eigenschaftsnamen brauchen im Upgrade-Aufruf das $)",
     "note": "Seite nennt das Dollarpräfix für benutzerdefinierte Eigenschaften",
     "knownWeak": "Seit dem neuen Crawl Platz 6. Ranking prüfen."
   },
@@ -235,7 +211,6 @@
       "Scripting/Portalscript API/DocFile"
     ],
     "kind": "task",
-    "source": "typisch",
     "note": "englisch DocFile.sendMail verschickt die Mappe als Mail mit Anhängen und beantwortet die Frage ebenso."
   },
   {
@@ -245,7 +220,6 @@
       "Scripting/Portalscript API/AccessProfile"
     ],
     "kind": "task",
-    "source": "typisch (Zugriffsprofile aus Consulting-Class-Notizen)",
     "note": "englisch, SystemUser.addToAccessProfile",
     "knownWeak": "Seit dem neuen Crawl nicht in den ersten 10. Ranking prüfen."
   },
@@ -254,16 +228,14 @@
     "expected": [
       "Properties/DlcFile"
     ],
-    "kind": "property",
-    "source": "vault/Projekte/docsvault.md (Regressionsfall, lieferte früher 0 von 3)"
+    "kind": "property"
   },
   {
     "query": "monitorGadgetConfig",
     "expected": [
       "Properties/DlcFile"
     ],
-    "kind": "property",
-    "source": "vault/daily/2026-10-27.md"
+    "kind": "property"
   },
   {
     "query": "lokale Anmeldung trotz LDAP",
@@ -272,7 +244,6 @@
       "Properties/AccessProfile"
     ],
     "kind": "property",
-    "source": "vault/consulting/Doku/onboarding/Consulting Class/CS14 (no LDAP check)",
     "note": "Eigenschaft noLdapCheck",
     "knownWeak": "Seit dem neuen Crawl nicht in den ersten 10. Ranking prüfen."
   },
@@ -281,8 +252,7 @@
     "expected": [
       "Properties/DlcFile"
     ],
-    "kind": "property",
-    "source": "vault/consulting/Doku/HowTo/DOCUMENTS/Kommentarfunktion aktivieren.md"
+    "kind": "property"
   },
   {
     "query": "clientHeaderCode Skript",
@@ -290,8 +260,7 @@
       "Properties/DlcGlobalOptions",
       "Scripting/Script Extensions API/ClientHeaderCode"
     ],
-    "kind": "property",
-    "source": ".claude/skills/otris-gadgets/SKILL.md (Gentable-Callbacks über ClientHeaderCode laden)"
+    "kind": "property"
   },
   {
     "query": "Skript clientseitig freigeben clientExecutable",
@@ -299,8 +268,7 @@
       "HowTos/Allgemein/Skriptausführung absichern",
       "Properties/PortalScript"
     ],
-    "kind": "property",
-    "source": "typisch"
+    "kind": "property"
   },
   {
     "query": "enable JS debugger documents.ini",
@@ -309,7 +277,6 @@
       "Properties/documents.ini"
     ],
     "kind": "property",
-    "source": "typisch (VS Code mit Otris-Extension laut AGENTS.md)",
     "note": "englisch, JSDebugger und JSDebuggerPort"
   },
   {
@@ -318,8 +285,7 @@
       "Handbücher/DOCUMENTS/AI Toolkit Handbuch/API/Wissenssammlungen erstellen",
       "Handbücher/DOCUMENTS/AI Toolkit Handbuch/API/API Dokumentation/otrAI.cat-aiToolkit/AIToolkit"
     ],
-    "kind": "manual",
-    "source": "vault/tech/documents-ai-toolkit.md"
+    "kind": "manual"
   },
   {
     "query": "AI Toolkit semantic search queryIndex",
@@ -328,7 +294,6 @@
       "Handbücher/DOCUMENTS/AI Toolkit Handbuch/API/API Dokumentation/otrAI.cat-aiToolkit/AIToolkit"
     ],
     "kind": "manual",
-    "source": "vault/tech/documents-ai-toolkit.md",
     "note": "englisch"
   },
   {
@@ -337,8 +302,7 @@
       "Handbücher/DOCUMENTS/AI Toolkit Handbuch/Einrichtung & Konfiguration/Struktur von Mappentypen für KI beeinflussen",
       "Properties/DlcField"
     ],
-    "kind": "manual",
-    "source": "vault/tech/documents-ai-toolkit.md"
+    "kind": "manual"
   },
   {
     "query": "LDAP Gruppen als Zugriffsprofile importieren",
@@ -346,16 +310,14 @@
       "Handbücher/LDAP-SSO/DOCUMENTS - LDAP Integration (Wizard)/Konfiguration/Gruppenimport- Zugriffsprofile",
       "Handbücher/LDAP-SSO/DOCUMENTS - LDAP Integration (Mappe)/Einstellungen für die Synchronisation/Einstellungen für die Synchronisation"
     ],
-    "kind": "manual",
-    "source": "typisch (LDAP und Zugriffsprofile aus Consulting-Class-Notizen)"
+    "kind": "manual"
   },
   {
     "query": "LDAPS Zertifikat einrichten",
     "expected": [
       "Handbücher/LDAP-SSO/DOCUMENTS - LDAP SSL/Voraussetzungen"
     ],
-    "kind": "manual",
-    "source": "vault/consulting/Doku/onboarding/Consulting Class/CS26 (SSL- und LDAP-Zertifikate)"
+    "kind": "manual"
   },
   {
     "query": "Volltextindex Stoppwortliste wpl.swl",
@@ -363,7 +325,6 @@
       "Handbücher/How To/Volltextindex"
     ],
     "kind": "manual",
-    "source": "vault/daily/2026-10-19.md (wpl.swl beim Volltextindexieren nicht lesbar)",
     "note": "eigenständiges PDF, keine HTML Seite vorhanden"
   },
   {
@@ -373,7 +334,6 @@
       "Handbücher/DOCUMENTS/AutoTexte/Mappen/Eigenschaften und Felder"
     ],
     "kind": "manual",
-    "source": "vault/consulting/Doku/HowTo/DOCUMENTS/Autotexte und Feldwert-Syntax.md",
     "note": "Einstiegsseite AutoTexte/AutoTexte bewusst nicht erwartet, im Staging fehlt sie"
   },
   {
@@ -381,8 +341,7 @@
     "expected": [
       "Handbücher/DOCUMENTS/AutoTexte/Weitere AutoTexte/AutoTexte für Aufzählungsfelder"
     ],
-    "kind": "manual",
-    "source": "vault/consulting/Doku/HowTo/DOCUMENTS/Autotexte und Feldwert-Syntax.md"
+    "kind": "manual"
   },
   {
     "query": "Workflow Entscheidung Wächter Bedingung",
@@ -390,8 +349,7 @@
       "HowTos/Allgemein/Bedingungen (Wächter-Guards)",
       "Handbücher/Workflow/D5 Guards"
     ],
-    "kind": "manual",
-    "source": "typisch"
+    "kind": "manual"
   },
   {
     "query": "Gentable XML Definition numberFormat",
@@ -399,7 +357,6 @@
       "Handbücher/DOCUMENTS/GenTable Administration"
     ],
     "kind": "manual",
-    "source": "vault/Projekte/otris-docs-vault.md (GenTable-XML-Referenz nur als PDF), vault/daily/2026-10-27.md",
     "note": "eigenständiges PDF"
   },
   {
@@ -408,7 +365,6 @@
       "Handbücher/DOCUMENTS/documentsOS Drop/Einleitung & Installation/Softwareverteilung"
     ],
     "kind": "manual",
-    "source": "typisch",
     "note": "Umbenennung: aktuell 'DOCUMENTS Drop', im Staging 'documentsOS Drop'; je Stand existiert nur eine Variante"
   }
 ]
