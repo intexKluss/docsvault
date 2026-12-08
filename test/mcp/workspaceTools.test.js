@@ -90,6 +90,14 @@ describe('workspace tools', function () {
       assert.equal(await callText('workspace_read', { path: 'a.txt', limit: 20000 }), 'eins\nzwei\n');
     });
 
+    it('clamps offset and limit below 1 and cuts fractions instead of rejecting the call', async function () {
+      writeFileSync(join(workspaceDir, 'a.txt'), 'eins\nzwei\ndrei\n');
+
+      assert.equal(await callText('workspace_read', { path: 'a.txt', offset: 0, limit: 0 }), 'eins');
+      assert.equal(await callText('workspace_read', { path: 'a.txt', offset: -3, limit: -1 }), 'eins');
+      assert.equal(await callText('workspace_read', { path: 'a.txt', offset: 2.7, limit: 1.9 }), 'zwei');
+    });
+
     it('cuts long files at a line and names the line to go on with', async function () {
       writeFileSync(join(workspaceDir, 'long.txt'), ('x'.repeat(49) + '\n').repeat(1999) + 'x'.repeat(49));
 

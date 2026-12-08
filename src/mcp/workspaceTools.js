@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { clampInt } from '../vault/vault.js';
 import { MAX_WORKSPACE_BYTES, deleteWorkspaceFile, listWorkspace, readWorkspaceFile, writeWorkspaceFile } from '../workspace/workspace.js';
 import { readWorkspacePdf } from '../workspace/workspacePdf.js';
 import { READONLY_TOOL, textContent } from './toolShared.js';
@@ -38,8 +39,8 @@ export function registerWorkspaceTools(server, chat) {
     'Read a workspace file. Text by lines, PDFs as page text.',
     {
       path: PATH_SCHEMA,
-      offset: z.number().int().min(1).optional().describe('First line, default 1.'),
-      limit: z.number().int().min(1).optional().describe('Number of lines, output stops at 60000 characters.'),
+      offset: z.number().optional().describe('First line, default 1.'),
+      limit: z.number().optional().describe('Number of lines, output stops at 60000 characters.'),
     },
     READONLY_TOOL,
     async function (params) {
@@ -51,16 +52,13 @@ export function registerWorkspaceTools(server, chat) {
         throw new Error(BINARY_FILE_MESSAGE);
       }
 
-      var startIndex = (params.offset || 1) - 1;
+      var startIndex = clampInt(params.offset, 1, Infinity, 1) - 1;
+      var lineLimit = clampInt(params.limit, 1, Infinity, Infinity);
       var text = '';
       var complete = true;
       if (file.type === 'pdf') {
-        var endLine = Infinity;
-        if (params.limit) {
-          endLine = startIndex + params.limit;
-        }
         try {
-          var pdf = await readWorkspacePdf(file.buffer, startIndex, endLine, MAX_READ_CHARS);
+          var pdf = await readWorkspacePdf(file.buffer, startIndex, startIndex + lineLimit, MAX_READ_CHARS);
         } catch (err) {
           console.warn(`[workspace] ${chat.id} ${file.path} pdf not readable: ${err.message}`);
           throw new Error(PDF_UNREADABLE_MESSAGE);
@@ -80,10 +78,7 @@ export function registerWorkspaceTools(server, chat) {
         throw new Error(`Die Datei hat nur ${lines.length} Zeilen.`);
       }
 
-      var endIndex = lines.length;
-      if (params.limit && startIndex + params.limit < endIndex) {
-        endIndex = startIndex + params.limit;
-      }
+      var endIndex = Math.min(lines.length, startIndex + lineLimit);
 
       var output = lines[startIndex];
       for (var lineIndex = startIndex + 1; lineIndex < endIndex && output.length <= MAX_READ_CHARS; lineIndex++) {
