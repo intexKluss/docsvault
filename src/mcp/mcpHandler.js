@@ -191,7 +191,7 @@ function registerVaultTools(server, vault) {
 
       var text = doc.content;
       if (doc.source) {
-        text = `Source: ${doc.source}\n\n${text}`;
+        text = `Quelle: ${doc.source}\n\n${text}`;
       }
       if (doc.truncated && doc.mode === 'heading') {
         text += '\n\n[Abschnitt gekürzt, max_length erhöhen]';

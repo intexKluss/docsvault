@@ -49,7 +49,7 @@ describe('handleOverview', function () {
 
   it('lists small sections fully', function () {
     var output = handleOverview(VAULT_PATH, {}, 'Test');
-    assert.match(output, /small: 2 pages \(alpha, beta\)/);
+    assert.match(output, /small: 2 Seiten \(alpha, beta\)/);
   });
 
   it('returns a detailed listing for a given section', function () {
@@ -62,29 +62,29 @@ describe('handleOverview', function () {
   it('reports an unknown section as an error with the valid sections', function () {
     var output = handleOverview(VAULT_PATH, { section: 'ghost' }, 'Test');
     assert.deepEqual(output, {
-      error: 'Section "ghost" not found. Valid sections: big, direct, small. Use the overview tool for subfolders.',
+      error: 'Den Bereich "ghost" gibt es nicht. Gültig sind: big, direct, small. Unterordner zeigt overview.',
     });
   });
 
   it('returns subfolder counts instead of page titles for large sections', function () {
     var output = handleOverview(VAULT_PATH, { section: 'big' }, 'Test');
-    assert.match(output, /## big \(72 pages, 12 subfolders\)/);
-    assert.match(output, /- sub01: 6 pages/);
-    assert.match(output, /- sub12: 6 pages/);
+    assert.match(output, /## big \(72 Seiten, 12 Unterordner\)/);
+    assert.match(output, /- sub01: 6 Seiten/);
+    assert.match(output, /- sub12: 6 Seiten/);
     assert.doesNotMatch(output, /- Page 1-1/);
     assert.match(output, /list\(section="big", subfolder="sub01"\)/);
   });
 
   it('counts more than 40 direct pages without exposing _root as a subfolder', function () {
     var output = handleOverview(VAULT_PATH, { section: 'direct' }, 'Test');
-    assert.match(output, /## direct \(41 pages, 0 subfolders\)/);
-    assert.match(output, /\(direkt in direct\): 41 pages/);
+    assert.match(output, /## direct \(41 Seiten, 0 Unterordner\)/);
+    assert.match(output, /\(direkt in direct\): 41 Seiten/);
     assert.match(output, /list\(section="direct"\)/);
     assert.doesNotMatch(output, /_root/);
     assert.doesNotMatch(output, /subfolder=/);
 
     var rootOutput = handleOverview(VAULT_PATH, {}, 'Test');
-    assert.match(rootOutput, /direct: 41 pages \(41 direkt\)/);
+    assert.match(rootOutput, /direct: 41 Seiten \(41 direkt\)/);
     assert.doesNotMatch(rootOutput, /_root/);
   });
 });
@@ -104,7 +104,7 @@ describe('nested sections', function () {
     testContext.after(nestedVault.cleanup);
 
     var output = handleOverview(join(nestedVault.root, 'docs'), { section: 'Scripting/TERAS API' }, 'Test');
-    assert.equal(output, '## Scripting/TERAS API (3 pages)\n\n### Gadget API\n- Form\n- HTML\n\n- Root\n\n');
+    assert.equal(output, '## Scripting/TERAS API (3 Seiten)\n\n### Gadget API\n- Form\n- HTML\n\n- Root\n\n');
   });
 
   it('suggests a list call that list accepts', function (testContext) {
@@ -117,7 +117,7 @@ describe('nested sections', function () {
     var vaultPath = join(nestedVault.root, 'docs');
 
     var output = handleOverview(vaultPath, { section: 'Scripting/TERAS API' }, 'Test');
-    assert.match(output, /- Gadget API: 41 pages/);
+    assert.match(output, /- Gadget API: 41 Seiten/);
     assert.match(output, /list\(section="Scripting\/TERAS API", subfolder="Gadget API"\)/);
     assert.equal(handleList(vaultPath, { section: 'Scripting/TERAS API', subfolder: 'Gadget API' }).total, 41);
   });
@@ -150,7 +150,7 @@ describe('handleList', function () {
 
   it('rejects a subfolder outside of the section', function () {
     var result = handleList(VAULT_PATH, { section: 'small', subfolder: '..' });
-    assert.deepEqual(result, { error: 'Subfolder ".." not found in section "small". Use the overview tool for subfolders.' });
+    assert.deepEqual(result, { error: 'Den Unterordner ".." gibt es in "small" nicht. Unterordner zeigt overview.' });
   });
 
   it('rejects skipped folders and symbolic links as subfolder', function (testContext) {
@@ -173,21 +173,21 @@ describe('handleList', function () {
     for (var subfolderIndex = 0; subfolderIndex < subfolders.length; subfolderIndex++) {
       var result = handleList(vaultPath, { section: 'a', subfolder: subfolders[subfolderIndex] });
       assert.deepEqual(result, {
-        error: `Subfolder "${subfolders[subfolderIndex]}" not found in section "a". Use the overview tool for subfolders.`,
+        error: `Den Unterordner "${subfolders[subfolderIndex]}" gibt es in "a" nicht. Unterordner zeigt overview.`,
       });
     }
   });
 
   it('rejects an empty section and trims the section like search does', function () {
-    assert.deepEqual(handleList(VAULT_PATH, { section: '' }), { error: 'section parameter required' });
-    assert.deepEqual(handleList(VAULT_PATH, { section: '  ' }), { error: 'section parameter required' });
+    assert.deepEqual(handleList(VAULT_PATH, { section: '' }), { error: 'Der Parameter section fehlt.' });
+    assert.deepEqual(handleList(VAULT_PATH, { section: '  ' }), { error: 'Der Parameter section fehlt.' });
     assert.deepEqual(handleList(VAULT_PATH, { section: ' small ' }), handleList(VAULT_PATH, { section: 'small' }));
   });
 
   it('uses the shared unknown section error', function () {
     var result = handleList(VAULT_PATH, { section: 'ghost' });
     assert.deepEqual(result, {
-      error: 'Section "ghost" not found. Valid sections: big, direct, small. Use the overview tool for subfolders.',
+      error: 'Den Bereich "ghost" gibt es nicht. Gültig sind: big, direct, small. Unterordner zeigt overview.',
     });
   });
 });

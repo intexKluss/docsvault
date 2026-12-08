@@ -57,7 +57,7 @@ export function handleOverview(vaultPath, params, vaultName = 'Documentation') {
     if (shown) {
       subfolderInfo = ` (${shown})`;
     }
-    output += `- ${sectionName}: ${files.length} pages${subfolderInfo}\n`;
+    output += `- ${sectionName}: ${files.length} Seiten${subfolderInfo}\n`;
   }
   return output;
 }
@@ -69,7 +69,7 @@ function renderSectionOverview(vaultPath, section) {
 
   var files = listFiles(vaultPath, section);
   if (files.length === 0) {
-    return `Section "${section}" not found or empty.`;
+    return `Der Bereich "${section}" ist leer.`;
   }
 
   if (files.length <= MAX_INLINE_TITLES) {
@@ -92,12 +92,12 @@ function renderSectionOverview(vaultPath, section) {
     return first.localeCompare(second);
   });
 
-  var summary = `## ${section} (${files.length} pages, ${subfolderNames.length} subfolders)\n\n`;
+  var summary = `## ${section} (${files.length} Seiten, ${subfolderNames.length} Unterordner)\n\n`;
   if (directPageCount > 0) {
-    summary += `- (direkt in ${section}): ${directPageCount} pages\n`;
+    summary += `- (direkt in ${section}): ${directPageCount} Seiten\n`;
   }
   for (var nameIndex = 0; nameIndex < subfolderNames.length; nameIndex++) {
-    summary += `- ${subfolderNames[nameIndex]}: ${pageCounts.get(subfolderNames[nameIndex])} pages\n`;
+    summary += `- ${subfolderNames[nameIndex]}: ${pageCounts.get(subfolderNames[nameIndex])} Seiten\n`;
   }
 
   if (subfolderNames.length > 0) {
@@ -119,7 +119,7 @@ function renderPageTitles(section, files) {
     namesByGroup.get(group).push(files[fileIndex].name);
   }
 
-  var listing = `## ${section} (${files.length} pages)\n\n`;
+  var listing = `## ${section} (${files.length} Seiten)\n\n`;
   var groupEntries = Array.from(namesByGroup.entries());
   groupEntries.sort();
   for (var entryIndex = 0; entryIndex < groupEntries.length; entryIndex++) {

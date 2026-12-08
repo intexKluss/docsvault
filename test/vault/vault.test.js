@@ -493,7 +493,7 @@ describe('Vault', function () {
         var section = misspelledSections[misspelledIndex];
         var result = handleSearch(VAULT_PATH, { query: 'function', section });
         assert.deepEqual(result, {
-          error: `Section "${section}" not found. Valid sections: ${validSections}. Use the overview tool for subfolders.`,
+          error: `Den Bereich "${section}" gibt es nicht. Gültig sind: ${validSections}. Unterordner zeigt overview.`,
         });
       }
     });
@@ -524,7 +524,7 @@ describe('Vault', function () {
       var errorLog = testContext.mock.method(console, 'error', function () {});
 
       var result = handleSearch(join(VAULT_PATH, 'api', 'DocFile.md'), { query: 'function' });
-      assert.equal(result.error, 'Search index unavailable.');
+      assert.equal(result.error, 'Der Suchindex ist gerade nicht verfügbar.');
       assert.match(errorLog.mock.calls[0].arguments[0], /Vault path is not a directory/);
     });
 
@@ -532,7 +532,7 @@ describe('Vault', function () {
       testContext.mock.method(console, 'error', function () {});
 
       var result = handleSearch(join(VAULT_PATH, 'api', 'DocFile.md'), { query: 'function', section: 'api' });
-      assert.equal(result.error, 'Search index unavailable.');
+      assert.equal(result.error, 'Der Suchindex ist gerade nicht verfügbar.');
     });
 
     it('returns an error for an unknown section in list', function () {
@@ -559,8 +559,8 @@ describe('Vault', function () {
     });
 
     it('rejects an empty path instead of offering arbitrary candidates', function () {
-      assert.deepEqual(handleRead(VAULT_PATH, { path: '' }), { error: 'path parameter required' });
-      assert.deepEqual(handleRead(VAULT_PATH, { path: '  ' }), { error: 'path parameter required' });
+      assert.deepEqual(handleRead(VAULT_PATH, { path: '' }), { error: 'Der Parameter path fehlt.' });
+      assert.deepEqual(handleRead(VAULT_PATH, { path: '  ' }), { error: 'Der Parameter path fehlt.' });
     });
 
     it('does not heal a path without a page name', function () {
@@ -590,7 +590,7 @@ describe('Vault', function () {
         syncBuiltinESMExports();
       }
 
-      assert.deepEqual(result, { error: 'Document not found: wrong/Page' });
+      assert.deepEqual(result, { error: 'Seite nicht gefunden: wrong/Page' });
       assert.match(warnings.mock.calls[0].arguments[0], /title index unavailable/);
     });
 

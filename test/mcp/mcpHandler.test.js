@@ -134,7 +134,7 @@ describe('MCP Handler', function () {
     var result = await server._registeredTools.otris_overview.handler({ section: 'nope' });
 
     assert.equal(result.isError, true);
-    assert.equal(result.content[0].text, 'Section "nope" not found. Valid sections: general, long. Use the overview tool for subfolders.');
+    assert.equal(result.content[0].text, 'Den Bereich "nope" gibt es nicht. Gültig sind: general, long. Unterordner zeigt overview.');
   });
 
   it('returns search hits as a path line and a locator line', async function () {
@@ -151,7 +151,7 @@ describe('MCP Handler', function () {
     var result = await server._registeredTools.otris_read.handler({ path: 'long/Read', max_length: 400 });
     var text = result.content[0].text;
 
-    assert.match(text, /^Source: https:\/\/example\.com/);
+    assert.match(text, /^Quelle: https:\/\/example\.com/);
     assert.ok(!text.includes('Ein außergewöhnlich langer MCP Titel'), 'der Titel steht schon als Überschrift auf der Seite');
     assert.ok(text.includes(LONG_TOC_HEADING), 'TOC Heading darf nicht abgeschnitten werden');
     assert.match(text, /\nL\d+ Zwei\n/);

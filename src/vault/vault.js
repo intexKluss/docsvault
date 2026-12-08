@@ -315,7 +315,7 @@ export function unknownSectionError(vaultPath, section) {
     }
     validSections += sections[sectionIndex];
   }
-  return { error: `Section "${section}" not found. Valid sections: ${validSections}. Use the overview tool for subfolders.` };
+  return { error: `Den Bereich "${section}" gibt es nicht. Gültig sind: ${validSections}. Unterordner zeigt overview.` };
 }
 
 function isInsideDirectory(directory, targetPath) {
@@ -436,7 +436,7 @@ function healDocPath(vaultPath, docPath) {
     candidates.push(matches[matchIndex].path);
   }
   return {
-    error: `Document not found: ${docPath}. Did you mean one of these?`,
+    error: `Seite nicht gefunden: ${docPath}. Meintest du eine davon?`,
     candidates,
   };
 }

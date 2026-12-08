@@ -3,11 +3,12 @@ import { listFiles, clampInt, normalizeSection, unknownSectionError } from '../v
 
 export var DEFAULT_LIST_LIMIT = 50;
 export var MAX_LIST_LIMIT = 500;
+var SECTION_MISSING_MESSAGE = 'Der Parameter section fehlt.';
 
 export function handleList(vaultPath, params) {
   var section = normalizeSection(params.section);
   if (!section) {
-    return { error: 'section parameter required' };
+    return { error: SECTION_MISSING_MESSAGE };
   }
 
   if (!isVaultFolder(vaultPath, section)) {
@@ -16,7 +17,7 @@ export function handleList(vaultPath, params) {
 
   var subfolder = normalizeSection(params.subfolder);
   if (subfolder && !isVaultFolder(vaultPath, `${section}/${subfolder}`)) {
-    return { error: `Subfolder "${subfolder}" not found in section "${section}". Use the overview tool for subfolders.` };
+    return { error: `Den Unterordner "${subfolder}" gibt es in "${section}" nicht. Unterordner zeigt overview.` };
   }
 
   var files = listFiles(vaultPath, section, subfolder);
