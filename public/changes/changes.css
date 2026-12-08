@@ -301,59 +301,6 @@ details.file[open] summary .chevron {
   transform: rotate(90deg);
 }
 
-.stat {
-  font-size: 12px;
-  font-weight: 500;
-}
-
-.stat.plus {
-  color: var(--green);
-}
-
-.stat.minus {
-  color: var(--red);
-}
-
-.diff {
-  border-top: 1px solid var(--border);
-  background: var(--bg);
-  font-family: var(--mono);
-  font-size: 12.5px;
-  line-height: 1.55;
-  overflow-x: auto;
-}
-
-.diff div {
-  white-space: pre-wrap;
-  word-break: break-word;
-  padding: 0 14px 0 12px;
-}
-
-.diff .line-add {
-  background: var(--added-bg);
-  color: var(--text-heading);
-}
-
-.diff .line-del {
-  background: var(--removed-bg);
-  color: var(--text-heading);
-}
-
-.diff .line-hunk {
-  color: var(--accent);
-  background: var(--bg-elevated);
-  padding-top: 3px;
-  padding-bottom: 3px;
-  font-size: 12px;
-}
-
-.diff .line-note {
-  color: var(--text-muted);
-  padding-top: 6px;
-  padding-bottom: 6px;
-  font-family: inherit;
-}
-
 .state {
   display: flex;
   flex-direction: column;

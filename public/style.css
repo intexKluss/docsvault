@@ -1447,23 +1447,22 @@ body.landing #chat {
   text-decoration: line-through;
 }
 
-.file-change .stat {
+.stat {
   font-family: var(--mono);
-  font-size: 12px;
+  font-size: var(--font-sm);
   font-weight: 500;
 }
 
-.file-change .stat.plus {
+.stat.plus {
   color: var(--green);
 }
 
-.file-change .stat.minus {
+.stat.minus {
   color: var(--red);
 }
 
-.file-change .diff {
-  max-height: 480px;
-  overflow: auto;
+.diff {
+  overflow-x: auto;
   border-top: 1px solid var(--border);
   background: var(--bg);
   font-family: var(--mono);
@@ -1471,31 +1470,36 @@ body.landing #chat {
   line-height: 1.55;
 }
 
-.file-change .diff div {
+.file-change .diff {
+  max-height: 480px;
+  overflow: auto;
+}
+
+.diff div {
   padding: 0 14px 0 12px;
   white-space: pre-wrap;
   word-break: break-word;
 }
 
-.file-change .diff .line-add {
+.diff .line-add {
   background: var(--added-bg);
   color: var(--text-heading);
 }
 
-.file-change .diff .line-del {
+.diff .line-del {
   background: var(--removed-bg);
   color: var(--text-heading);
 }
 
-.file-change .diff .line-hunk {
+.diff .line-hunk {
   padding-top: 3px;
   padding-bottom: 3px;
   background: var(--bg-elevated);
   color: var(--accent);
-  font-size: 12px;
+  font-size: var(--font-sm);
 }
 
-.file-change .diff .line-note {
+.diff .line-note {
   padding-top: 6px;
   padding-bottom: 6px;
   color: var(--text-muted);
