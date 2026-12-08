@@ -1,6 +1,8 @@
 {
   "version": "v0.2.0",
   "chapters": [
+    { "id": "docsvaultUi", "title": "docsvault UI", "file": "chapters/docsvaultUi.md" },
+    { "id": "shipWithDocsvault", "title": "How to ship with docsvault", "file": "chapters/shipWithDocsvault.md" },
     { "id": "claude-code", "title": "Claude Code", "file": "chapters/claudeCode.md" },
     { "id": "codex-cli", "title": "Codex CLI", "file": "chapters/codexCli.md" },
     { "id": "vscode-copilot", "title": "VS Code (Copilot)", "file": "chapters/vscodeCopilot.md" },
