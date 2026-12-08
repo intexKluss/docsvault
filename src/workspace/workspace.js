@@ -1,6 +1,7 @@
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, extname, join, resolve, sep } from 'node:path';
 import { isUtf8 } from 'node:buffer';
+import { httpError } from '../http/httpError.js';
 import { buildHunks, diffLines } from '../vault/lineDiff.js';
 
 export var MAX_FILE_BYTES = 10 * 1024 * 1024;
@@ -21,25 +22,25 @@ var INVALID_PATH_MESSAGE = 'Ungültiger Pfad. Erwartet wird ein relativer Pfad w
 
 export function resolveWorkspacePath(workspaceDir, relativePath) {
   if (typeof relativePath !== 'string' || relativePath.length < 1 || relativePath.length > MAX_PATH_LENGTH) {
-    throw workspaceError(400, INVALID_PATH_MESSAGE);
+    throw httpError(400, INVALID_PATH_MESSAGE);
   }
 
   var workspacePath = relativePath.replaceAll('\\', '/');
   var segments = workspacePath.split('/');
   if (segments.length > MAX_SEGMENTS) {
-    throw workspaceError(400, INVALID_PATH_MESSAGE);
+    throw httpError(400, INVALID_PATH_MESSAGE);
   }
   for (var segmentIndex = 0; segmentIndex < segments.length; segmentIndex++) {
     var segment = segments[segmentIndex];
     if (!SEGMENT_PATTERN.test(segment) || /[. ]$/.test(segment) || RESERVED_NAME_PATTERN.test(segment)) {
-      throw workspaceError(400, INVALID_PATH_MESSAGE);
+      throw httpError(400, INVALID_PATH_MESSAGE);
     }
   }
 
   var root = resolve(workspaceDir);
   var absolutePath = resolve(root, ...segments);
   if (!absolutePath.startsWith(root + sep)) {
-    throw workspaceError(400, INVALID_PATH_MESSAGE);
+    throw httpError(400, INVALID_PATH_MESSAGE);
   }
 
   var levelPath = root;
@@ -50,10 +51,10 @@ export function resolveWorkspacePath(workspaceDir, relativePath) {
       break;
     }
     if (stats.isSymbolicLink()) {
-      throw workspaceError(400, 'Ungültiger Pfad: Verknüpfungen im Arbeitsordner werden nicht verfolgt.');
+      throw httpError(400, 'Ungültiger Pfad: Verknüpfungen im Arbeitsordner werden nicht verfolgt.');
     }
     if (levelIndex < segments.length - 1 && !stats.isDirectory()) {
-      throw workspaceError(400, `Ungültiger Pfad: ${segments[levelIndex]} ist kein Ordner.`);
+      throw httpError(400, `Ungültiger Pfad: ${segments[levelIndex]} ist kein Ordner.`);
     }
   }
 
@@ -88,7 +89,7 @@ export function listWorkspace(workspaceDir) {
 export function readWorkspaceFile(workspaceDir, relativePath) {
   var { absolutePath, workspacePath, stats } = resolveWorkspacePath(workspaceDir, relativePath);
   if (!stats || !stats.isFile()) {
-    throw workspaceError(404, `Datei nicht gefunden: ${workspacePath}`);
+    throw httpError(404, `Datei nicht gefunden: ${workspacePath}`);
   }
 
   var buffer = readFileSync(absolutePath);
@@ -98,10 +99,10 @@ export function readWorkspaceFile(workspaceDir, relativePath) {
 export function writeWorkspaceFile(workspaceDir, relativePath, buffer) {
   var { absolutePath, workspacePath, stats } = resolveWorkspacePath(workspaceDir, relativePath);
   if (buffer.length > MAX_FILE_BYTES) {
-    throw workspaceError(413, FILE_TOO_LARGE_MESSAGE);
+    throw httpError(413, FILE_TOO_LARGE_MESSAGE);
   }
   if (stats && !stats.isFile()) {
-    throw workspaceError(400, `${workspacePath} ist keine Datei.`);
+    throw httpError(400, `${workspacePath} ist keine Datei.`);
   }
 
   var workspace = listWorkspace(workspaceDir);
@@ -112,10 +113,10 @@ export function writeWorkspaceFile(workspaceDir, relativePath, buffer) {
     oldBuffer = readFileSync(absolutePath);
   }
   if (workspace.usedBytes - oldBuffer.length + buffer.length > MAX_WORKSPACE_BYTES) {
-    throw workspaceError(413, `Arbeitsordner voll (max. ${MAX_WORKSPACE_BYTES / 1024 / 1024} MB pro Chat)`);
+    throw httpError(413, `Arbeitsordner voll (max. ${MAX_WORKSPACE_BYTES / 1024 / 1024} MB pro Chat)`);
   }
   if (!stats && workspace.files.length >= MAX_FILES) {
-    throw workspaceError(413, `Arbeitsordner voll (max. ${MAX_FILES} Dateien pro Chat)`);
+    throw httpError(413, `Arbeitsordner voll (max. ${MAX_FILES} Dateien pro Chat)`);
   }
 
   if (isTextBuffer(oldBuffer) && isTextBuffer(buffer)) {
@@ -123,7 +124,7 @@ export function writeWorkspaceFile(workspaceDir, relativePath, buffer) {
   }
 
   if (!existsSync(dirname(workspaceDir))) {
-    throw workspaceError(404, 'Chat nicht gefunden.');
+    throw httpError(404, 'Chat nicht gefunden.');
   }
   mkdirSync(dirname(absolutePath), { recursive: true });
   writeFileSync(absolutePath, buffer);
@@ -133,7 +134,7 @@ export function writeWorkspaceFile(workspaceDir, relativePath, buffer) {
 export function deleteWorkspaceFile(workspaceDir, relativePath) {
   var { absolutePath, workspacePath, stats } = resolveWorkspacePath(workspaceDir, relativePath);
   if (!stats || !stats.isFile()) {
-    throw workspaceError(404, `Datei nicht gefunden: ${workspacePath}`);
+    throw httpError(404, `Datei nicht gefunden: ${workspacePath}`);
   }
 
   rmSync(absolutePath);
@@ -177,12 +178,6 @@ export function uniqueWorkspaceName(workspaceDir, fileName) {
   }
 
   return candidate;
-}
-
-export function workspaceError(status, message) {
-  var error = new Error(message);
-  error.status = status;
-  return error;
 }
 
 function collectFiles(directory, prefix, listing) {

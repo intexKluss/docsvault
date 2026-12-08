@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { fileType, resolveWorkspacePath, workspaceError } from '../workspace/workspace.js';
+import { httpError } from '../http/httpError.js';
+import { fileType, resolveWorkspacePath } from '../workspace/workspace.js';
 import { DEFAULT_TITLE } from './chatStore.js';
 import { RESTART_TURN_MESSAGE } from './codexBridge.js';
 
@@ -86,7 +87,7 @@ export class ChatService {
 
   openChat(keyHash, chatId) {
     if (!this.#findChat(keyHash, chatId)) {
-      throw workspaceError(404, CHAT_MISSING_MESSAGE);
+      throw httpError(404, CHAT_MISSING_MESSAGE);
     }
 
     var history = this.#chatStore.readHistory(keyHash, chatId);
@@ -137,12 +138,12 @@ export class ChatService {
       cleanTitle = title.trim();
     }
     if (cleanTitle.length < 1 || cleanTitle.length > MAX_TITLE_LENGTH) {
-      throw workspaceError(400, `Der Titel muss 1 bis ${MAX_TITLE_LENGTH} Zeichen lang sein.`);
+      throw httpError(400, `Der Titel muss 1 bis ${MAX_TITLE_LENGTH} Zeichen lang sein.`);
     }
 
     var meta = this.#chatStore.updateChat(keyHash, chatId, { title: cleanTitle });
     if (!meta) {
-      throw workspaceError(404, CHAT_MISSING_MESSAGE);
+      throw httpError(404, CHAT_MISSING_MESSAGE);
     }
 
     this.#emit(keyHash, { type: 'chat_updated', chat: this.#summarize(meta) });
@@ -150,12 +151,12 @@ export class ChatService {
 
   async deleteChat(keyHash, chatId) {
     if (!this.#findChat(keyHash, chatId)) {
-      throw workspaceError(404, CHAT_MISSING_MESSAGE);
+      throw httpError(404, CHAT_MISSING_MESSAGE);
     }
 
     var turn = this.#turns.get(chatId);
     if (turn && !turn.turnId) {
-      throw workspaceError(409, TURN_STARTING_MESSAGE);
+      throw httpError(409, TURN_STARTING_MESSAGE);
     }
 
     if (turn) {
@@ -184,25 +185,25 @@ export class ChatService {
   async sendMessage(keyHash, chatId, { clientMessageId, text, mode, attachments }) {
     var chat = this.#findChat(keyHash, chatId);
     if (!chat) {
-      throw workspaceError(404, CHAT_MISSING_MESSAGE);
+      throw httpError(404, CHAT_MISSING_MESSAGE);
     }
     if (typeof clientMessageId !== 'string' || clientMessageId.length < 1 || clientMessageId.length > MAX_CLIENT_MESSAGE_ID_LENGTH || !Array.isArray(attachments)) {
-      throw workspaceError(400, 'Ungültige Nachricht.');
+      throw httpError(400, 'Ungültige Nachricht.');
     }
     if (text == null) {
-      throw workspaceError(400, 'Nachricht darf nicht leer sein');
+      throw httpError(400, 'Nachricht darf nicht leer sein');
     }
     if (typeof text !== 'string') {
-      throw workspaceError(400, 'Nachricht muss ein String sein');
+      throw httpError(400, 'Nachricht muss ein String sein');
     }
     if (text.trim().length === 0) {
-      throw workspaceError(400, 'Nachricht darf nicht leer sein');
+      throw httpError(400, 'Nachricht darf nicht leer sein');
     }
     if (text.length > this.#maxMessageLength) {
-      throw workspaceError(400, `Nachricht zu lang (max ${this.#maxMessageLength} Zeichen)`);
+      throw httpError(400, `Nachricht zu lang (max ${this.#maxMessageLength} Zeichen)`);
     }
     if (attachments.length > MAX_ATTACHMENTS) {
-      throw workspaceError(400, `Höchstens ${MAX_ATTACHMENTS} Anhänge pro Nachricht.`);
+      throw httpError(400, `Höchstens ${MAX_ATTACHMENTS} Anhänge pro Nachricht.`);
     }
 
     var workspaceDir = this.#chatStore.workspaceDir(keyHash, chatId);
@@ -211,7 +212,7 @@ export class ChatService {
     for (var attachmentIndex = 0; attachmentIndex < attachments.length; attachmentIndex++) {
       var attachment = resolveWorkspacePath(workspaceDir, attachments[attachmentIndex]);
       if (!attachment.stats || !attachment.stats.isFile()) {
-        throw workspaceError(400, `Anhang nicht gefunden: ${attachment.workspacePath}`);
+        throw httpError(400, `Anhang nicht gefunden: ${attachment.workspacePath}`);
       }
 
       var isImage = fileType(attachment.workspacePath) === 'image';
@@ -221,7 +222,7 @@ export class ChatService {
 
     var status = this.#bridge.status;
     if (status.state === 'starting' || status.state === 'restarting') {
-      throw workspaceError(503, status.message);
+      throw httpError(503, status.message);
     }
 
     var turnMode = 'thorough';
@@ -232,7 +233,7 @@ export class ChatService {
     var runningTurn = this.#turns.get(chatId);
     if (runningTurn) {
       if (!runningTurn.turnId) {
-        throw workspaceError(409, TURN_STARTING_MESSAGE);
+        throw httpError(409, TURN_STARTING_MESSAGE);
       }
 
       try {
@@ -244,14 +245,14 @@ export class ChatService {
         });
       } catch (err) {
         if (err.stillActive) {
-          throw workspaceError(409, err.message);
+          throw httpError(409, err.message);
         }
         var steerError = err;
       }
 
       chat = this.#findChat(keyHash, chatId);
       if (!chat) {
-        throw workspaceError(404, CHAT_MISSING_MESSAGE);
+        throw httpError(404, CHAT_MISSING_MESSAGE);
       }
       if (!steerError) {
         this.#changedFiles.delete(chatId);
@@ -263,12 +264,12 @@ export class ChatService {
         return;
       }
       if (this.#turns.has(chatId)) {
-        throw workspaceError(409, steerError.message);
+        throw httpError(409, steerError.message);
       }
     }
 
     if (this.#turns.size >= this.#maxActiveTurns) {
-      throw workspaceError(503, 'Gerade sind sehr viele Anfragen unterwegs. Versuch es gleich noch einmal.');
+      throw httpError(503, 'Gerade sind sehr viele Anfragen unterwegs. Versuch es gleich noch einmal.');
     }
 
     var now = new Date().toISOString();
@@ -301,7 +302,7 @@ export class ChatService {
 
   async cancel(keyHash, chatId) {
     if (!this.#findChat(keyHash, chatId)) {
-      throw workspaceError(404, CHAT_MISSING_MESSAGE);
+      throw httpError(404, CHAT_MISSING_MESSAGE);
     }
 
     var turn = this.#turns.get(chatId);
@@ -492,7 +493,7 @@ export class ChatService {
       await this.#bridge.interruptTurn(turn.threadId, turn.turnId);
     } catch (err) {
       if (err.stillActive) {
-        throw workspaceError(502, err.message);
+        throw httpError(502, err.message);
       }
 
       this.#finishTurn(turn, 'interrupted', null, null);

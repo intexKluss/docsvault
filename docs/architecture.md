@@ -12,6 +12,7 @@ src/
     workspaceRoutes.js      REST für die Arbeitsordner der Chats unter /api/chats
     auth.js                 optionale Token Auth (API_TOKEN)
     env.js                  ganzzahlige Umgebungsvariablen mit Fallback
+    httpError.js            Fehler mit Status und deutscher Meldung für REST und WebSocket
   chat/
     appServer.js            Kindprozess codex app-server, eine JSON Zeile pro Nachricht über stdio
     codexBridge.js          Handshake, Threads, Turns, Events und Neustart des app-server
