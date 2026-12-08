@@ -1,7 +1,6 @@
 :root {
   --file-viewer-width: min(42vw, 720px);
   --files-width: 280px;
-  --warn: #e0a23a;
 }
 
 .file-sidebar {

@@ -5,6 +5,7 @@
 }
 
 :root {
+  color-scheme: dark;
   --bg: #1a1a1a;
   --bg-elevated: #2a2a2a;
   --bg-hover: #333;
@@ -24,6 +25,7 @@
   --green: #4caf50;
   --green-dim: #5a9a5a;
   --red: #d66;
+  --warn: #e0a23a;
   --btn-bg: #444;
   --scrollbar: #333;
   --scrollbar-hover: #444;
@@ -34,6 +36,22 @@
   --added-bg: rgba(76, 175, 80, 0.13);
   --removed-bg: rgba(221, 102, 102, 0.13);
   --sidebar-width: 260px;
+  --header-height: 56px;
+  --control-height: 34px;
+  --icon-size: 18px;
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 12px;
+  --space-lg: 16px;
+  --space-xl: 24px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --font-xs: 11px;
+  --font-sm: 12px;
+  --font-md: 13px;
+  --font-lg: 14px;
+  --font-xl: 15px;
   --mono: 'SF Mono', 'Fira Code', 'Fira Mono', Menlo, Consolas, monospace;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --dur-fast: 120ms;
@@ -41,6 +59,7 @@
 }
 
 :root[data-theme='light'] {
+  color-scheme: light;
   --bg: #ffffff;
   --bg-elevated: #f5f5f5;
   --bg-hover: #e8e8e8;
@@ -60,6 +79,7 @@
   --green: #16a34a;
   --green-dim: #22863a;
   --red: #dc2626;
+  --warn: #b45309;
   --btn-bg: #e0e0e0;
   --scrollbar: #ccc;
   --scrollbar-hover: #aaa;
@@ -1563,8 +1583,8 @@ body.landing #chat {
   gap: 10px;
   padding: 12px 14px;
   border-radius: 10px;
-  background: rgba(224, 162, 58, 0.12);
-  border: 1px solid rgba(224, 162, 58, 0.4);
+  background: color-mix(in srgb, var(--warn) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--warn) 40%, transparent);
   color: var(--text);
   font-size: 14px;
   line-height: 1.5;
@@ -1575,7 +1595,7 @@ body.landing #chat {
   height: 18px;
   flex-shrink: 0;
   margin-top: 1px;
-  color: #e0a23a;
+  color: var(--warn);
 }
 
 .overlay-actions {
