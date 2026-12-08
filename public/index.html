@@ -13,8 +13,8 @@
 
   <aside id="sidebar" class="sidebar">
     <div class="sidebar-top">
-      <button id="sidebar-close" class="sidebar-icon-btn" data-icon="SVG_PANEL_LEFT" title="Seitenleiste schließen" aria-label="Seitenleiste schließen"></button>
-      <button id="sidebar-new-chat" class="sidebar-icon-btn" data-icon="SVG_PLUS" title="Neuer Chat" aria-label="Neuer Chat"></button>
+      <button id="sidebar-close" class="icon-btn" data-icon="SVG_PANEL_LEFT" title="Seitenleiste schließen" aria-label="Seitenleiste schließen"></button>
+      <button id="sidebar-new-chat" class="icon-btn" data-icon="SVG_PLUS" title="Neuer Chat" aria-label="Neuer Chat"></button>
     </div>
     <nav id="chat-list" class="chat-list" aria-label="Chats"></nav>
     <div id="sidebar-resize" class="resize-handle" role="separator" aria-orientation="vertical" aria-controls="sidebar" aria-label="Breite der Chatliste ändern" title="Breite ändern" tabindex="0"></div>
@@ -22,14 +22,32 @@
   <div id="sidebar-backdrop" class="backdrop sidebar-backdrop"></div>
 
   <main class="main-column">
-    <div id="landing">
-      <header class="landing-header">
-        <button id="landing-sidebar-open" class="sidebar-open-btn" data-icon="SVG_PANEL_LEFT" title="Seitenleiste öffnen" aria-label="Seitenleiste öffnen"></button>
-        <button id="landing-files-toggle" class="theme-toggle-floating files-toggle hidden" data-icon="SVG_PANEL_RIGHT" title="Dateien" aria-label="Dateien" aria-expanded="false" aria-controls="file-sidebar">
+    <header class="app-header">
+      <div class="header-left">
+        <button id="sidebar-open" class="icon-btn sidebar-open-btn" data-icon="SVG_PANEL_LEFT" title="Seitenleiste öffnen" aria-label="Seitenleiste öffnen"></button>
+        <img src="logo.png" alt="intex" class="header-logo-img">
+        <span class="header-title">docsvault</span>
+      </div>
+      <div class="header-right">
+        <div id="burn-rate" class="burn-rate hidden">
+          <div class="burn-rate-track"><div class="burn-rate-fill"></div></div>
+          <span class="burn-rate-label"></span>
+        </div>
+        <div id="context-usage" class="burn-rate hidden">
+          <div class="burn-rate-track"><div class="burn-rate-fill"></div></div>
+          <span class="burn-rate-label"></span>
+        </div>
+        <button id="btn-new-chat" class="icon-btn" data-icon="SVG_PLUS" title="Neuer Chat" aria-label="Neuer Chat"></button>
+        <button id="btn-install" class="icon-btn" data-icon="SVG_BOOK" title="Installieren" aria-label="Installieren"></button>
+        <button id="btn-report" class="icon-btn" data-icon="SVG_BUG" title="Bug melden" aria-label="Bug melden"></button>
+        <button id="btn-theme" class="icon-btn" title="Design wechseln" aria-label="Design wechseln"></button>
+        <button id="files-toggle" class="icon-btn files-toggle hidden" data-icon="SVG_PANEL_RIGHT" title="Dateien" aria-label="Dateien" aria-expanded="false" aria-controls="file-sidebar">
           <span class="files-count"></span>
         </button>
-        <button id="landing-theme" class="theme-toggle-floating" title="Theme wechseln" aria-label="Theme wechseln"></button>
-      </header>
+      </div>
+    </header>
+
+    <div id="landing">
       <div class="landing-content">
         <div class="logo-wrap">
           <img src="logo.png" alt="intex" class="logo-img">
@@ -57,47 +75,7 @@
     </div>
 
     <div id="chat" style="display:none;">
-      <header id="chat-header">
-        <div class="header-left">
-          <button id="chat-sidebar-open" class="sidebar-open-btn" data-icon="SVG_PANEL_LEFT" title="Seitenleiste öffnen" aria-label="Seitenleiste öffnen"></button>
-          <img src="logo.png" alt="intex" class="header-logo-img">
-          <span class="header-title">docsvault</span>
-        </div>
-        <div class="header-right">
-          <div id="burn-rate" class="burn-rate hidden">
-            <div class="burn-rate-track"><div class="burn-rate-fill"></div></div>
-            <span class="burn-rate-label"></span>
-          </div>
-          <div id="context-usage" class="burn-rate hidden">
-            <div class="burn-rate-track"><div class="burn-rate-fill"></div></div>
-            <span class="burn-rate-label"></span>
-          </div>
-          <button id="btn-theme" class="header-btn" title="Theme wechseln" aria-label="Theme wechseln"></button>
-          <button id="btn-install" class="header-btn" data-icon="SVG_DOWNLOAD" title="Installieren" aria-label="Installieren">
-            <span>Installieren</span>
-          </button>
-          <button id="btn-report" class="header-btn" data-icon="SVG_BUG" title="Bug melden" aria-label="Bug melden"></button>
-          <button id="btn-new-chat" class="header-btn" data-icon="SVG_PLUS" title="Neuer Chat" aria-label="Neuer Chat"></button>
-          <button id="chat-files-toggle" class="header-btn files-toggle hidden" data-icon="SVG_PANEL_RIGHT" title="Dateien" aria-label="Dateien" aria-expanded="false" aria-controls="file-sidebar">
-            <span class="files-count"></span>
-          </button>
-        </div>
-      </header>
-
       <div id="messages"></div>
-
-      <div id="report-overlay" class="overlay hidden">
-        <div class="overlay-box">
-          <h3>Bug melden</h3>
-          <p class="overlay-desc">Beschreibe was passiert ist. Der Chatverlauf und die Logs (Browser + Server) werden automatisch mitgeschickt.</p>
-          <textarea id="report-text" placeholder="Was ist passiert?" rows="4" maxlength="5000"></textarea>
-          <p id="report-error" class="overlay-error hidden"></p>
-          <div class="overlay-actions">
-            <button id="report-cancel" class="overlay-btn">Abbrechen</button>
-            <button id="report-send" class="overlay-btn primary">Senden</button>
-          </div>
-        </div>
-      </div>
 
       <div class="input-area chat-input">
         <div id="chat-status" class="session-status chat-status hidden"></div>
@@ -115,6 +93,19 @@
       </div>
     </div>
 
+    <div id="report-overlay" class="overlay hidden">
+      <div class="overlay-box">
+        <h3>Bug melden</h3>
+        <p class="overlay-desc">Beschreibe was passiert ist. Der Chatverlauf und die Logs (Browser + Server) werden automatisch mitgeschickt.</p>
+        <textarea id="report-text" placeholder="Was ist passiert?" rows="4" maxlength="5000"></textarea>
+        <p id="report-error" class="overlay-error hidden"></p>
+        <div class="overlay-actions">
+          <button id="report-cancel" class="overlay-btn">Abbrechen</button>
+          <button id="report-send" class="overlay-btn primary">Senden</button>
+        </div>
+      </div>
+    </div>
+
     <div id="key-notice" class="key-notice hidden" role="dialog" aria-live="polite">
       <p>Deine Chats hängen an einem zufälligen Schlüssel, der nur in diesem Browser gespeichert ist. Wer den Schlüssel kennt, sieht deine Chats und Dateien. Lade deshalb keine Passwörter, Zugangsdaten oder Kundendaten hoch.</p>
       <button id="key-notice-ok" class="overlay-btn primary">Verstanden</button>
@@ -125,11 +116,11 @@
     <header class="file-viewer-header">
       <span id="file-viewer-name"></span>
       <span id="file-viewer-status"></span>
-      <button id="file-viewer-edit" data-icon="SVG_PENCIL" title="Bearbeiten" aria-label="Bearbeiten"></button>
-      <button id="file-viewer-save" class="hidden" data-icon="SVG_SAVE" title="Speichern" aria-label="Speichern"></button>
-      <button id="file-viewer-cancel" class="hidden" data-icon="SVG_UNDO" title="Verwerfen" aria-label="Verwerfen"></button>
-      <button id="file-viewer-download" data-icon="SVG_DOWNLOAD" title="Herunterladen" aria-label="Herunterladen"></button>
-      <button id="file-viewer-close" data-icon="SVG_CLOSE" title="Schließen" aria-label="Schließen"></button>
+      <button id="file-viewer-edit" class="icon-btn" data-icon="SVG_PENCIL" title="Bearbeiten" aria-label="Bearbeiten"></button>
+      <button id="file-viewer-save" class="icon-btn hidden" data-icon="SVG_SAVE" title="Speichern" aria-label="Speichern"></button>
+      <button id="file-viewer-cancel" class="icon-btn hidden" data-icon="SVG_UNDO" title="Verwerfen" aria-label="Verwerfen"></button>
+      <button id="file-viewer-download" class="icon-btn" data-icon="SVG_DOWNLOAD" title="Herunterladen" aria-label="Herunterladen"></button>
+      <button id="file-viewer-close" class="icon-btn" data-icon="SVG_CLOSE" title="Schließen" aria-label="Schließen"></button>
     </header>
     <div id="file-viewer-body" class="file-viewer-body"></div>
     <div id="viewer-resize" class="resize-handle" role="separator" aria-orientation="vertical" aria-controls="file-viewer" aria-label="Breite des Viewers ändern" title="Breite ändern" tabindex="0"></div>
@@ -138,8 +129,8 @@
   <aside id="file-sidebar" class="file-sidebar" aria-label="Dateien">
     <div class="file-sidebar-top">
       <span class="file-sidebar-title">Dateien</span>
-      <button id="file-upload" class="sidebar-icon-btn" data-icon="SVG_UPLOAD" title="Dateien hochladen" aria-label="Dateien hochladen"></button>
-      <button id="file-sidebar-close" class="sidebar-icon-btn" data-icon="SVG_PANEL_RIGHT" title="Dateien schließen" aria-label="Dateien schließen"></button>
+      <button id="file-upload" class="icon-btn" data-icon="SVG_UPLOAD" title="Dateien hochladen" aria-label="Dateien hochladen"></button>
+      <button id="file-sidebar-close" class="icon-btn" data-icon="SVG_PANEL_RIGHT" title="Dateien schließen" aria-label="Dateien schließen"></button>
     </div>
     <ul id="file-list" class="file-tree"></ul>
     <div id="file-usage" class="file-usage"></div>

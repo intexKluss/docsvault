@@ -5,6 +5,7 @@ import { initTurnView, setVaults, renderChat, addUserMessage, confirmUserMessage
 import { showChatFiles, applyFileChange } from './filePanel.js';
 import { initUpload, takeAttachments, restoreAttachments, isUploading, clearAttachments } from './upload.js';
 import { makeResizable } from './panelResize.js';
+import { initPage } from './page.js';
 import * as icons from './icons.js';
 
 var PLACEHOLDERS = [
@@ -82,8 +83,7 @@ var installButtonEl = document.getElementById('btn-install');
 var newChatButtonEl = document.getElementById('btn-new-chat');
 var sidebarNewChatButtonEl = document.getElementById('sidebar-new-chat');
 var sidebarCloseButtonEl = document.getElementById('sidebar-close');
-var landingSidebarOpenButtonEl = document.getElementById('landing-sidebar-open');
-var chatSidebarOpenButtonEl = document.getElementById('chat-sidebar-open');
+var sidebarOpenButtonEl = document.getElementById('sidebar-open');
 var sidebarBackdropEl = document.getElementById('sidebar-backdrop');
 var chatListEl = document.getElementById('chat-list');
 var keyNoticeEl = document.getElementById('key-notice');
@@ -98,8 +98,6 @@ var sessionStatusEl = document.getElementById('session-status');
 var chatStatusEl = document.getElementById('chat-status');
 var burnRateEl = document.getElementById('burn-rate');
 var contextUsageEl = document.getElementById('context-usage');
-var chatThemeButtonEl = document.getElementById('btn-theme');
-var landingThemeButtonEl = document.getElementById('landing-theme');
 var vaultCardsEl = document.getElementById('vault-cards');
 var mobileQuery = matchMedia('(max-width: 800px)');
 
@@ -118,16 +116,12 @@ var statusHideTimer = null;
 var reportPending = false;
 var clientLog = [];
 
-var iconButtons = document.querySelectorAll('[data-icon]');
-for (var iconIndex = 0; iconIndex < iconButtons.length; iconIndex++) {
-  iconButtons[iconIndex].insertAdjacentHTML('afterbegin', icons[iconButtons[iconIndex].dataset.icon]);
-}
+initPage();
 initTurnView(messagesEl);
 makeResizable(document.getElementById('sidebar-resize'), { cssVar: '--sidebar-width', storageKey: 'docsvaultSidebarWidth', min: 240, max: 480, growsTo: 'right' });
 makeResizable(document.getElementById('files-resize'), { cssVar: '--files-width', storageKey: 'docsvaultFilesWidth', min: 200, max: 520, growsTo: 'left' });
 makeResizable(document.getElementById('viewer-resize'), { cssVar: '--file-viewer-width', storageKey: 'docsvaultViewerWidth', min: 280, max: 1200, growsTo: 'left' });
 initUpload({ ensureChat, updateSendButtons });
-updateThemeButtons();
 try {
   keyNoticeEl.classList.toggle('hidden', Boolean(localStorage.getItem(KEY_NOTICE_STORAGE_KEY)));
 } catch {
@@ -184,11 +178,8 @@ newChatButtonEl.addEventListener('click', startNewChat);
 sidebarNewChatButtonEl.addEventListener('click', startNewChat);
 sidebarCloseButtonEl.addEventListener('click', closeSidebar);
 sidebarBackdropEl.addEventListener('click', closeSidebar);
-landingSidebarOpenButtonEl.addEventListener('click', openSidebar);
-chatSidebarOpenButtonEl.addEventListener('click', openSidebar);
+sidebarOpenButtonEl.addEventListener('click', openSidebar);
 chatListEl.addEventListener('click', handleChatListClick);
-chatThemeButtonEl.addEventListener('click', toggleTheme);
-landingThemeButtonEl.addEventListener('click', toggleTheme);
 
 keyNoticeOkButtonEl.addEventListener('click', function () {
   keyNoticeEl.classList.add('hidden');
@@ -322,22 +313,6 @@ function updateSendButtons() {
   chatSendButtonEl.title = 'Senden';
   chatSendButtonEl.setAttribute('aria-label', 'Senden');
   chatSendButtonEl.disabled = !sendable || !chatInputEl.value.trim();
-}
-
-function updateThemeButtons() {
-  var icon = icons.SVG_SUN;
-  var title = 'Helles Design';
-  if (document.documentElement.getAttribute('data-theme') === 'light') {
-    icon = icons.SVG_MOON;
-    title = 'Dunkles Design';
-  }
-
-  chatThemeButtonEl.innerHTML = icon;
-  chatThemeButtonEl.title = title;
-  chatThemeButtonEl.setAttribute('aria-label', title);
-  landingThemeButtonEl.innerHTML = icon;
-  landingThemeButtonEl.title = title;
-  landingThemeButtonEl.setAttribute('aria-label', title);
 }
 
 function setStatus(state, text) {
@@ -1037,20 +1012,6 @@ function closeSidebar() {
 function openSidebar() {
   document.body.classList.add('sidebar-animate');
   document.body.classList.remove('sidebar-hidden');
-}
-
-function toggleTheme() {
-  var theme = 'light';
-  if (document.documentElement.getAttribute('data-theme') === 'light') {
-    theme = 'dark';
-  }
-
-  document.documentElement.setAttribute('data-theme', theme);
-  try {
-    localStorage.setItem('theme', theme);
-  } catch {
-  }
-  updateThemeButtons();
 }
 
 function openReportOverlay() {
