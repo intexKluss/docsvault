@@ -1,3 +1,4 @@
+import { SVG_CHEVRON } from '../chat/icons.js';
 import { initPage } from '../chat/page.js';
 
 var SANITIZE_OPTIONS = {
@@ -220,7 +221,7 @@ function buildNav(items, parentList) {
     var groupToggle = document.createElement('button');
     groupToggle.className = 'help-nav-item help-nav-group-toggle';
     groupToggle.setAttribute('aria-expanded', 'false');
-    groupToggle.innerHTML = '<svg class="chevron" width="12" height="12" viewBox="0 0 12 12" fill="currentColor"><path d="M4 2l4 4-4 4"/></svg> ' + escapeHtml(item.title);
+    groupToggle.innerHTML = SVG_CHEVRON + ' ' + escapeHtml(item.title);
     if (item.file) {
       groupToggle.dataset.id = item.id;
     }
