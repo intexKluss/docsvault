@@ -84,9 +84,9 @@
       </div>
     </div>
 
-    <div id="report-overlay" class="overlay hidden">
+    <div id="report-overlay" class="overlay hidden" role="dialog" aria-labelledby="report-title">
       <div class="overlay-box">
-        <h3>Bug melden</h3>
+        <h3 id="report-title">Bug melden</h3>
         <p class="overlay-desc">Beschreibe was passiert ist. Der Chatverlauf und die Logs (Browser + Server) werden automatisch mitgeschickt.</p>
         <textarea id="report-text" placeholder="Was ist passiert?" rows="4" maxlength="5000"></textarea>
         <p id="report-error" class="overlay-error hidden"></p>
@@ -97,7 +97,7 @@
       </div>
     </div>
 
-    <div id="key-notice" class="key-notice hidden" role="dialog" aria-live="polite">
+    <div id="key-notice" class="key-notice hidden" role="status">
       <p>Deine Chats hängen an einem zufälligen Schlüssel, der nur in diesem Browser gespeichert ist. Wer den Schlüssel kennt, sieht deine Chats und Dateien. Lade deshalb keine Passwörter, Zugangsdaten oder Kundendaten hoch.</p>
       <button id="key-notice-ok" class="overlay-btn primary">Verstanden</button>
     </div>

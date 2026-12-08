@@ -463,7 +463,7 @@ Mit `DATA_DIR` vergleicht `src/vault/changeTracker.js` bei jedem Start die Markd
     - Das Kontingent kommt aus `usageLimits` im `welcome` und aus jedem `usage_limits`. Ein Fenster namens "Woche" kommt in den Wochenbogen, jedes andere ("5 h" oder "<n> h") in den ersten Kontingentbogen. Fehlt ein Fenster, bleibt sein Bogen grau.
     - Den Kontext setzt jedes `context_usage` mit `contextPercent`, `usedTokens` und `windowTokens`, auch im ersten Turn eines neuen Chats und nach einer Kompaktierung. Beim Öffnen gilt `live.contextPercent` eines laufenden Turns, sonst der letzte `contextPercent` aus dem Verlauf, dann ohne Tokens. Ein Chatwechsel und ein neuer Chat setzen ihn zurück.
     - Hover und Tastaturfokus öffnen `#usage-popover` mit einer Zeile pro Bogen: Name, Prozent und beim Kontext "92.000 von 475.000 Tokens", beim Kontingent die Resetzeit wie "Reset Di., 08.12., 14:30". Escape schließt es. Das `aria-label` des Buttons nennt alle Werte kurz, das Popover hängt per `aria-describedby` daran.
-11. Der Bug Report schickt höchstens 5000 Zeichen Beschreibung und die letzten 10 Beiträge mit je 500 Zeichen, damit er unter den 64 KB pro WebSocket Nachricht bleibt.
+11. Der Bug Report ist ein Dialog mit `role="dialog"`, Abbrechen und Senden. Er schickt höchstens 5000 Zeichen Beschreibung und die letzten 10 Beiträge mit je 500 Zeichen, damit er unter den 64 KB pro WebSocket Nachricht bleibt. Der Schlüsselhinweis ist kein Dialog, sondern ein `role="status"` mit nur "Verstanden".
 
 ### Turn Ansicht
 
