@@ -126,7 +126,8 @@ button {
 
 button:focus-visible,
 summary:focus-visible,
-a:focus-visible {
+a:focus-visible,
+select:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
@@ -169,24 +170,28 @@ body.chat {
 .header-right {
   display: flex;
   align-items: center;
-  flex-shrink: 0;
 }
 
 .header-left {
+  min-width: 0;
   gap: var(--space-sm);
 }
 
 .header-right {
+  flex-shrink: 0;
   gap: var(--space-xs);
 }
 
 .header-logo-img {
+  flex-shrink: 0;
   width: 28px;
   height: 28px;
   border-radius: 50%;
 }
 
 .header-title {
+  overflow: hidden;
+  white-space: nowrap;
   font-size: var(--font-xl);
   font-weight: 500;
   color: var(--text-header);
@@ -221,7 +226,19 @@ body.chat {
   height: var(--icon-size);
 }
 
-@container header (max-width: 480px) {
+.select {
+  height: var(--control-height);
+  padding: 0 var(--space-sm);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--font-md);
+  cursor: pointer;
+}
+
+@container header (max-width: 380px) {
   .header-title {
     display: none;
   }
@@ -503,18 +520,6 @@ body.resizing {
 .send-btn svg {
   width: 18px;
   height: 18px;
-}
-
-.page-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
-  border-radius: 6px;
-  background: var(--bg-elevated);
-  border: 1px solid var(--border);
-  font-size: 12px;
-  color: var(--text);
 }
 
 .vault-cards {
@@ -830,16 +835,6 @@ body.landing #chat {
   min-height: 0;
   display: none;
   flex-direction: column;
-}
-
-#chat-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 12px 20px;
-  border-bottom: 1px solid var(--border-light);
-  background: var(--bg);
-  flex-shrink: 0;
 }
 
 .header-btn {

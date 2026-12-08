@@ -1,51 +1,21 @@
 import { apiFetch, setApiToken } from '../chat/api.js';
-import { SVG_ALERT, SVG_ARROW_LEFT, SVG_CHEVRON, SVG_COLLAPSE, SVG_EXPAND, SVG_FILE_MINUS, SVG_FILE_PLUS, SVG_HISTORY, SVG_LOCK, SVG_MOON, SVG_PENCIL, SVG_SEARCH, SVG_SUN } from '../chat/icons.js';
+import { SVG_ALERT, SVG_CHEVRON, SVG_COLLAPSE, SVG_EXPAND, SVG_FILE_MINUS, SVG_FILE_PLUS, SVG_HISTORY, SVG_LOCK, SVG_PENCIL, SVG_SEARCH } from '../chat/icons.js';
+import { initPage } from '../chat/page.js';
 
-var vaultSelector = document.getElementById('vault-selector');
+var vaultSelect = document.getElementById('vault-select');
 var entryList = document.getElementById('entry-list');
 var detail = document.getElementById('detail');
-var themeButton = document.getElementById('btn-theme');
 var currentPrefix = '';
 var entriesRequestId = 0;
 var entryRequestId = 0;
 var currentEntry = null;
 var filterText = '';
 
-var badge = document.getElementById('page-badge');
-badge.appendChild(createIcon(SVG_HISTORY));
-badge.appendChild(createText('span', 'Änderungen'));
-
-var chatButton = document.getElementById('btn-chat');
-chatButton.appendChild(createIcon(SVG_ARROW_LEFT));
-chatButton.appendChild(createText('span', 'Zum Chat'));
-
-themeButton.addEventListener('click', function () {
-  var nextTheme = 'light';
-  if (document.documentElement.getAttribute('data-theme') === 'light') {
-    nextTheme = 'dark';
-  }
-
-  document.documentElement.setAttribute('data-theme', nextTheme);
-  try {
-    localStorage.setItem('theme', nextTheme);
-  } catch {
-  }
-  updateThemeButton();
+initPage();
+vaultSelect.addEventListener('change', function () {
+  loadEntries(vaultSelect.value);
 });
-updateThemeButton();
 loadVaults();
-
-function updateThemeButton() {
-  clear(themeButton);
-  if (document.documentElement.getAttribute('data-theme') === 'light') {
-    themeButton.appendChild(createIcon(SVG_MOON));
-    themeButton.title = 'Dark Mode';
-    return;
-  }
-
-  themeButton.appendChild(createIcon(SVG_SUN));
-  themeButton.title = 'Light Mode';
-}
 
 function loadVaults() {
   apiGet('/api/vaults').then(function (vaultResponse) {
@@ -58,12 +28,14 @@ function loadVaults() {
       return;
     }
 
-    clear(vaultSelector);
+    clear(vaultSelect);
     for (var vaultIndex = 0; vaultIndex < vaultResponse.vaults.length; vaultIndex++) {
-      vaultSelector.appendChild(createVaultSegment(vaultResponse.vaults[vaultIndex]));
+      var option = createText('option', vaultResponse.vaults[vaultIndex].name);
+      option.value = vaultResponse.vaults[vaultIndex].toolPrefix;
+      vaultSelect.appendChild(option);
     }
-    vaultSelector.classList.remove('hidden');
-    vaultSelector.firstChild.click();
+    vaultSelect.classList.remove('hidden');
+    loadEntries(vaultSelect.value);
   });
 }
 
@@ -97,7 +69,7 @@ function askForToken() {
   input.placeholder = 'API_TOKEN';
   box.appendChild(input);
 
-  var button = createText('button', 'Weiter');
+  var button = createText('button', 'Weiter', 'overlay-btn primary');
   button.addEventListener('click', function () {
     setApiToken(input.value.trim());
     loadVaults();
@@ -114,19 +86,6 @@ function showState(container, icon, title, message) {
   state.appendChild(createText('h2', title));
   state.appendChild(createText('p', message));
   container.appendChild(state);
-}
-
-function createVaultSegment(vault) {
-  var button = createText('button', vault.name, 'vault-segment');
-  button.addEventListener('click', function () {
-    var active = vaultSelector.querySelector('.vault-segment.active');
-    if (active) {
-      active.classList.remove('active');
-    }
-    button.classList.add('active');
-    loadEntries(vault.toolPrefix);
-  });
-  return button;
 }
 
 function loadEntries(prefix) {
@@ -267,10 +226,10 @@ function createTile(kind, icon, count, label) {
 
 function createToolbarButton(icon, label, open) {
   var button = document.createElement('button');
-  button.className = 'header-btn';
+  button.className = 'icon-btn';
   button.title = label;
+  button.setAttribute('aria-label', label);
   button.appendChild(createIcon(icon));
-  button.appendChild(createText('span', label));
   button.addEventListener('click', function () {
     var files = document.querySelectorAll('details.file');
     for (var fileIndex = 0; fileIndex < files.length; fileIndex++) {
