@@ -448,21 +448,21 @@ body:not(.sidebar-hidden) #btn-new-chat {
 
 .chat-list-group {
   padding: 14px 10px 6px;
-  font-size: 11px;
+  font-size: var(--font-xs);
   font-weight: 600;
   color: var(--text-faint);
 }
 
 .chat-list-empty {
   padding: 12px 10px;
-  font-size: 13px;
+  font-size: var(--font-md);
   color: var(--text-faint);
 }
 
 .chat-item {
   display: flex;
   align-items: center;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   transition: background var(--dur-fast) var(--ease-out);
 }
 
@@ -479,7 +479,7 @@ body:not(.sidebar-hidden) #btn-new-chat {
   align-items: center;
   gap: 8px;
   padding: 8px 10px;
-  font-size: 13px;
+  font-size: var(--font-md);
   text-align: left;
   color: var(--text-muted);
 }
@@ -513,7 +513,7 @@ body:not(.sidebar-hidden) #btn-new-chat {
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   color: var(--text-faint);
 }
 
@@ -593,9 +593,9 @@ body.resizing {
   padding: 14px 16px;
   background: var(--overlay-box);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   box-shadow: 0 8px 24px var(--shadow);
-  font-size: 13px;
+  font-size: var(--font-md);
   line-height: 1.5;
   color: var(--text);
 }
@@ -643,7 +643,7 @@ body.resizing {
   padding: 8px 20px;
   border: 1px solid var(--border-mid);
   border-radius: 20px;
-  font-size: 14px;
+  font-size: var(--font-lg);
   color: var(--text-muted);
   transition: border-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
 }
@@ -676,7 +676,7 @@ body.resizing {
   gap: 4px;
   padding: 12px 14px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   text-align: left;
   transition: border-color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out);
 }
@@ -694,14 +694,14 @@ body.resizing {
 }
 
 .vault-card-name {
-  font-size: 14px;
+  font-size: var(--font-lg);
   font-weight: 600;
   color: var(--text-heading);
 }
 
 .vault-card-date {
   flex-shrink: 0;
-  font-size: 12px;
+  font-size: var(--font-sm);
   color: var(--text-faint);
 }
 
@@ -711,7 +711,7 @@ body.resizing {
   -webkit-line-clamp: 3;
   line-clamp: 3;
   overflow: hidden;
-  font-size: 13px;
+  font-size: var(--font-md);
   line-height: 1.45;
   color: var(--text-muted);
 }
@@ -720,7 +720,7 @@ body.resizing {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 13px;
+  font-size: var(--font-md);
   color: var(--text-muted);
   margin-bottom: 16px;
   transition: opacity var(--dur) var(--ease-out);
@@ -835,7 +835,7 @@ body.resizing {
   border: none;
   outline: none;
   color: var(--text);
-  font-size: 15px;
+  font-size: var(--font-xl);
   line-height: 1.5;
   resize: none;
   max-height: 200px;
@@ -856,7 +856,7 @@ body.resizing {
 
 .length-hint {
   margin-top: 6px;
-  font-size: 12px;
+  font-size: var(--font-sm);
   color: var(--red);
 }
 
@@ -865,8 +865,8 @@ body.resizing {
   align-items: center;
   gap: 5px;
   padding: 4px 10px;
-  border-radius: 12px;
-  font-size: 12px;
+  border-radius: var(--radius-lg);
+  font-size: var(--font-sm);
   color: var(--text-muted);
   transition: color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out);
 }
@@ -981,7 +981,7 @@ body.landing #chat {
   border: 1px solid var(--border);
   border-radius: 10px;
   font-family: var(--mono);
-  font-size: 12px;
+  font-size: var(--font-sm);
   color: var(--text-muted);
   word-break: break-all;
 }
@@ -997,14 +997,14 @@ body.landing #chat {
   border-radius: 16px;
   padding: 12px 16px;
   max-width: 85%;
-  font-size: 15px;
+  font-size: var(--font-xl);
   line-height: 1.5;
   white-space: pre-wrap;
   word-wrap: break-word;
 }
 
 .msg-ai .msg-content {
-  font-size: 15px;
+  font-size: var(--font-xl);
   line-height: 1.7;
 }
 
@@ -1033,7 +1033,7 @@ body.landing #chat {
 }
 
 .msg-ai .msg-content h3 {
-  font-size: 15px;
+  font-size: var(--font-xl);
 }
 
 .msg-ai .msg-content ul,
@@ -1050,13 +1050,13 @@ body.landing #chat {
   background: var(--bg-elevated);
   padding: 2px 6px;
   border-radius: 4px;
-  font-size: 13px;
+  font-size: var(--font-md);
   font-family: var(--mono);
 }
 
 .msg-ai .msg-content pre {
   background: var(--bg-elevated);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   padding: 14px 16px;
   margin-bottom: 6px;
   overflow-x: auto;
@@ -1065,7 +1065,7 @@ body.landing #chat {
 .msg-ai .msg-content pre code {
   background: none;
   padding: 0;
-  font-size: 13px;
+  font-size: var(--font-md);
   line-height: 1.5;
 }
 
@@ -1102,12 +1102,12 @@ body.landing #chat {
   width: fit-content;
   margin: 0 0 14px auto;
   padding: 5px 10px;
-  font-size: 11px;
+  font-size: var(--font-xs);
   line-height: 1;
   color: var(--text-muted);
   background: var(--bg-hover);
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   transition: color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
 }
 
@@ -1150,7 +1150,7 @@ body.landing #chat {
   border: 1px solid var(--bg-hover);
   padding: 8px 12px;
   text-align: left;
-  font-size: 14px;
+  font-size: var(--font-lg);
 }
 
 .msg-ai .msg-content th {
@@ -1191,7 +1191,7 @@ body.landing #chat {
   gap: 8px;
   padding: 10px 12px;
   border-radius: 10px;
-  font-size: 13px;
+  font-size: var(--font-md);
   color: var(--text-muted);
 }
 
@@ -1233,7 +1233,7 @@ body.landing #chat {
   align-items: center;
   gap: 6px;
   padding: 4px 0;
-  font-size: 12px;
+  font-size: var(--font-sm);
   color: var(--text-muted);
 }
 
@@ -1248,7 +1248,7 @@ body.landing #chat {
   margin: 2px 0 6px 6px;
   padding-left: 14px;
   border-left: 2px solid var(--border);
-  font-size: 13px;
+  font-size: var(--font-md);
   line-height: 1.6;
   color: var(--text-muted);
 }
@@ -1265,7 +1265,7 @@ body.landing #chat {
 
 .commentary {
   padding: 2px 0;
-  font-size: 13px;
+  font-size: var(--font-md);
   line-height: 1.6;
   color: var(--text);
 }
@@ -1273,7 +1273,7 @@ body.landing #chat {
 .thought-text code,
 .commentary code {
   font-family: var(--mono);
-  font-size: 12px;
+  font-size: var(--font-sm);
 }
 
 .thought.empty > summary {
@@ -1287,7 +1287,7 @@ body.landing #chat {
 .tool-card,
 .tool-group {
   border: 1px solid var(--border-light);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--bg);
 }
 
@@ -1297,7 +1297,7 @@ body.landing #chat {
   align-items: center;
   gap: 8px;
   padding: 7px 10px;
-  font-size: 12px;
+  font-size: var(--font-sm);
   color: var(--text-muted);
 }
 
@@ -1322,7 +1322,7 @@ body.landing #chat {
 
 .tool-group-failed {
   flex-shrink: 0;
-  font-size: 11px;
+  font-size: var(--font-xs);
 }
 
 .tool-group-list {
@@ -1367,7 +1367,7 @@ body.landing #chat {
 .tool-card-time {
   flex-shrink: 0;
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: var(--font-xs);
   color: var(--text-faint);
 }
 
@@ -1378,7 +1378,7 @@ body.landing #chat {
 
 .tool-card-progress {
   padding-top: 8px;
-  font-size: 12px;
+  font-size: var(--font-sm);
   color: var(--text-muted);
 }
 
@@ -1388,7 +1388,7 @@ body.landing #chat {
 
 .tool-card-body h4 {
   margin: 10px 0 4px;
-  font-size: 11px;
+  font-size: var(--font-xs);
   font-weight: 600;
   color: var(--text-faint);
 }
@@ -1397,10 +1397,10 @@ body.landing #chat {
   max-height: 240px;
   overflow: auto;
   padding: 8px 10px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--bg-elevated);
   font-family: var(--mono);
-  font-size: 12px;
+  font-size: var(--font-sm);
   line-height: 1.5;
   white-space: pre-wrap;
   word-break: break-word;
@@ -1422,7 +1422,7 @@ body.landing #chat {
   align-items: center;
   gap: 10px;
   padding: 9px 14px;
-  font-size: 13px;
+  font-size: var(--font-md);
 }
 
 .file-change > summary > svg:first-child {
@@ -1509,7 +1509,7 @@ body.landing #chat {
 .msg-notice {
   padding: 2px 0 2px 10px;
   border-left: 2px solid var(--border);
-  font-size: 13px;
+  font-size: var(--font-md);
   color: var(--text-muted);
 }
 
@@ -1527,7 +1527,7 @@ body.landing #chat {
   align-items: center;
   gap: 10px;
   padding: 2px 0 6px;
-  font-size: 13px;
+  font-size: var(--font-md);
   color: var(--text-muted);
 }
 
@@ -1589,7 +1589,7 @@ body.landing #chat {
 .overlay-box {
   background: var(--overlay-box);
   border: 1px solid var(--bg-hover);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   padding: 24px;
   width: 90%;
   max-width: 480px;
@@ -1602,7 +1602,7 @@ body.landing #chat {
 }
 
 .overlay-desc {
-  font-size: 13px;
+  font-size: var(--font-md);
   color: var(--text-muted);
   margin-bottom: 16px;
 }
@@ -1611,10 +1611,10 @@ body.landing #chat {
   width: 100%;
   background: var(--bg);
   border: 1px solid var(--bg-hover);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   color: var(--text);
   font-family: inherit;
-  font-size: 14px;
+  font-size: var(--font-lg);
   padding: 10px 12px;
   resize: vertical;
   min-height: 80px;
@@ -1627,7 +1627,7 @@ body.landing #chat {
 
 .overlay-error {
   margin-top: 12px;
-  font-size: 13px;
+  font-size: var(--font-md);
   color: var(--red);
 }
 
@@ -1636,7 +1636,7 @@ body.landing #chat {
 }
 
 .msg-meta {
-  font-size: 11px;
+  font-size: var(--font-xs);
   color: var(--text-faint);
   margin-top: 6px;
   font-family: monospace;
@@ -1651,7 +1651,7 @@ body.landing #chat {
   background: color-mix(in srgb, var(--warn) 12%, transparent);
   border: 1px solid color-mix(in srgb, var(--warn) 40%, transparent);
   color: var(--text);
-  font-size: 14px;
+  font-size: var(--font-lg);
   line-height: 1.5;
 }
 
@@ -1672,8 +1672,8 @@ body.landing #chat {
 
 .overlay-btn {
   padding: 8px 16px;
-  border-radius: 8px;
-  font-size: 13px;
+  border-radius: var(--radius-md);
+  font-size: var(--font-md);
   font-weight: 500;
   transition: background var(--dur-fast) var(--ease-out);
 }
@@ -1699,13 +1699,13 @@ body.landing #chat {
 }
 
 .msg-error {
-  font-size: 14px;
+  font-size: var(--font-lg);
   color: var(--red);
   padding: 8px 0;
 }
 
 .msg-system {
-  font-size: 13px;
+  font-size: var(--font-md);
   color: var(--green);
   padding: 8px 0;
 }

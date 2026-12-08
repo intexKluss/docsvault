@@ -55,7 +55,7 @@ body {
   padding: 4px;
   background: var(--bg-elevated);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   box-shadow: 0 2px 8px var(--shadow);
 }
 
@@ -66,7 +66,7 @@ body {
 .help-search-result {
   display: block;
   padding: 10px 12px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   color: var(--text);
   transition: background var(--dur-fast) var(--ease-out);
 }
@@ -77,7 +77,7 @@ body {
 
 .help-search-result-title {
   margin-bottom: 2px;
-  font-size: 14px;
+  font-size: var(--font-lg);
   font-weight: 500;
   color: var(--text-heading);
 }
@@ -86,7 +86,7 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 13px;
+  font-size: var(--font-md);
   color: var(--text-muted);
 }
 
@@ -99,7 +99,7 @@ body {
 .help-search-empty {
   padding: 16px;
   text-align: center;
-  font-size: 14px;
+  font-size: var(--font-lg);
   color: var(--text-muted);
 }
 
@@ -149,7 +149,7 @@ body {
   padding: 8px 12px;
   border-radius: 10px;
   color: var(--text-muted);
-  font-size: 14px;
+  font-size: var(--font-lg);
   font-weight: 500;
   text-align: left;
   transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
@@ -206,8 +206,8 @@ body {
   padding: 10px 14px;
   background: var(--bg-elevated);
   border: 1px solid var(--border);
-  border-radius: 12px;
-  font-size: 14px;
+  border-radius: var(--radius-lg);
+  font-size: var(--font-lg);
 }
 
 .help-toc summary {
@@ -261,7 +261,7 @@ body {
 }
 
 .help-article {
-  font-size: 15px;
+  font-size: var(--font-xl);
   line-height: 1.7;
 }
 
@@ -296,7 +296,7 @@ body {
   margin-top: 24px;
   margin-bottom: 6px;
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: var(--font-sm);
   letter-spacing: 0.05em;
   text-transform: uppercase;
 }
@@ -346,14 +346,14 @@ body {
   border-radius: 4px;
   background: var(--bg-elevated);
   font-family: var(--mono);
-  font-size: 13px;
+  font-size: var(--font-md);
 }
 
 .help-article pre {
   position: relative;
   margin: 16px 0;
   overflow: hidden;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--bg-elevated);
 }
 
@@ -371,10 +371,10 @@ body {
   right: 8px;
   padding: 5px 10px;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--bg-hover);
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: var(--font-xs);
   line-height: 1;
   transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
 }
@@ -394,7 +394,7 @@ body {
 .help-article td {
   padding: 8px 12px;
   border: 1px solid var(--bg-hover);
-  font-size: 14px;
+  font-size: var(--font-lg);
   text-align: left;
 }
 
@@ -409,7 +409,7 @@ body {
   text-align: center;
   color: var(--text-faint);
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: var(--font-xs);
 }
 
 .help-prev-next {
@@ -423,10 +423,10 @@ body {
   max-width: 50%;
   padding: 14px 16px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--bg-elevated);
   color: var(--text-heading);
-  font-size: 15px;
+  font-size: var(--font-xl);
   font-weight: 500;
   transition: background var(--dur-fast) var(--ease-out);
 }
@@ -438,7 +438,7 @@ body {
 .help-prev-next .prev-label,
 .help-prev-next .next-label {
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: var(--font-sm);
   font-weight: 400;
 }
 
@@ -453,10 +453,10 @@ body {
   left: 12px;
   z-index: 1000;
   padding: 8px 14px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--accent);
   color: var(--bg);
-  font-size: 14px;
+  font-size: var(--font-lg);
   transition: top var(--dur) var(--ease-out);
 }
 
