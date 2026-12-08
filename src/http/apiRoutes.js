@@ -37,7 +37,7 @@ export function createApiRouter(vaultRegistry, dataDir, fileListRateLimit) {
   });
 
   router.use('/api', function (err, req, res, next) {
-    console.error(`[api] error: ${err.message}`);
+    console.error(`[api] ${req.method} ${req.baseUrl}${req.path} failed: ${err.message}`);
     res.status(500).json({ error: GENERIC_ERROR_MESSAGE });
   });
 

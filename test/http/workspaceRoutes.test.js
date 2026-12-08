@@ -280,6 +280,20 @@ describe('workspace routes', function () {
       assert.equal(notified[0].source, 'user');
     });
 
+    it('answers an unexpected error with the generic message and logs it once with method and path', async function (testContext) {
+      var errorLog = testContext.mock.method(console, 'error', function () {});
+      testContext.mock.method(chatStore, 'workspaceDir', function () {
+        throw new Error('EACCES: permission denied');
+      });
+
+      var response = await request('GET', `/api/chats/${chat.id}/files`);
+
+      assert.equal(response.status, 500);
+      assert.deepEqual(await response.json(), { error: 'Fehler bei der Verarbeitung. Bitte versuche es erneut.' });
+      assert.deepEqual(errorLog.mock.calls[0].arguments, [`[workspace] GET /api/chats/${chat.id}/files failed: EACCES: permission denied`]);
+      assert.equal(errorLog.mock.callCount(), 1);
+    });
+
     it('answers an unknown encoding and a broken address in German', async function () {
       var encoded = await fetch(`${baseUrl}/api/chats/${chat.id}/files/a.txt`, { method: 'PUT', headers: { 'X-Docsvault-Key': BROWSER_KEY, 'Content-Encoding': 'evil' }, body: 'x' });
       var broken = await request('GET', `/api/chats/${chat.id}/files/%E0%A4%A`);

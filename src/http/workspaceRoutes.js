@@ -95,7 +95,7 @@ export function createWorkspaceRouter(chatStore, chatService) {
       return res.status(400).json({ error: INVALID_URL_MESSAGE });
     }
     if (!err.status || err.status >= 500) {
-      console.error(`[workspace] error: ${err.message}`);
+      console.error(`[workspace] ${req.method} ${req.baseUrl}${req.path} failed: ${err.message}`);
       return res.status(500).json({ error: GENERIC_ERROR_MESSAGE });
     }
 
