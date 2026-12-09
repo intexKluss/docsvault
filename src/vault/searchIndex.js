@@ -6,7 +6,7 @@ import { getPdfPages } from './pdfText.js';
 
 var FIELD_BOOSTS = { title: 2, heading: 3, path: 1, body: 1 };
 var INDEX_FIELDS = ['title', 'heading', 'path', 'body'];
-var TOKEN_SPLIT = /[^\p{L}\p{N}_$]+/u;
+var TOKEN = /\d+(?:\.\d+)+|[\p{L}\p{N}_$]+/gu;
 var FRONTMATTER_FIELD = /^(\w+)\s*:\s*"?(.+?)"?\s*$/;
 var MIN_PDF_PAGE_CHARS = 50;
 var PRINT_COPY_SHARE = 0.5;
@@ -22,7 +22,7 @@ export function foldText(text) {
 }
 
 export function tokenize(text) {
-  var parts = String(text).split(TOKEN_SPLIT);
+  var parts = String(text).match(TOKEN) || [];
   var tokens = [];
   for (var partIndex = 0; partIndex < parts.length; partIndex++) {
     if (parts[partIndex].length >= 2) {
