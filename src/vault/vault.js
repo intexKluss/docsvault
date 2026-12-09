@@ -202,7 +202,11 @@ export function searchDocs(vaultPath, query, options = {}) {
     };
   }
 
-  var hits = index.mini.search(query, { filter });
+  var termQuery = '';
+  for (var queryTermIndex = 0; queryTermIndex < terms.length; queryTermIndex++) {
+    termQuery += terms[queryTermIndex] + ' ';
+  }
+  var hits = index.mini.search(termQuery, { filter });
   var fuzzyQuery = '';
   for (var termIndex = 0; termIndex < terms.length; termIndex++) {
     if (index.hasTerm(terms[termIndex])) {
@@ -215,7 +219,7 @@ export function searchDocs(vaultPath, query, options = {}) {
     fuzzyQuery += terms[termIndex];
   }
   if (!fuzzyQuery && hits.length === 0) {
-    fuzzyQuery = query;
+    fuzzyQuery = termQuery;
   }
 
   if (fuzzyQuery) {
