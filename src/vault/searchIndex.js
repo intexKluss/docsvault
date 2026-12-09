@@ -10,8 +10,8 @@ var TOKEN = /\d+(?:\.\d+)+|[\p{L}\p{N}_$]+/gu;
 var STOP_WORDS = new Set([
   'aber', 'als', 'am', 'an', 'auch', 'auf', 'aus', 'bei', 'bin', 'bis', 'bist', 'da', 'damit', 'dann', 'das', 'dass',
   'dem', 'den', 'der', 'des', 'die', 'dies', 'diese', 'dieser', 'dieses', 'doch', 'du', 'durch', 'ein', 'eine', 'einem',
-  'einen', 'einer', 'eines', 'er', 'es', 'fuer', 'gibt', 'hat', 'haben', 'ich', 'ihr', 'im', 'in', 'ins', 'ist', 'ja',
-  'kann', 'man', 'mit', 'muss', 'nach', 'noch', 'nur', 'ob', 'oder', 'sein', 'sich', 'sie', 'sind', 'so', 'soll', 'ueber',
+  'einen', 'einer', 'eines', 'er', 'es', 'für', 'gibt', 'hat', 'haben', 'ich', 'ihr', 'im', 'in', 'ins', 'ist', 'ja',
+  'kann', 'man', 'mit', 'muss', 'nach', 'noch', 'nur', 'ob', 'oder', 'sein', 'sich', 'sie', 'sind', 'so', 'soll', 'über',
   'um', 'und', 'uns', 'vom', 'von', 'vor', 'wann', 'warum', 'was', 'welche', 'welcher', 'welches', 'wenn', 'wer',
   'werden', 'wie', 'wieso', 'wir', 'wird', 'wo', 'zu', 'zum', 'zur',
   'and', 'are', 'as', 'at', 'be', 'by', 'can', 'do', 'does', 'for', 'from', 'how', 'if', 'is', 'it', 'of', 'on', 'or',
@@ -44,20 +44,19 @@ export function tokenize(text) {
 
 export function queryTerms(query) {
   var terms = new Set();
+  var meaningfulTerms = new Set();
   var tokens = tokenize(query);
   for (var tokenIndex = 0; tokenIndex < tokens.length; tokenIndex++) {
-    terms.add(foldText(tokens[tokenIndex]));
-  }
-  var meaningfulTerms = [];
-  for (var term of terms) {
-    if (!STOP_WORDS.has(term)) {
-      meaningfulTerms.push(term);
+    var term = foldText(tokens[tokenIndex]);
+    terms.add(term);
+    if (!STOP_WORDS.has(tokens[tokenIndex].toLowerCase())) {
+      meaningfulTerms.add(term);
     }
   }
-  if (meaningfulTerms.length === 0) {
+  if (meaningfulTerms.size === 0) {
     return Array.from(terms);
   }
-  return meaningfulTerms;
+  return Array.from(meaningfulTerms);
 }
 
 export function normalizeSlashes(filePath) {
