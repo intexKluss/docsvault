@@ -713,6 +713,13 @@ body.resizing {
   transition: opacity var(--dur) var(--ease-out);
 }
 
+.privacy-notice {
+  margin: 0 0 var(--space-xs);
+  font-size: var(--font-sm);
+  color: var(--warn);
+  text-align: center;
+}
+
 .session-status.faded {
   opacity: 0;
   pointer-events: none;
